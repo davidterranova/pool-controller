@@ -102,7 +102,7 @@ The options were evaluated in two iterations (2026-11-21: buttons + display agai
   - Wi-Fi at an equipment box is often weak: behind walls, in a crawl space, inside two boxes.
   - The new board sits behind a display's metal frame.
 - **Target board: an ESP32-S3-DevKitC-1 N16R8 clone with an IPEX connector**, the one tested being Heemol's: 16 MB flash, 8 MB octal PSRAM.
-  - The IPEX connector is disconnected out of the box, behind a 0 Ω resistor. It is bridged with a solder blob; a buyer reports +7 dB.
+  - Depending on the variant, the IPEX connector is the module's only antenna (the board tested: a fully shielded « S3-N16R8 » module, nothing to bridge), or sits behind a 0 Ω select resistor next to a printed antenna (a buyer bridged it with a solder blob, +7 dB). See S2's Decisions.
   - The module is a third-party one around a genuine Espressif ESP32-S3R8 chip. esptool reads the in-package 8 MB PSRAM from the chip's eFuses.
   - Espressif's DevKitC-1U-N8R8 is the no-rework alternative, hard to find at the time of writing.
 
@@ -194,6 +194,16 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
 - **today:** is dated in the source's Timezone (its POSIX string), the day both controllers are in once Timezone has moved.
 - **Safety:** the source is opened through a reader with no write method, and a target with the source's MAC is refused before anything is written. Manual Override is never copied.
 - **The fake controller** (`tools/transfer/fake_controller.py`) speaks the native API in plaintext, so the tests run aioesphomeapi itself. The encrypted (Noise) handshake is aioesphomeapi's own and only runs against a real controller: A10.
+
+**2026-11-26: S2, the bench board**
+- **The board read back** (esptool, then the bench firmware's boot log): ESP32-S3 (QFN56) rev v0.2, 8 MB embedded PSRAM, 16 MB Boya flash (quad in eFuse, DIO at boot), ESPHome's 16 MB partition table as S1's spike gave it. It came with ESP-IDF's TinyUSB console example, which holds the USB port: the first flash needs BOOT + RST by hand. After a flash, esptool's reset leaves it in download mode: press RST once.
+- **No `flash_chip: boya`**, though ESPHome suggests it to save IRAM: it drops the other vendors' flash drivers, and the published S3 build must boot on any N16R8 clone.
+- **The Auto button came with S4** (#92), in `pool-controller-s3.yaml`'s hardware block as this plan asks (GPIO 17, pull-up, inverted, debounced, logged under `panel`). S2 doesn't write a second one: it checks S4's on the bench.
+- **The pin check** is `tools/spike/s3-pins.yaml`: every pin of the map as an input with its pull-up, touched to GND one by one. It reads the raw levels every 100 ms and logs the pins read low on a change and every 2 s, with GPIO0 (the BOOT button) as a reference that needs no wire. Its binary sensors' interrupts are a second reading.
+- **Pin check, 2026-11-27: the silkscreen matches the map.** All 17 pins (12, 11, 10, 9, 8, 14, 1, 2, 21, 18, 17, 4, 5, 6, 7, 15, 16) read low in that order, one at a time, none with another. A first run saw nothing: a broken jumper wire, found by holding BOOT (`low: GPIO0`) and then 17 with another wire.
+- **The antenna: no bridge on this board (2026-11-27).** The radio is a shielded « S3-N16R8 » module (Sbspan) whose can covers it whole, with a notch for the IPEX connector: no printed antenna, so no select resistor; the IPEX is its only antenna, as on Espressif's WROOM-1U. The 0 Ω bridge reported by a buyer is another variant's. Until the dipole was fitted the board ran with no antenna, hence the weak signal (scans missing the network, pings 36–333 ms). S2's antenna check becomes: the dipole on the pigtail, 10 min at the box's spot. With no box yet, S2 measured it on the bench (−32 dBm, 2026-11-28) and the box's spot moved to S10 (A9). When buying a spare, check the photo for a shield that covers the whole module.
+- **PSRAM: 8 MB, octal**, found and usable (`psram: Available: YES, Size: 8192 KB` with `mode: octal`). ESPHome's summary doesn't print the mode; a wrong mode would fail to find it.
+- **S4's build on the board, no screen (2026-11-27, ed9e53b):** it boots, runs LVGL and joins Wi-Fi; the log shows the touch controller failing to start (`FT6336U touch driver failed to start`), the absent probes, and LVGL's first draw taking 125 ms once. Nothing stalls. 1,676,423 B of flash (20.6 %), 130,959 B of static RAM. Still open in S4's box: the page's panel entities on the board, the Auto button (the switch arrives 2026-11-28) and PSRAM use with LVGL.
 
 **2026-11-28: S6, the screen on the bench**
 - **Landscape: `swap_xy: true`, `mirror_x: false`, `mirror_y: false`**, with the header pins on the left seen from the front. S4's `mirror_x: true` drew the screen mirrored. Upside down (header on the right) is both mirrors true; S10 picks the side for the box.
@@ -391,7 +401,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 - [ ] **A3 Board health:**
   - On the target board, the boot log reports 8 MB octal PSRAM and 16 MB flash.
   - Every pin of the map toggles or reads as its silkscreen says.
-  - The IPEX antenna's RSSI is compared with the PCB antenna's at the box's spot.
+  - The antenna is the dipole on the IPEX connector (the tested module has no printed antenna to compare with). Its RSSI at the box's spot is A9's, in S10.
 - [ ] **A4 Panel**, first in the preview against its stand-in entities (S4), then on the screen against the controller (S6):
   - Home shows the mode and the time left, agreeing with the controller's page.
   - Unconnected readings show « — ».
@@ -462,7 +472,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | WP | Phase | What | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|---|
 | S1 | 1 | S3 target, Make targets, CI | — | `feat/s3-panel-s1-target` | done | [#88](https://github.com/davidterranova/pool-controller/pull/88) |
-| S2 | 1 | Board bring-up without the screen: board checks, antenna, Auto button, the full firmware | S1, board delivered | — | todo | — |
+| S2 | 1 | Board bring-up without the screen: board checks, antenna, Auto button, the full firmware | S1, board delivered | `feat/s3-panel-s2-board` | done | [#93](https://github.com/davidterranova/pool-controller/pull/93) |
 | S3 | 1 (any time) | Panel scaffolding: `panel_ui.h` + tests, translations pipeline, fonts, preview | contract | `feat/s3-panel-s3-scaffold` | done | [#89](https://github.com/davidterranova/pool-controller/pull/89) |
 | S4 | 1 (no screen) | Panel UI (LVGL) in the preview, then on the board with no screen attached | S1, S3; S2 for the board check | `feat/s3-panel-s4-panel` | in progress (the board check waits for hardware) | [#92](https://github.com/davidterranova/pool-controller/pull/92) |
 | S5 | 1 (any time) | Controller page + mock: « Screen », wizard | contract | `feat/s3-panel-s5-page` | done | [#87](https://github.com/davidterranova/pool-controller/pull/87) |
@@ -515,27 +525,27 @@ Only S6 waits for the display.
   - README's build section mentions the S3 targets.
 
 #### S2: board bring-up without the screen (hardware)
-- [ ] Both boards:
+- [x] Both boards (2026-11-27, PR #93):
   - the boot log shows the PSRAM size and mode, and the flash size;
   - a throwaway `tools/spike/s3-pins.yaml` blinks or reads every pin of the map, checked against the silkscreen. The display's pins are checked here too, with nothing on them yet;
   - results in the PR.
-- [ ] Antenna:
-  - bridge the 0 Ω select pad to the IPEX connector and fit the pigtail and dipole;
-  - RSSI with the PCB antenna and with the IPEX one, 10 min each, at the box's spot.
-- [ ] The Auto button, in `pool-controller-s3.yaml`'s hardware block (not in the panel):
+- [x] Antenna:
+  - fit the pigtail and dipole (bridging the 0 Ω select pad first only on a variant that has a printed antenna; the tested board has none);
+  - RSSI with the dipole: −32 dBm on the bench (2026-11-28). At the box's spot, the box doesn't exist yet: S10 measures it there.
+- [x] The Auto button, in `pool-controller-s3.yaml`'s hardware block (not in the panel; S4 wrote it, checked 2026-11-28):
   - GPIO 17, internal pull-up, inverted, debounced;
   - a press sets Manual Override to `Auto`, logged under the `panel` tag;
   - any momentary switch on the bench until the panel-mount one is fitted.
-- [ ] Bench, phase 1: the board, the Auto button on 17, and the 5 V supply. Nothing on the display, relay, probe or meter pins.
-- [ ] The full firmware, `make flash-s3 BENCH=1`:
+- [x] Bench, phase 1: the board, the Auto button on 17, and the 5 V supply. Nothing on the display, relay, probe or meter pins.
+- [x] The full firmware, `make flash-s3 BENCH=1`:
   - the hotspot and the wizard;
   - the page's login;
   - a clean log, apart from the absent probes and meter;
   - a manual override set from the page, then the Auto button: the page shows Auto.
-- [ ] Done when:
+- [x] Done when:
   - A3 holds;
-  - A5's no-screen part holds.
-- [ ] **Docs:** a draft of POOL-CONTROLLER.md's S3 hardware section (pin map, antenna mod, Auto button). S6 adds the display wiring, and S10 finishes it.
+  - A5's no-screen part holds (2026-11-28: the button sets Auto with the touch flex unplugged, the screen asleep and awake).
+- [x] **Docs:** a draft of POOL-CONTROLLER.md's S3 hardware section (pin map, antenna mod, Auto button). S6 adds the display wiring, and S10 finishes it.
 
 #### S3: panel scaffolding (helpers, translations, preview), any time
 - [x] `panel_ui.h`, tested in `tools/tests/panel_ui_test.cpp`:
@@ -628,7 +638,7 @@ Only S6 waits for the display.
 - [x] Done when:
   - A4, A5 and A6 hold on the screen;
   - with S1–S5 done, this PR ticks M1.
-- [x] **Docs:** the display wiring in POOL-CONTROLLER.md, under « Local touch panel » (S2's hardware draft isn't merged yet; S10 moves it there).
+- [x] **Docs:** the display wiring in POOL-CONTROLLER.md, under « Local touch panel » (beside S2's « ESP32-S3 board (in progress) » draft; S10 joins the two).
 
 **Milestone M1:** A1–A6 ticked. The PR completing phase 1 (normally S6's) says so here, with the date.
 
