@@ -115,6 +115,40 @@ These GPIOs are the published firmware's: the install page installs them
 as they are. Other pins mean building it yourself (README, Development
 builds).
 
+### ESP32-S3 board (in progress)
+
+The touch-panel build (`pool-controller-s3.yaml`, plan:
+[docs/plans/s3-panel.md](docs/plans/s3-panel.md)) runs on an
+ESP32-S3-DevKitC-1 N16R8 clone with an IPEX antenna connector: 16 MB
+flash, 8 MB octal PSRAM. The display's wiring is under
+[Local touch panel](#local-touch-panel).
+
+| Signal | S3 GPIO | WROOM |
+|---|---|---|
+| Relays V1 / V2 / V3 / Run | 4 / 5 / 6 / 7 | 26 / 25 / 14 / 27 |
+| OneWire probes | 15 | 4 |
+| Water meter | 16 | 33 |
+| Auto button | 17 | — |
+| Display and touch | 1, 2, 8–12, 14, 18, 21 | — |
+
+The WROOM's pins don't carry over: 33 is an octal-PSRAM pin on the S3.
+Never wire 0, 3, 45, 46 (boot straps), 19, 20 (USB), 26–37 (flash and
+PSRAM) or 43, 44 (the serial log). Spare: 13, 39–42, 47.
+
+- **Antenna:** fit the pigtail and an external dipole, and never run the
+  board without it. On some modules the IPEX connector is the only antenna
+  (a shield covers the whole module, no printed antenna); on others it sits
+  behind a 0 Ω select resistor next to a printed antenna, to move with a
+  solder blob.
+- **Auto button:** a momentary switch between GPIO17 and GND (internal
+  pull-up, debounced). A press puts Manual Override back to `Auto`, logged
+  under the `panel` tag. It's in the board's hardware block, not the panel,
+  so it works with the screen asleep, or with the touch controller
+  unplugged or dead.
+- **Flashing over USB:** the first flash may need BOOT held while pressing
+  RST. After a flash, esptool's reset can leave the board in download
+  mode: press RST once.
+
 ### Relay sequencing
 
 Every speed change goes through a break-before-make sequence
