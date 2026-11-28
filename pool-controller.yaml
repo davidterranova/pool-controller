@@ -66,6 +66,10 @@ wifi:
   # No reboot_timeout: ESPHome turns it off once a hotspot is configured
   # (wifi-setup.yaml, below), so that package brings its own -- reboot after
   # 15 min without Wi-Fi, unless someone is on the hotspot.
+  # Radio always awake: ESPHome's default on the ESP32 (light) dozes between
+  # the router's beacons, so the page, the API and OTA answered in 50-300 ms
+  # (8 ms without). On mains, the extra tens of mA cost nothing.
+  power_save_mode: none
 
 # The fallback hotspot, joining a network from the device's page, Wi-Fi
 # statistics and setting the clock from the browser: see wifi-setup.yaml.
