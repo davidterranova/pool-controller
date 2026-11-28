@@ -391,18 +391,18 @@ Each line is tagged, because Daily History and Daily Plan History share a format
 Tick each one only with its evidence (PR, command, or the date of the hardware check). Each phase's milestone is reached when its block is ticked.
 
 **M1: software, screen and Auto button (phase 1)**
-- [ ] **A1 S3 build:**
+- [x] **A1 S3 build** (#88; `build-s3` green in CI on #93 and #94; PSRAM 8 MB octal on the board, S2):
   - `make validate-s3` and `make build-s3` pass locally and in CI.
   - Flash, RAM and PSRAM use noted in S1's PR.
-- [ ] **A2 WROOM unchanged:**
+- [x] **A2 WROOM unchanged** (2026-11-28, after merging main 1.17.1: the config differs only by History Import; `make build` passes, 1,269,259 B flash, 69.2 %):
   - `esphome config pool-controller.yaml` on the branch differs from main's only by History Import (from S8) and the version.
   - `make build` passes.
   - Its flash growth is noted in the final PR.
-- [ ] **A3 Board health:**
+- [x] **A3 Board health** (S2, #93: PSRAM and flash read back, all 17 pins match the silkscreen):
   - On the target board, the boot log reports 8 MB octal PSRAM and 16 MB flash.
   - Every pin of the map toggles or reads as its silkscreen says.
   - The antenna is the dipole on the IPEX connector (the tested module has no printed antenna to compare with). Its RSSI at the box's spot is A9's, in S10.
-- [ ] **A4 Panel**, first in the preview against its stand-in entities (S4), then on the screen against the controller (S6):
+- [x] **A4 Panel** (preview: S4 #92; screen: S6 #94, 2026-11-28), first in the preview against its stand-in entities (S4), then on the screen against the controller (S6):
   - Home shows the mode and the time left, agreeing with the controller's page.
   - Unconnected readings show « — ».
   - Apply writes the timeout, then the override (log), and the page follows.
@@ -412,10 +412,10 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
   - The override expires back to Auto, and the panel follows.
 
   In the preview (S4): every item, by `make panel-preview-check`'s flows. On the screen: S6.
-- [ ] **A5 Auto button:**
+- [x] **A5 Auto button** (2026-11-28: awake, asleep, touch flex unplugged; #93, #94):
   - returns to Auto on the board with no screen attached (S2), and still does once the panel runs (S4);
   - then with the screen awake, asleep, and with the touch flex unplugged (S6).
-- [ ] **A6 Languages:**
+- [x] **A6 Languages** (shots and `make i18n-check` with `panel` strict: S4 #92; on the screen: S6 #94):
   - `make panel-shots` gives every screen in every state (Auto, manual with a limit, manual Never, Off, fill meter off, freeze protection, no Wi-Fi, readings unknown) in en, fr and es (S4).
   - No clipped text, and the accents are drawn: in the shots (S4), then on the screen (S6).
   - `make i18n-check` passes with `panel` strict.
@@ -474,7 +474,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S1 | 1 | S3 target, Make targets, CI | — | `feat/s3-panel-s1-target` | done | [#88](https://github.com/davidterranova/pool-controller/pull/88) |
 | S2 | 1 | Board bring-up without the screen: board checks, antenna, Auto button, the full firmware | S1, board delivered | `feat/s3-panel-s2-board` | done | [#93](https://github.com/davidterranova/pool-controller/pull/93) |
 | S3 | 1 (any time) | Panel scaffolding: `panel_ui.h` + tests, translations pipeline, fonts, preview | contract | `feat/s3-panel-s3-scaffold` | done | [#89](https://github.com/davidterranova/pool-controller/pull/89) |
-| S4 | 1 (no screen) | Panel UI (LVGL) in the preview, then on the board with no screen attached | S1, S3; S2 for the board check | `feat/s3-panel-s4-panel` | in progress (the board check waits for hardware) | [#92](https://github.com/davidterranova/pool-controller/pull/92) |
+| S4 | 1 (no screen) | Panel UI (LVGL) in the preview, then on the board with no screen attached | S1, S3; S2 for the board check | `feat/s3-panel-s4-panel` | done | [#92](https://github.com/davidterranova/pool-controller/pull/92) |
 | S5 | 1 (any time) | Controller page + mock: « Screen », wizard | contract | `feat/s3-panel-s5-page` | done | [#87](https://github.com/davidterranova/pool-controller/pull/87) |
 | S6 | 1 | Screen on the bench: wiring, rotation, touch, the panel checked on it | S2, S4, display delivered | `feat/s3-panel-s6-screen` | done | [#94](https://github.com/davidterranova/pool-controller/pull/94) |
 | S7 | 2 | Relays and a bench probe: pump safety on the S3 | M1 | — | todo | — |
@@ -589,12 +589,12 @@ Only S6 waits for the display.
   - `touchscreen: ft63x6` on I²C 1/2 (INT 21, reset 18), with no transform;
   - `output: ledc` on 14 and the backlight as an internal light.
 - [x] `panel` log tag: wake, sleep, every Apply with what it wrote, the Auto button, ignored-touch bursts.
-- [ ] On the bench board, with no screen attached (`make flash-s3 BENCH=1`):
+- [x] On the bench board, with no screen attached (`make flash-s3 BENCH=1`; 2026-11-27, then with the screen in S6):
   - it boots and runs LVGL, and the log shows only the touch controller failing (settles the open question; if the whole build stalls instead, the fix goes in this WP);
   - the page and the panel's entities work, and the Auto button still sets Auto;
-  - flash, RAM and PSRAM use with LVGL, against S1's figures.
+  - flash, RAM and PSRAM use with LVGL, against S1's figures: 1,676,743 B of flash (20.6 %), 130,999 B of static RAM; on the board (2026-11-28, heap_caps over 70 s) PSRAM 331 KB used of 8 MB at the peak (4 %), the internal heap never below 206 KB free (largest block 168 KB).
 - [x] Screenshots in the PR: every screen × state × language from `make panel-shots`.
-- [ ] Done when:
+- [x] Done when:
   - A4 holds in the preview;
   - A6's preview part holds;
   - the board runs the panel build with no screen attached.
@@ -641,6 +641,8 @@ Only S6 waits for the display.
 - [x] **Docs:** the display wiring in POOL-CONTROLLER.md, under « Local touch panel » (beside S2's « ESP32-S3 board (in progress) » draft; S10 joins the two).
 
 **Milestone M1:** A1–A6 ticked. The PR completing phase 1 (normally S6's) says so here, with the date.
+
+**M1 reached on 2026-11-28** (S6, #94; ticked after S2 #93 and main's 1.17.1 merged in).
 
 ### Phase 2: relays
 
