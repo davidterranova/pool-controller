@@ -466,7 +466,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S3 | 1 (any time) | Panel scaffolding: `panel_ui.h` + tests, translations pipeline, fonts, preview | contract | `feat/s3-panel-s3-scaffold` | done | [#89](https://github.com/davidterranova/pool-controller/pull/89) |
 | S4 | 1 (no screen) | Panel UI (LVGL) in the preview, then on the board with no screen attached | S1, S3; S2 for the board check | `feat/s3-panel-s4-panel` | in progress (the board check waits for hardware) | [#92](https://github.com/davidterranova/pool-controller/pull/92) |
 | S5 | 1 (any time) | Controller page + mock: « Screen », wizard | contract | `feat/s3-panel-s5-page` | done | [#87](https://github.com/davidterranova/pool-controller/pull/87) |
-| S6 | 1 | Screen on the bench: wiring, rotation, touch, the panel checked on it | S2, S4, display delivered | `feat/s3-panel-s6-screen` | in progress (A5: screen asleep, touch flex unplugged) | #94 |
+| S6 | 1 | Screen on the bench: wiring, rotation, touch, the panel checked on it | S2, S4, display delivered | `feat/s3-panel-s6-screen` | done | [#94](https://github.com/davidterranova/pool-controller/pull/94) |
 | S7 | 2 | Relays and a bench probe: pump safety on the S3 | M1 | — | todo | — |
 | S8 | 3 (any time) | History Import (every build) | contract | `feat/s3-panel-s8-history` | in progress (bench check waits for hardware) | [#90](https://github.com/davidterranova/pool-controller/pull/90) |
 | S9 | 3 (any time) | Transfer tool | S8 | `feat/s3-panel-s9-transfer` | in progress (A10 waits for hardware) | [#91](https://github.com/davidterranova/pool-controller/pull/91) |
@@ -620,13 +620,12 @@ Only S6 waits for the display.
   - [x] SPI at 40 MHz, then tried at 80 MHz (kept: 80 MHz);
   - [x] the backlight dims by PWM and goes off when asleep.
 - [x] S4's hardware block corrected with what the screen showed. The rotation, the transform and the bus speed go in Decisions.
-- [ ] Against the bench controller:
+- [x] Against the bench controller:
   - [x] A4, item by item (2026-11-28);
-  - [x] A5 with the screen on: a press from a manual mode returns to Auto, page and panel follow (2026-11-28);
-  - [ ] A5 with the screen asleep, and with the touch flex unplugged;
+  - [x] A5 with the screen awake, asleep, and with the touch flex unplugged: a press from a manual mode returns to Auto, page and panel follow (2026-11-28);
   - [x] A6's on-screen part: the three languages switched from the page's « Screen » section, accents drawn, nothing clipped (2026-11-28).
 - [x] Languages on the bench: all three, described in the PR.
-- [ ] Done when:
+- [x] Done when:
   - A4, A5 and A6 hold on the screen;
   - with S1–S5 done, this PR ticks M1.
 - [x] **Docs:** the display wiring in POOL-CONTROLLER.md, under « Local touch panel » (S2's hardware draft isn't merged yet; S10 moves it there).
