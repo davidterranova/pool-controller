@@ -445,7 +445,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 - [ ] **A9 Radio in place:**
   - In its closed box, the S3's 24 h mean RSSI is ≥ the WROOM's at the same spot.
   - 0 Wi-Fi disconnects during the burn-in.
-- [ ] **A10 Transfer:**
+- [x] **A10 Transfer:** (2026-11-29, live WROOM read-only → bench S3: dry run complete, `APPLY` verified every setting and history equal, the history shows on the bench)
   - The dry run lists every setting and history.
   - After `APPLY`, the verify step reports every setting equal and every history string equal to the source's (hours within one minute).
 - [ ] **A11 Home Assistant continuity:**
@@ -485,7 +485,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S6 | 1 | Screen on the bench: wiring, rotation, touch, the panel checked on it | S2, S4, display delivered | `feat/s3-panel-s6-screen` | done | [#94](https://github.com/davidterranova/pool-controller/pull/94) |
 | S7 | 2 | Relays and a bench probe: pump safety on the S3 | M1 | `feat/s3-panel-s7-relays` | done | [#96](https://github.com/davidterranova/pool-controller/pull/96) |
 | S8 | 3 (any time) | History Import (every build) | contract | `feat/s3-panel-s8-history` | done | [#90](https://github.com/davidterranova/pool-controller/pull/90) |
-| S9 | 3 (any time) | Transfer tool | S8 | `feat/s3-panel-s9-transfer` | in progress (A10 waits for hardware) | [#91](https://github.com/davidterranova/pool-controller/pull/91) |
+| S9 | 3 (any time) | Transfer tool | S8 | `feat/s3-panel-s9-transfer` | done | [#91](https://github.com/davidterranova/pool-controller/pull/91) |
 | S10 | 3 | Probes, water meter, box: the full wiring on the bench | M2 | — | todo | — |
 | S11 | 3 | Burn-in, swap and go-live on the pool | S9, S10 | — | todo | — |
 | S12 | release | Publish the S3 build: CI, manifests, install page | M3 | — | todo | — |
@@ -689,7 +689,7 @@ Only S6 waits for the display.
 #### S9: transfer tool, any time after S8
 - [x] `tools/transfer/transfer.py`: the contract's `make transfer`, run in the ESPHome image with aioesphomeapi, as `tools/migrate/` does. The keys come from the environment or a file, never from the repo.
 - [x] `make transfer-test` (CI): a fake API server pair with made-up values. No real controller in CI.
-- [ ] Done when A10 holds on the bench, with the live WROOM as a read-only source (waits for hardware).
+- [x] Done when A10 holds on the bench, with the live WROOM as a read-only source (2026-11-29).
 - [x] **Docs:**
   - README « Moving a controller to a new board »;
   - the Makefile comment.
