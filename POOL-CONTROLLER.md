@@ -37,7 +37,9 @@ not a dependency for correct operation.
   sensors won't respond. If you rewire the bus or swap a DS18B20, press
   Rescan Probes and give the new probe its role (Pool/Pad/Outdoor Probe);
   Detected Probes shows each address with its live reading, so warming one
-  probe in your hand tells which is which.
+  probe in your hand tells which is which. A probe that reads a little off
+  is calibrated with its role's offset (Pool/Pad/Outdoor Probe Offset, see
+  [Controller settings](#controller-settings)).
 
   **Counterfeit sensors break the whole bus, not just themselves.** Adding
   the third sensor initially caused total bus failure (`Found no devices!`)
@@ -231,7 +233,7 @@ Reset** button), after a confirmation. A selective erase, not ESPHome's:
 
 - **erased**: the page and OTA passwords, the saved Wi-Fi, the API key
   (Home Assistant loses the link);
-- **kept**: the probe roles, the position and timezone (so the filtration
+- **kept**: the probe roles and offsets, the position and timezone (so the filtration
   plan and freeze protection go on), the filtration, freeze, fill meter and
   update settings, the history kept on the controller, and the firmware.
 
@@ -305,8 +307,20 @@ network) and kept in its NVS, which a firmware update never touches.
   Probes** lists every address with its reading (`--` for one that doesn't
   answer), refreshed every minute; **Rescan Probes** searches the bus again.
   Home Assistant sees options a rescan added once it reconnects.
+- **Pool Probe Offset, Pad Probe Offset, Outdoor Probe Offset** — each
+  role's calibration, in °C (−5 to +5, by tenths; 0 by default), added to
+  its probe's readings: +0.5 when the probe reads half a degree under a
+  reference thermometer. It applies at once, to everything that reads the
+  temperature: the filtration plan, freeze protection, the day's min/max
+  and the history (a min/max already recorded today keeps the old offset).
+  Detected Probes stays raw, so it still tells the probes apart. A role's
+  offset goes back to 0 when the role gets another probe: a calibration
+  belongs to one probe. Set it on the controller's page, « Controller
+  settings » › « Probes » › « Calibration » (« Réglages contrôleur » ›
+  « Sondes » › « Étalonnage »), or on Home Assistant's device page; the
+  card shows an offset that isn't 0 under the probe's reading.
 - **Factory Reset** — forgets the page and OTA passwords, the page's login
-  sessions, the API key and the saved Wi-Fi, keeps everything else (probe roles, position, timezone,
+  sessions, the API key and the saved Wi-Fi, keeps everything else (probe roles and offsets, position, timezone,
   filtration and freeze settings, history), and reboots into setup mode on
   the hotspot. The page asks for a confirmation first. See
   [Factory reset](#factory-reset).
@@ -697,7 +711,7 @@ reason.
    - **Controller settings** (see [Controller settings](#controller-settings)):
      Setup State, Detected Probes, Schedule Waiting For; Page Password, OTA
      Password, API Key (write-only), Latitude, Longitude, Timezone, Timezone
-     Name; Pool/Pad/Outdoor Probe; Generate API Key, Forget API Key, Rescan
+     Name; Pool/Pad/Outdoor Probe, Pool/Pad/Outdoor Probe Offset; Generate API Key, Forget API Key, Rescan
      Probes, Factory Reset.
 4. Once paired, **Firmware** is Home Assistant's update entity for the
    controller (Settings › Updates): it shows the installed and latest
