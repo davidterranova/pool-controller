@@ -477,7 +477,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S4 | 1 (no screen) | Panel UI (LVGL) in the preview, then on the board with no screen attached | S1, S3; S2 for the board check | `feat/s3-panel-s4-panel` | done | [#92](https://github.com/davidterranova/pool-controller/pull/92) |
 | S5 | 1 (any time) | Controller page + mock: « Screen », wizard | contract | `feat/s3-panel-s5-page` | done | [#87](https://github.com/davidterranova/pool-controller/pull/87) |
 | S6 | 1 | Screen on the bench: wiring, rotation, touch, the panel checked on it | S2, S4, display delivered | `feat/s3-panel-s6-screen` | done | [#94](https://github.com/davidterranova/pool-controller/pull/94) |
-| S7 | 2 | Relays and a bench probe: pump safety on the S3 | M1 | — | todo | — |
+| S7 | 2 | Relays and a bench probe: pump safety on the S3 | M1 | `feat/s3-panel-s7-relays` | in progress | — |
 | S8 | 3 (any time) | History Import (every build) | contract | `feat/s3-panel-s8-history` | in progress (bench check waits for hardware) | [#90](https://github.com/davidterranova/pool-controller/pull/90) |
 | S9 | 3 (any time) | Transfer tool | S8 | `feat/s3-panel-s9-transfer` | in progress (A10 waits for hardware) | [#91](https://github.com/davidterranova/pool-controller/pull/91) |
 | S10 | 3 | Probes, water meter, box: the full wiring on the bench | M2 | — | todo | — |
@@ -647,9 +647,9 @@ Only S6 waits for the display.
 ### Phase 2: relays
 
 #### S7: relays and a bench probe
-- [ ] Bench, phase 2:
+- [x] Bench, phase 2:
   - the relay board on 4–7, its contacts free or on LEDs, with a multimeter on COM/NO;
-  - one DS18B20 with 4.7 kΩ on 15, set as Pool Probe after Rescan Probes.
+  - one DS18B20 with 4.7 kΩ on 15, set as Pool Probe after Rescan Probes (2026-11-29: all three probes wired and detected).
 - [ ] Boot safety: relays stay open while flashing (`make flash-s3`), at power-up, on Restart, on a reset button press, and when the 5 V is cut and restored.
 - [ ] Break-before-make: every speed change (Low ↔ Medium ↔ High ↔ Off, from the panel, the page and the schedule) opens the old speed relay before closing the new one, and Run only toggles to start or stop. Checked on the LEDs and in the log.
 - [ ] The schedule:
@@ -658,7 +658,7 @@ Only S6 waits for the display.
 - [ ] Override expiry: a 30 min override from the panel returns to Auto on time, and the relays follow.
 - [ ] Freeze protection: Freeze Protection Temperature set above the bench probe's reading (or the probe in iced water) starts the pump, and overrides Off.
 - [ ] Done when A7 holds.
-- [ ] **Docs:** POOL-CONTROLLER.md's S3 hardware section: the relay wiring (same board, new pins).
+- [x] **Docs:** POOL-CONTROLLER.md's S3 hardware section: the relay wiring (same board, new pins).
 
 **Milestone M2:** A7 ticked. The PR completing phase 2 says so here, with the date.
 
@@ -797,3 +797,4 @@ Only S6 waits for the display.
 - Typing on the panel: Wi-Fi join with an on-screen keyboard, location and timezone, Fill Water Import.
 - A Panel Brightness setting.
 - The 4.0″ 480×320 display as a drop-in option.
+- A per-probe offset setting (Pool/Pad/Outdoor), to match a reference thermometer: side by side on the bench (2026-11-29) the three probes read apart; postponed by the owner. Every build, not only the S3's.

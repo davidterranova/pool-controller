@@ -140,6 +140,15 @@ PSRAM) or 43, 44 (the serial log). Spare: 13, 39–42, 47.
   (a shield covers the whole module, no printed antenna); on others it sits
   behind a 0 Ω select resistor next to a printed antenna, to move with a
   solder blob.
+- **Relays:** the same 8-channel board, wired to the pump as above
+  (`COM`/`NO`, the JD-VCC jumper in place); only its inputs move: IN1–IN4
+  to GPIO 4, 5, 6 and 7, its VCC to the 5 V supply and its GND to the
+  board's. GPIO 4–7 are no boot straps and float until the firmware drives
+  them, so the active-low inputs stay off and the relays open while the S3
+  starts or is flashed.
+- **Probes:** the same three DS18B20 on one daisy-chained bus, data to
+  GPIO15 with the ~4.7 kΩ pull-up to 3.3 V. Press Rescan Probes and give
+  each its role, as on the WROOM.
 - **Auto button:** a momentary switch between GPIO17 and GND (internal
   pull-up, debounced). A press puts Manual Override back to `Auto`, logged
   under the `panel` tag. It's in the board's hardware block, not the panel,
