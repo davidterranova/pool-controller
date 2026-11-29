@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, probeTrend, passwordProblem,
   validApiKey, parseDegrees, degreesInput, sunTimes, fillStatus, parseAlarmMinutes, lastPulse,
+  parseOffset,
 } from "../setup-model.js";
 import { TIMEZONES, posixOf, validPosix, validZoneName, posixStandardOffset, clockIn } from "../timezones.js";
 
@@ -114,6 +115,19 @@ test("fill meter: « Alarme après » in minutes, within 0–1440, on a 5-min st
   assert.equal(parseAlarmMinutes("62"), 60);
   assert.equal(parseAlarmMinutes("63"), 65);
   for (const t of ["", "-5", "1445", "1,5", "une heure", undefined]) assert.equal(parseAlarmMinutes(t), null, String(t));
+});
+
+test("probe offset: a signed tenth of a degree, within ±5 °C", () => {
+  assert.equal(parseOffset("0,5"), 0.5);
+  assert.equal(parseOffset("+0.5"), 0.5);
+  assert.equal(parseOffset("-1"), -1);
+  assert.equal(parseOffset("\u22121,2"), -1.2); // the typographic minus some languages write
+  assert.equal(parseOffset(" 0,3 °C "), 0.3);
+  assert.equal(parseOffset("0.25"), 0.3); // to the tenth, as the controller keeps it
+  assert.equal(parseOffset("5"), 5);
+  assert.equal(parseOffset("-5"), -5);
+  assert.ok(Object.is(parseOffset("-0"), 0)); // never « −0 »
+  for (const t of ["", "5.1", "-6", "abc", "1,2,3", "+", undefined]) assert.equal(parseOffset(t), null, String(t));
 });
 
 test("fill meter: its last pulse, from today back", () => {

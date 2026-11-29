@@ -6,7 +6,7 @@
  *     Wi-Fi → position and time zone → probes → Home Assistant, one step per missing item, opened at
  *     the first one. A step is done when Setup State no longer lists its item, so a page reopened
  *     after joining the home network, or after a factory reset, resumes where it should.
- *   - The Réglages contrôleur tab gains Position and Sondes (the same forms), Compteur d'eau, and Accès (the passwords,
+ *   - The Réglages contrôleur tab gains Position and Sondes (the same forms, and Étalonnage: each role's offset), Compteur d'eau, and Accès (the passwords,
  *     logging out this browser or every one), Home Assistant and Réinitialiser.
  *   - A new Page Password ends every login session (docs/plans/page-login.md), this page's too: the page logs in
  *     again with it at once (login.js), in the wizard as in Accès.
@@ -24,7 +24,7 @@
 import {
   SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, shortAddress, probeTrend,
   passwordProblem, validApiKey, parseDegrees, degreesInput, WAITING_FOR, sunTimes,
-  FILL_DETECT, FILL_ALARM, fillStatus, parseAlarmMinutes, lastPulse,
+  FILL_DETECT, FILL_ALARM, fillStatus, parseAlarmMinutes, lastPulse, PROBE_OFFSET, parseOffset,
 } from "./setup-model.js";
 import { TIMEZONES, posixOf, validPosix, validZoneName, browserZone, clockIn } from "./timezones.js";
 import { t, fmt, andList, onLang } from "./page-i18n.js";
@@ -34,11 +34,14 @@ const stepName = (i) => t(`setup.step.${SETUP_ITEMS[i]}.name`);
 const stepTitle = (i) => t(`setup.step.${SETUP_ITEMS[i]}.title`);
 /** What the controller still needs, per Setup State item (« il lui faut … »): setup.need.<item>. */
 const need = (item) => t(`setup.need.${item}`);
-/** The probe roles: their select (E key) and name (the card's words). Bassin is the one the plan and freeze protection need. */
+/**
+ * The probe roles: their select (E key), name (the card's words; `short` where a row has little room), offset (its
+ * number, E key) and icon. Bassin is the one the plan and freeze protection need.
+ */
 const ROLES = [
-  { key: "poolProbe", label: "card.read.pool" },
-  { key: "padProbe", label: "card.row.pad.label" },
-  { key: "outdoorProbe", label: "card.read.outdoor" },
+  { key: "poolProbe", label: "card.read.pool", offset: "poolOffset", icon: "pool-thermometer" },
+  { key: "padProbe", label: "card.row.pad.label", short: "setup.probes.pad", offset: "padOffset", icon: "home-thermometer-outline" },
+  { key: "outdoorProbe", label: "card.read.outdoor", offset: "outdoorOffset", icon: "sun-thermometer-outline" },
 ];
 const NO_PROBE = "none";
 const AP_SSID = "pool-controller";
@@ -103,7 +106,9 @@ export function mountSetup({ hass, E, login, ui }) {
   /** Sets a host's HTML only when it changed, so forms keep what's typed and selects stay open. */
   function paint(host, html) {
     if (host._html === html) return false;
-    const typed = relabel ? [...host.querySelectorAll("form [name]")].map((el) => [el.form?.dataset.form, el.name, el.value]) : [];
+    // only what was typed: a value the page wrote is written again in the new language (« 0,5 », not « 0.5 »)
+    const typed = relabel ? [...host.querySelectorAll("form [name]")].filter((el) => el.value !== el.defaultValue)
+      .map((el) => [el.form?.dataset.form, el.name, el.value]) : [];
     host.innerHTML = html;
     host._html = html;
     for (const [form, name, value] of typed) {
@@ -274,6 +279,54 @@ export function mountSetup({ hass, E, login, ui }) {
       document.querySelectorAll(`[data-ptrend="${CSS.escape(address)}"]`).forEach((el) => { if (el.textContent !== trend) el.textContent = trend; });
     }
   }
+  /* ------------------------------------------------------------ calibration (Pool/Pad/Outdoor Probe Offset) */
+
+  /** An offset in the page's language, signed: « +0,5 », « −1,2 », « 0,0 ». */
+  const offsetTxt = (v) => fmt().number(v, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero", useGrouping: false });
+  /** The roles that have a probe, on a firmware with their offset: only those can be calibrated. */
+  const calibrated = () => ROLES.filter((r) => st(E[r.offset]) && roleAddress(r.key));
+  /**
+   * Each role's offset, typed in a box (a slider is too coarse for a tenth over ±5 °C); its live line is patched. Each
+   * input has its own name: a change of language puts back what was typed by form and name (paint).
+   */
+  function offsetsHTML() {
+    const rows = calibrated().map((r) => {
+      const v = n(E[r.offset]);
+      return `<form data-form="offset" data-role="${r.key}" autocomplete="off"><div class="erow"><span class="ic">${icon(r.icon)}</span>
+        <span class="name"><span>${t(r.short || r.label)}</span><small data-poff="${r.key}"></small></span>
+        <span class="ctl num-in"><input name="off_${r.key}" value="${Number.isFinite(v) ? offsetTxt(v) : ""}" aria-label="${t("setup.probes.offset_aria", { role: t(r.label) })}"><span>°C</span>
+        <button class="btn">OK</button></span></div></form>`;
+    }).join("");
+    return rows ? `${rows}<p class="hint">${t("setup.probes.offset_hint", { example: offsetTxt(0.5) })}</p>` : `<p class="hint">${t("setup.probes.offset_none")}</p>`;
+  }
+  /** Under each role: what its probe reads (Detected Probes, raw) and, with an offset, what the controller shows. */
+  function patchOffsets() {
+    const list = probes();
+    for (const r of calibrated()) {
+      const raw = list.find((p) => p.address === roleAddress(r.key))?.celsius, off = n(E[r.offset]);
+      const deg = (v) => `${fmt1(v)} °C`;
+      const line = !Number.isFinite(raw) ? t("setup.probes.no_answer")
+        : off ? t("setup.probes.offset_shown", { raw: deg(raw), shown: deg(raw + off) }) : t("setup.probes.offset_raw", { raw: deg(raw) });
+      document.querySelectorAll(`[data-poff="${r.key}"]`).forEach((el) => { if (el.textContent !== line) el.textContent = line; });
+    }
+  }
+  async function saveOffset(form) {
+    const role = ROLES.find((r) => r.key === form.dataset.role);
+    if (!role) return;
+    const v = parseOffset(form.querySelector("input").value);
+    if (v === null) {
+      toast(t("setup.probes.offset_bad", { min: fmt().number(PROBE_OFFSET.min), max: fmt().number(PROBE_OFFSET.max) }), true);
+      return;
+    }
+    try {
+      await hass.setNumber(E[role.offset], v);
+    } catch (e) {
+      refused(e);
+      return;
+    }
+    toast(t("setup.probes.offset_set", { role: t(role.label), offset: offsetTxt(v) }));
+  }
+
   /** One role per probe: the role that had this probe goes back to none, then the new one takes it. */
   async function setRole(address, roleKey) {
     const current = ROLES.find((r) => roleAddress(r.key) === address);
@@ -555,6 +608,8 @@ export function mountSetup({ hass, E, login, ui }) {
     for (const [id, entity] of sections) $(id).hidden = !st(entity);
     if (st(E.latitude)) paint($("posBody"), `${posForm(true)}<p class="posnote">${t("setup.pos.from_ha")}</p>`);
     if (st(E.detectedProbes)) paint($("probeBody"), probesHTML());
+    $("offsetCard").hidden = !st(E.poolOffset); // a firmware from before the offsets (1.18.0)
+    if (st(E.poolOffset)) paint($("offsetBody"), offsetsHTML());
     if (hasFill()) { paint($("fillBody"), fillBody()); paint($("fillAlarm"), fillAlarm()); }
     if (st(E.pagePassword)) paint($("accBody"), accBody());
     if (st(E.apiKey)) paint($("haBody"), haBody());
@@ -794,6 +849,10 @@ export function mountSetup({ hass, E, login, ui }) {
       await saveFillAlarm(form);
       return render();
     }
+    if (kind === "offset") {
+      await saveOffset(form);
+      return render();
+    }
     if (kind === "pw") {
       const page = form.dataset.kind === "page";
       if (await savePassword(form)) toast(t(page ? "setup.pw.page_changed" : "setup.pw.ota_changed"));
@@ -831,6 +890,7 @@ export function mountSetup({ hass, E, login, ui }) {
     renderSections();
     renderBanner();
     patchProbes();
+    patchOffsets();
   }
   return function update() {
     if (!st(E.setupState)) return; // a firmware from before the settings: nothing to set up here

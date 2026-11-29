@@ -65,7 +65,8 @@
       "title": "Sol y hora local"
     },
     "probes": {
-      "title": "Función de cada sonda"
+      "title": "Función de cada sonda",
+      "offsets_title": "Calibración"
     },
     "wifi": {
       "connection": "Conexión",
@@ -266,7 +267,15 @@
         "one": "Se encontró {count} sonda",
         "other": "Se encontraron {count} sondas"
       },
-      "found_none": "No se encontró ninguna sonda"
+      "found_none": "No se encontró ninguna sonda",
+      "offset_hint": "La compensación se suma a la lectura de la sonda, para que coincida con un termómetro de referencia: {example} si la sonda mide medio grado de menos. Vuelve a 0 cuando la función pasa a otra sonda.",
+      "offset_none": "Primero asigna una función a una sonda: su compensación se ajusta aquí.",
+      "offset_aria": "Compensación de la sonda {role}, en °C",
+      "offset_raw": "Sonda {raw}",
+      "offset_shown": "Sonda {raw}; se muestra {shown}",
+      "offset_bad": "La compensación debe estar entre {min} y {max} °C.",
+      "offset_set": "Compensación de la sonda {role}: {offset} °C",
+      "pad": "Cuarto técnico"
     },
     "fill": {
       "heading": "Contador de agua",
