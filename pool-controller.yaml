@@ -2143,6 +2143,8 @@ script:
             id(syncing_fan_display) = false;
 
             id(apply_speed).execute(desired);
+            // At once, not at the next 10 s update: the card waits for it to show a command as applied.
+            id(pump_status).publish_state(desired);
           }
 
 interval:
