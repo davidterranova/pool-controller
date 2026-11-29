@@ -484,7 +484,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S5 | 1 (any time) | Controller page + mock: « Screen », wizard | contract | `feat/s3-panel-s5-page` | done | [#87](https://github.com/davidterranova/pool-controller/pull/87) |
 | S6 | 1 | Screen on the bench: wiring, rotation, touch, the panel checked on it | S2, S4, display delivered | `feat/s3-panel-s6-screen` | done | [#94](https://github.com/davidterranova/pool-controller/pull/94) |
 | S7 | 2 | Relays and a bench probe: pump safety on the S3 | M1 | `feat/s3-panel-s7-relays` | done | [#96](https://github.com/davidterranova/pool-controller/pull/96) |
-| S8 | 3 (any time) | History Import (every build) | contract | `feat/s3-panel-s8-history` | in progress (bench check waits for hardware) | [#90](https://github.com/davidterranova/pool-controller/pull/90) |
+| S8 | 3 (any time) | History Import (every build) | contract | `feat/s3-panel-s8-history` | done | [#90](https://github.com/davidterranova/pool-controller/pull/90) |
 | S9 | 3 (any time) | Transfer tool | S8 | `feat/s3-panel-s9-transfer` | in progress (A10 waits for hardware) | [#91](https://github.com/davidterranova/pool-controller/pull/91) |
 | S10 | 3 | Probes, water meter, box: the full wiring on the bench | M2 | — | todo | — |
 | S11 | 3 | Burn-in, swap and go-live on the pool | S9, S10 | — | todo | — |
@@ -679,9 +679,9 @@ Only S6 waits for the display.
   - refuses a whole line on any error, and never overwrites newer days;
   - republishes Daily History, Daily Plan History, Daily Outdoor History and today's sensors.
 - [x] Round trip: every string the firmware's own lambdas print parses back to the same record, hours within one minute.
-- [ ] Done when:
+- [x] Done when:
   - [x] the tests are green;
-  - [ ] on the bench S3 (waits for hardware), a `daily:` line copied from the live controller's Daily History (read-only) imports, and Daily History reads the same.
+  - [x] on the bench S3 (waits for hardware), a `daily:` line copied from the live controller's Daily History (read-only) imports, and Daily History reads the same (2026-11-29: the live 7 days, read through HA, gave `imported:daily:7` and an identical Daily History).
 - [x] **Docs:**
   - the package's header comment: formats, codes, the globals it writes;
   - POOL-CONTROLLER.md « Moving to a new board ».
