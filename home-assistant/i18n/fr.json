@@ -350,7 +350,8 @@
         "label": "Relire les sondes de température",
         "button": "Relire",
         "ok": "Sondes relues"
-      }
+      },
+      "probe_offset": "Décalage {offset} °C (étalonnage)"
     },
     "sect": {
       "pulses": "Impulsions · immédiat",

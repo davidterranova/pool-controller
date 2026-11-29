@@ -350,7 +350,8 @@
         "label": "Volver a leer las sondas de temperatura",
         "button": "Volver a leer",
         "ok": "Sondas releídas"
-      }
+      },
+      "probe_offset": "Compensación {offset} °C (calibración)"
     },
     "sect": {
       "pulses": "Pulsos · inmediato",

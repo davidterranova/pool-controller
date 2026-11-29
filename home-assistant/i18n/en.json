@@ -350,7 +350,8 @@
         "label": "Re-read the temperature probes",
         "button": "Re-read",
         "ok": "Probes re-read"
-      }
+      },
+      "probe_offset": "Offset {offset} °C (calibration)"
     },
     "sect": {
       "pulses": "Pulses · immediate",

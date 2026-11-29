@@ -95,7 +95,8 @@
  *
  * « Réglages » and « Réglages contrôleur »: between them, every control the controller has, as on its own page, so
  * the pop-up needs no dashboard behind it. « Réglages », read in this order: today's plan with « Recalculer », the
- * probes with « Relire » (a tap on one opens Home Assistant's more-info, its history), « Filtration et hors gel »
+ * probes with « Relire » (a tap on one opens Home Assistant's more-info, its history; a probe's offset, when not 0,
+ * under its reading: it is set on Home Assistant's device page or the controller's page), « Filtration et hors gel »
  * (the same rows as `variant: settings`), then the last 7 days of filtration against the plan (Daily History, each day's plan from Daily Plan History).
  * « Réglages contrôleur »: « Position », the controller's latitude, longitude and time zone, and « Utiliser la
  * position et le fuseau de Home Assistant », which writes hass.config's, rounded to 0.01°, the zone as its IANA name
@@ -141,7 +142,7 @@ const DICTS = { en, fr, es };
  */
 let T = makeT(DICTS, "en"), F = makeFmt("en");
 
-const VERSION = "1.17.2";
+const VERSION = "1.18.0";
 
 const DEFAULT_ENTITIES = {
   override: "select.pool_controller_manual_override",
@@ -204,6 +205,10 @@ const DEFAULT_ENTITIES = {
   padMin: "sensor.pool_controller_equipment_pad_min_today",
   padMax: "sensor.pool_controller_equipment_pad_max_today",
   padHistory: "sensor.pool_controller_daily_equipment_pad_history",
+  // Each probe's calibration (1.18.0), °C added to its readings: shown under its reading in « Réglages » › Sondes
+  poolOffset: "number.pool_controller_pool_probe_offset",
+  padOffset: "number.pool_controller_pad_probe_offset",
+  outdoorOffset: "number.pool_controller_outdoor_probe_offset",
   autoUpdate: "switch.pool_controller_auto_update",
   updateInterval: "select.pool_controller_update_check_interval",
   updateStatus: "sensor.pool_controller_update_status",
@@ -316,13 +321,20 @@ const PLAN_ROWS = [
 ];
 /**
  * Panel, tab « Réglages » › Sondes: the probes, as the device page's Capteurs internes › Capteurs. `more`: a tap opens
- * Home Assistant's more-info for that sensor, with its history.
+ * Home Assistant's more-info for that sensor, with its history. A probe's offset (Pool/Pad/Outdoor Probe Offset), when
+ * it isn't 0, is said under its reading: the value shown already includes it.
  */
+const offsetSub = (c, k) => {
+  const v = c._n(k);
+  return Number.isFinite(v) && v !== 0
+    ? c._t("card.row.probe_offset", { offset: F.number(v, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero", useGrouping: false }) })
+    : "";
+};
 const PROBE_ROWS = [
   { key: "water", icon: "thermometer-water", val: degC("water"), more: true,
-    sub: (c) => c._t(c._commanded() === "Off" ? "card.row.water.off" : "card.row.water.on") },
-  { key: "pad", icon: "home-thermometer-outline", val: degC("pad"), more: true },
-  { key: "outdoor", icon: "weather-partly-cloudy", val: degC("outdoor"), more: true },
+    sub: (c) => [c._t(c._commanded() === "Off" ? "card.row.water.off" : "card.row.water.on"), offsetSub(c, "poolOffset")].filter(Boolean).join(" · ") },
+  { key: "pad", icon: "home-thermometer-outline", val: degC("pad"), more: true, sub: (c) => offsetSub(c, "padOffset") },
+  { key: "outdoor", icon: "weather-partly-cloudy", val: degC("outdoor"), more: true, sub: (c) => offsetSub(c, "outdoorOffset") },
   { key: "updateTemps", icon: "thermometer", button: true },
 ];
 

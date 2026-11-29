@@ -16,6 +16,7 @@ const NUMBERS = { // the firmware's ranges (pool-controller.yaml)
   boostDuration: [5, 0, 15, 1, "min"], boostInterval: [30, 5, 60, 5, "min"], highEvery: [3, 1, 10, 1, ""],
   freezeAt: [3, 0, 10, 0.5, "°C"], timeout: [60, 0, 480, 5, "min"],
   latitude: [45.76, -90, 90, 0.01, "°"], longitude: [4.84, -180, 180, 0.01, "°"],
+  poolOffset: [0, -5, 5, 0.1, "°C"], padOffset: [0, -5, 5, 0.1, "°C"], outdoorOffset: [0, -5, 5, 0.1, "°C"], // device-settings.yaml
 };
 
 /** A normal day at `now`: Auto, the plan running, the controller talking, the firmware up to date. */
@@ -133,6 +134,9 @@ export const SCENARIOS = [
     states: { firmware: null, checkUpdate: null, cancelUpdate: null, autoUpdate: null, updateInterval: null, updateStatus: null,
       latitude: null, longitude: null, timezone: null, timezoneName: null, clock: null, planHistory: null, uptime: null, chipTemp: null,
       fillEnabled: null, fillAlarmAfter: null, fillRunning: null, fillTooLong: null, fillAck: null, fillAcked: null } },
+  // Calibrated probes (1.18.0): the offset under the reading, the pad's at 0 says nothing.
+  { id: "probe-offsets", name: "Sondes étalonnées", note: "Décalage +0,5 °C sur le bassin, −1,2 °C dehors, 0 au local technique", tab: "settings",
+    states: { poolOffset: "0.5", outdoorOffset: "-1.2" } },
   { id: "no-stats", name: "Pas encore de statistiques", note: "Le recorder n'a rien compilé : graphiques vides", recorder: "empty" },
   { id: "no-meter", name: "Sans compteur d'eau", note: "Pas d'entité de volume : pas de section remplissage",
     states: { flow: null, volume: null, fillEnabled: null, fillAlarmAfter: null, fillRunning: null, fillTooLong: null, fillAck: null, fillAcked: null } },
