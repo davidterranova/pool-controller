@@ -477,7 +477,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S4 | 1 (no screen) | Panel UI (LVGL) in the preview, then on the board with no screen attached | S1, S3; S2 for the board check | `feat/s3-panel-s4-panel` | done | [#92](https://github.com/davidterranova/pool-controller/pull/92) |
 | S5 | 1 (any time) | Controller page + mock: « Screen », wizard | contract | `feat/s3-panel-s5-page` | done | [#87](https://github.com/davidterranova/pool-controller/pull/87) |
 | S6 | 1 | Screen on the bench: wiring, rotation, touch, the panel checked on it | S2, S4, display delivered | `feat/s3-panel-s6-screen` | done | [#94](https://github.com/davidterranova/pool-controller/pull/94) |
-| S7 | 2 | Relays and a bench probe: pump safety on the S3 | M1 | `feat/s3-panel-s7-relays` | in progress | — |
+| S7 | 2 | Relays and a bench probe: pump safety on the S3 | M1 | `feat/s3-panel-s7-relays` | in progress | [#96](https://github.com/davidterranova/pool-controller/pull/96) |
 | S8 | 3 (any time) | History Import (every build) | contract | `feat/s3-panel-s8-history` | in progress (bench check waits for hardware) | [#90](https://github.com/davidterranova/pool-controller/pull/90) |
 | S9 | 3 (any time) | Transfer tool | S8 | `feat/s3-panel-s9-transfer` | in progress (A10 waits for hardware) | [#91](https://github.com/davidterranova/pool-controller/pull/91) |
 | S10 | 3 | Probes, water meter, box: the full wiring on the bench | M2 | — | todo | — |
