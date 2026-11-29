@@ -20,12 +20,15 @@
 #   Timezone         timezone_posix           local time (POSIX TZ string)
 #   Timezone Name    timezone_name            the IANA name, display only
 #   Pool/Pad/Outdoor Probe  *_probe_address   which DS18B20 is which
+#   Pool/Pad/Outdoor Probe Offset  *_probe_offset  °C added to that role's
+#                                             readings (calibration)
 #
 # GLOBAL IDS ARE STABLE FOREVER. A restored global's NVS key is the md5 of its
 # id, so renaming one (or changing its type or size) silently loses what every
 # controller has stored: page_password, ota_password, latitude, longitude,
 # timezone_posix, timezone_name, pool_probe_address, pad_probe_address,
-# outdoor_probe_address.
+# outdoor_probe_address, pool_probe_offset, pad_probe_offset,
+# outdoor_probe_offset.
 #
 # Secrets are never entity states: a text in password mode still sends its
 # raw value to every page and to Home Assistant (CVE-2026-71260), so Page
@@ -33,7 +36,7 @@
 # and publish nothing. Whether each is set shows in Setup State.
 #
 # Factory Reset forgets access (page and OTA passwords, the page's sessions,
-# the API key) and the saved Wi-Fi, keeps everything else (the probes' roles, the position, both
+# the API key) and the saved Wi-Fi, keeps everything else (the probes' roles and offsets, the position, both
 # timezone entities, the filtration and freeze settings, the history), then
 # reboots into setup mode. Not ESPHome's factory_reset platform: it erases all
 # of NVS, filtration history and settings included.
@@ -99,6 +102,9 @@ esphome:
         - component.update: longitude_number
         - component.update: timezone_text
         - component.update: timezone_name_text
+        - component.update: pool_probe_offset_number
+        - component.update: pad_probe_offset_number
+        - component.update: outdoor_probe_offset_number
         - script.execute: probes_read
 
 web_server:
@@ -153,6 +159,25 @@ globals:
     type: uint64_t
     restore_value: true
     initial_value: '0'
+  # °C added to each role's readings, to match a reference thermometer
+  # (a DS18B20 is within ±0.5 °C; where it sits adds its own error). The
+  # sensors' last filter adds it (pool-controller.yaml), so everything that
+  # reads them -- the plan, freeze protection, the day's min/max, the
+  # history -- gets the corrected value. Detected Probes stays raw. A role's
+  # offset goes back to 0 when the role gets another probe (probe_role_set):
+  # a calibration belongs to one probe.
+  - id: pool_probe_offset
+    type: float
+    restore_value: true
+    initial_value: '0.0'
+  - id: pad_probe_offset
+    type: float
+    restore_value: true
+    initial_value: '0.0'
+  - id: outdoor_probe_offset
+    type: float
+    restore_value: true
+    initial_value: '0.0'
 
 script:
   # Every settings write ends here. Setup State is republished at once (the
@@ -198,6 +223,7 @@ script:
       - lambda: |-
           uint64_t address = pool_settings::parse_address(option);
           uint64_t *roles[] = {&id(pool_probe_address), &id(pad_probe_address), &id(outdoor_probe_address)};
+          float *offsets[] = {&id(pool_probe_offset), &id(pad_probe_offset), &id(outdoor_probe_offset)};
           dallas_temp::DallasTemperatureSensor *sensors[] = {id(pool_return_temp), id(pad_ambient_temp), id(outdoor_temp)};
           const char *names[] = {"Pool", "Pad", "Outdoor"};
           for (int i = 0; i < 3; i++) {
@@ -206,12 +232,44 @@ script:
             uint64_t next = mine ? address : 0;
             if (*roles[i] == next) continue;
             *roles[i] = next;
+            // The offset was this role's old probe's calibration.
+            if (*offsets[i] != 0.0f) {
+              ESP_LOGI("settings", "%s probe offset: %+.1f °C -> 0 (another probe)", names[i], *offsets[i]);
+              *offsets[i] = 0.0f;
+            }
             sensors[i]->set_address(next);
             if (next == 0) sensors[i]->publish_state(NAN);
             else sensors[i]->update();
             ESP_LOGI("settings", "%s probe: %s", names[i], next == 0 ? "none" : pool_settings::format_address(next).c_str());
           }
+      - component.update: pool_probe_offset_number
+      - component.update: pad_probe_offset_number
+      - component.update: outdoor_probe_offset_number
       - script.execute: probe_options_update
+      - script.execute: settings_save
+
+  # A role's offset changed: its sensor shows the new one at once, without
+  # waiting for the next reading (the pool's median spans 5 of them). The
+  # filters run on the next reading only, so the value already shown is
+  # shifted by the difference and sent as is.
+  - id: probe_offset_set
+    parameters:
+      role: int  # 0 pool, 1 pad, 2 outdoor
+      value: float
+    then:
+      - lambda: |-
+          float *offsets[] = {&id(pool_probe_offset), &id(pad_probe_offset), &id(outdoor_probe_offset)};
+          dallas_temp::DallasTemperatureSensor *sensors[] = {id(pool_return_temp), id(pad_ambient_temp), id(outdoor_temp)};
+          const char *names[] = {"Pool", "Pad", "Outdoor"};
+          float next = pool_settings::round_offset(value), previous = *offsets[role];
+          if (next == previous) return;
+          *offsets[role] = next;
+          auto *sensor = sensors[role];
+          if (!std::isnan(sensor->state)) sensor->internal_send_state_to_frontend(sensor->state - previous + next);
+          ESP_LOGI("settings", "%s probe offset: %+.1f °C", names[role], next);
+      - component.update: pool_probe_offset_number
+      - component.update: pad_probe_offset_number
+      - component.update: outdoor_probe_offset_number
       - script.execute: settings_save
 
   # Position or timezone changed: today's plan is recomputed with it.
@@ -426,6 +484,54 @@ number:
           }
       - component.update: longitude_number
       - script.execute: plan_settings_changed
+
+  # °C added to each role's readings (see pool_probe_offset in globals:):
+  # positive when the probe reads low. Applies at once.
+  - platform: template
+    name: "Pool Probe Offset"
+    id: pool_probe_offset_number
+    web_server: {sorting_group_id: grp_device, sorting_weight: 65}
+    icon: mdi:thermometer-plus
+    entity_category: config
+    unit_of_measurement: "°C"
+    mode: box
+    min_value: -5
+    max_value: 5
+    step: 0.1
+    update_interval: never
+    lambda: 'return id(pool_probe_offset);'
+    set_action:
+      - script.execute: {id: probe_offset_set, role: 0, value: !lambda 'return x;'}
+  - platform: template
+    name: "Pad Probe Offset"
+    id: pad_probe_offset_number
+    web_server: {sorting_group_id: grp_device, sorting_weight: 66}
+    icon: mdi:thermometer-plus
+    entity_category: config
+    unit_of_measurement: "°C"
+    mode: box
+    min_value: -5
+    max_value: 5
+    step: 0.1
+    update_interval: never
+    lambda: 'return id(pad_probe_offset);'
+    set_action:
+      - script.execute: {id: probe_offset_set, role: 1, value: !lambda 'return x;'}
+  - platform: template
+    name: "Outdoor Probe Offset"
+    id: outdoor_probe_offset_number
+    web_server: {sorting_group_id: grp_device, sorting_weight: 67}
+    icon: mdi:thermometer-plus
+    entity_category: config
+    unit_of_measurement: "°C"
+    mode: box
+    min_value: -5
+    max_value: 5
+    step: 0.1
+    update_interval: never
+    lambda: 'return id(outdoor_probe_offset);'
+    set_action:
+      - script.execute: {id: probe_offset_set, role: 2, value: !lambda 'return x;'}
 
 select:
   # Which probe is which: « none » or one of Detected Probes' addresses. The

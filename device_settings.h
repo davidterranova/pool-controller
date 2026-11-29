@@ -249,6 +249,10 @@ inline bool position_set(double latitude, double longitude) {
 /// more of the pool's location than that.
 inline double round_degrees(double value) { return std::round(value * 100.0) / 100.0; }
 
+/// A probe offset as stored: to the tenth of a degree (a DS18B20's 12 bits
+/// read 0.0625 °C), so 0.3 typed is 0.3 kept, not 0.30000001.
+inline float round_offset(float value) { return std::round(value * 10.0f) / 10.0f; }
+
 /// Why today's plan can't be computed, or nullptr when it is: what Schedule
 /// Waiting For shows, and what evaluate_speed waits for.
 inline const char *schedule_wait_reason(double latitude, double longitude, const std::string &timezone,
