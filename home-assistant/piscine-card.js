@@ -141,7 +141,7 @@ const DICTS = { en, fr, es };
  */
 let T = makeT(DICTS, "en"), F = makeFmt("en");
 
-const VERSION = "1.17.1";
+const VERSION = "1.17.2";
 
 const DEFAULT_ENTITIES = {
   override: "select.pool_controller_manual_override",
@@ -1012,7 +1012,7 @@ class PiscineCard extends HTMLElement {
     this._built = false;
     this._confirm = false;
     this._manual = false;      // « Manuel » tapped while still on Auto: show the speed block
-    this._local = null;        // command started from this card: {value, label, t0, echoed}
+    this._local = null;        // command started from this card: {value, from, label, t0, echoed}
     this._hist = null;         // Manual Override states of the last 24 h [{s, t (ms)}], recorder + live changes
     this._wHist = null;        // the same for the water sensor and the commanded speed (24 h curve)
     this._cHist = null;
@@ -1577,6 +1577,10 @@ class PiscineCard extends HTMLElement {
     if (L) {
       const ovr = this._override();
       if (ovr === L.value) L.echoed = true;
+      else if (L.echoed || ovr !== L.from) { // changed elsewhere (the panel, its button, HA): nothing left to wait for
+        this._local = null;
+        return scriptBusy ? this._pending() : null;
+      }
       const applied = L.echoed && (L.value === "Auto" || this._freeze() || this._commanded() === L.value) && !scriptBusy;
       const age = Date.now() - L.t0;
       if (applied) {
@@ -2358,7 +2362,7 @@ class PiscineCard extends HTMLElement {
     const backToAuto = () => {
       if (this._pending() || !this._inOvr()) return;
       this._manual = false;
-      this._local = { value: "Auto", label: this._t("card.dur.title"), done: this._t("card.cmd.auto_done"), t0: Date.now(), echoed: false };
+      this._local = { value: "Auto", from: this._override(), label: this._t("card.dur.title"), done: this._t("card.cmd.auto_done"), t0: Date.now(), echoed: false };
       this._call("script", "turn_on", { entity_id: this._e.sAuto });
       this._update();
     };
@@ -2379,7 +2383,7 @@ class PiscineCard extends HTMLElement {
       const what = v === "Off" ? speedTxt("Off") : `${t("common.mode.manual")} ${speedTxt(v)}`;
       const done = v === "Off" ? t("card.cmd.off_done") : t("card.cmd.speed_done", { speed: speedTxt(v) });
       this._local = {
-        value: v, t0: Date.now(), echoed: false,
+        value: v, from: this._override(), t0: Date.now(), echoed: false,
         label: time ? t("card.cmd.until", { what, time }) : what,
         done: time ? t("card.cmd.done_auto", { what: done, time }) : done,
       };
@@ -2666,7 +2670,11 @@ class PiscineCard extends HTMLElement {
       this._$("st1").className = "step" + (P.fail ? " fail" : P.stage >= 1 ? " done" : " active");
     }
 
-    // mode
+    // mode. « Manuel » tapped here is only a view: once the override changes, from here or elsewhere (the panel,
+    // its button, HA), the mode shown is the controller's.
+    const ovrNow = this._override();
+    if (this._ovrSeen !== undefined && ovrNow !== this._ovrSeen) this._manual = false;
+    this._ovrSeen = ovrNow;
     const L = this._local;
     const effMode = inOvr || this._manual ? "manual" : "auto";
     this.shadowRoot.querySelectorAll("#modeSeg button").forEach((b) => {
