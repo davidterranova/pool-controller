@@ -214,6 +214,12 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
 - **On USB alone, the board's 5Vin pin is dead** until its IN-OUT pads are bridged: a diode separates the USB's 5 V from it, so the display had no power and pulled the touch lines low. The bench bridges them; with the bridge, the 5 V supply and USB must never be connected together. In the box the supply feeds 5Vin, so no bridge is needed there (S10).
 - **A dead jumper wire looks like a dead touch controller:** the chip pulsed INT on every touch but nothing answered on I²C until the SDA/SCL jumpers were changed. `tools/spike/s3-touch.yaml` tells the two apart (line levels, a bus scan, INT pulses).
 
+**2026-11-29: S7, relays and probes on the bench**
+- **Relays:** the same board on GPIO 4–7 stays open while flashing, at power-up, on Restart, on RST and through a power cut; every speed change runs break-before-make; schedule, boosts, override expiry and freeze protection drive it as on the WROOM.
+- **The card didn't follow a mode changed elsewhere** (the panel, its button): its « Manual » view and a superseded command outlived the change. Fixed on main, 1.17.2 (#97), with Pump Commanded Speed published at once instead of every 10 s.
+- **Wi-Fi power save off** for every build (main, 1.17.1, #95): pings from 50–330 ms down to 4–23 ms.
+- **The three probes read apart side by side**, within what DS18B20 clones allow: a per-probe offset is under « Later ».
+
 ## Open questions (each settled in its WP, then moved to Decisions)
 
 - One manifest with both builds, or one per target (S12), with S1's finding (c).
@@ -425,7 +431,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
   S4: the shots (9 states × 3 screens × 3 languages, no clipped text), `make i18n-check` with `panel` strict, and the language flow.
 
 **M2: relays (phase 2)**
-- [ ] **A7 Pump safety on the S3:**
+- [x] **A7 Pump safety on the S3** (2026-11-29, S7 #96):
   - Relays stay open while booting, flashing, restarting and losing power.
   - Break-before-make order on every speed change (LEDs, a multimeter on COM/NO, and the log).
   - Schedule, override expiry and freeze protection drive the relays as on the WROOM, freeze protection being triggered from the bench probe.
@@ -477,7 +483,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S4 | 1 (no screen) | Panel UI (LVGL) in the preview, then on the board with no screen attached | S1, S3; S2 for the board check | `feat/s3-panel-s4-panel` | done | [#92](https://github.com/davidterranova/pool-controller/pull/92) |
 | S5 | 1 (any time) | Controller page + mock: « Screen », wizard | contract | `feat/s3-panel-s5-page` | done | [#87](https://github.com/davidterranova/pool-controller/pull/87) |
 | S6 | 1 | Screen on the bench: wiring, rotation, touch, the panel checked on it | S2, S4, display delivered | `feat/s3-panel-s6-screen` | done | [#94](https://github.com/davidterranova/pool-controller/pull/94) |
-| S7 | 2 | Relays and a bench probe: pump safety on the S3 | M1 | — | todo | — |
+| S7 | 2 | Relays and a bench probe: pump safety on the S3 | M1 | `feat/s3-panel-s7-relays` | done | [#96](https://github.com/davidterranova/pool-controller/pull/96) |
 | S8 | 3 (any time) | History Import (every build) | contract | `feat/s3-panel-s8-history` | in progress (bench check waits for hardware) | [#90](https://github.com/davidterranova/pool-controller/pull/90) |
 | S9 | 3 (any time) | Transfer tool | S8 | `feat/s3-panel-s9-transfer` | in progress (A10 waits for hardware) | [#91](https://github.com/davidterranova/pool-controller/pull/91) |
 | S10 | 3 | Probes, water meter, box: the full wiring on the bench | M2 | — | todo | — |
@@ -647,20 +653,22 @@ Only S6 waits for the display.
 ### Phase 2: relays
 
 #### S7: relays and a bench probe
-- [ ] Bench, phase 2:
+- [x] Bench, phase 2:
   - the relay board on 4–7, its contacts free or on LEDs, with a multimeter on COM/NO;
-  - one DS18B20 with 4.7 kΩ on 15, set as Pool Probe after Rescan Probes.
-- [ ] Boot safety: relays stay open while flashing (`make flash-s3`), at power-up, on Restart, on a reset button press, and when the 5 V is cut and restored.
-- [ ] Break-before-make: every speed change (Low ↔ Medium ↔ High ↔ Off, from the panel, the page and the schedule) opens the old speed relay before closing the new one, and Run only toggles to start or stop. Checked on the LEDs and in the log.
-- [ ] The schedule:
+  - one DS18B20 with 4.7 kΩ on 15, set as Pool Probe after Rescan Probes (2026-11-29: all three probes wired and detected).
+- [x] Boot safety (2026-11-29): relays stay open while flashing (`make flash-s3`), at power-up, on Restart, on a reset button press, and when the 5 V is cut and restored.
+- [x] Break-before-make (2026-11-29): every speed change (Low ↔ Medium ↔ High ↔ Off, from the panel, the page and the schedule) opens the old speed relay before closing the new one, and Run only toggles to start or stop. Checked on the LEDs and in the log.
+- [x] The schedule (2026-11-29), Daily History's 2026-11-28 entry closed at midnight on the bench:
   - with a short test plan (Min/Max Filtration Hours and offsets adjusted), the relays follow the planned blocks and the boost pulses;
   - Daily History closes the day at midnight.
-- [ ] Override expiry: a 30 min override from the panel returns to Auto on time, and the relays follow.
-- [ ] Freeze protection: Freeze Protection Temperature set above the bench probe's reading (or the probe in iced water) starts the pump, and overrides Off.
-- [ ] Done when A7 holds.
-- [ ] **Docs:** POOL-CONTROLLER.md's S3 hardware section: the relay wiring (same board, new pins).
+- [x] Override expiry (2026-11-29): a 30 min override from the panel returns to Auto on time, and the relays follow.
+- [x] Freeze protection (2026-11-29): Freeze Protection Temperature set above the bench probe's reading (or the probe in iced water) starts the pump, and overrides Off.
+- [x] Done when A7 holds.
+- [x] **Docs:** POOL-CONTROLLER.md's S3 hardware section: the relay wiring (same board, new pins).
 
 **Milestone M2:** A7 ticked. The PR completing phase 2 says so here, with the date.
+
+**M2 reached on 2026-11-29** (S7, #96).
 
 ### Phase 3: full install with water metering
 
@@ -797,3 +805,4 @@ Only S6 waits for the display.
 - Typing on the panel: Wi-Fi join with an on-screen keyboard, location and timezone, Fill Water Import.
 - A Panel Brightness setting.
 - The 4.0″ 480×320 display as a drop-in option.
+- A per-probe offset setting (Pool/Pad/Outdoor), to match a reference thermometer: side by side on the bench (2026-11-29) the three probes read apart; postponed by the owner. Every build, not only the S3's.
