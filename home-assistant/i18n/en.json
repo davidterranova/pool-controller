@@ -350,6 +350,11 @@
         "label": "Re-read the temperature probes",
         "button": "Re-read",
         "ok": "Probes re-read"
+      },
+      "probe_offset": {
+        "label": "Offset",
+        "aria": "{probe}: offset, in °C",
+        "raw": "The probe reads {raw}"
       }
     },
     "sect": {

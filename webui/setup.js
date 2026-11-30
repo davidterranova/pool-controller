@@ -6,7 +6,7 @@
  *     Wi-Fi → position and time zone → probes → Home Assistant, one step per missing item, opened at
  *     the first one. A step is done when Setup State no longer lists its item, so a page reopened
  *     after joining the home network, or after a factory reset, resumes where it should.
- *   - The Réglages contrôleur tab gains Position and Sondes (the same forms), Compteur d'eau, and Accès (the passwords,
+ *   - The Réglages contrôleur tab gains Position and Sondes (the same forms, and Étalonnage: a slider per role for its probe's offset), Compteur d'eau, and Accès (the passwords,
  *     logging out this browser or every one), Home Assistant and Réinitialiser.
  *   - A new Page Password ends every login session (docs/plans/page-login.md), this page's too: the page logs in
  *     again with it at once (login.js), in the wizard as in Accès.
@@ -24,7 +24,7 @@
 import {
   SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, shortAddress, probeTrend,
   passwordProblem, validApiKey, parseDegrees, degreesInput, WAITING_FOR, sunTimes,
-  FILL_DETECT, FILL_ALARM, fillStatus, parseAlarmMinutes, lastPulse,
+  FILL_DETECT, FILL_ALARM, fillStatus, parseAlarmMinutes, lastPulse, PROBE_OFFSET, nudgeOffset,
 } from "./setup-model.js";
 import { TIMEZONES, posixOf, validPosix, validZoneName, browserZone, clockIn } from "./timezones.js";
 import { t, fmt, andList, onLang } from "./page-i18n.js";
@@ -34,11 +34,14 @@ const stepName = (i) => t(`setup.step.${SETUP_ITEMS[i]}.name`);
 const stepTitle = (i) => t(`setup.step.${SETUP_ITEMS[i]}.title`);
 /** What the controller still needs, per Setup State item (« il lui faut … »): setup.need.<item>. */
 const need = (item) => t(`setup.need.${item}`);
-/** The probe roles: their select (E key) and name (the card's words). Bassin is the one the plan and freeze protection need. */
+/**
+ * The probe roles: their select (E key), name (the card's words; `short` where a row has little room), offset (its
+ * number, E key) and icon. Bassin is the one the plan and freeze protection need.
+ */
 const ROLES = [
-  { key: "poolProbe", label: "card.read.pool" },
-  { key: "padProbe", label: "card.row.pad.label" },
-  { key: "outdoorProbe", label: "card.read.outdoor" },
+  { key: "poolProbe", label: "card.read.pool", offset: "poolOffset", icon: "pool-thermometer" },
+  { key: "padProbe", label: "card.row.pad.label", short: "setup.probes.pad", offset: "padOffset", icon: "home-thermometer-outline" },
+  { key: "outdoorProbe", label: "card.read.outdoor", offset: "outdoorOffset", icon: "sun-thermometer-outline" },
 ];
 const NO_PROBE = "none";
 const AP_SSID = "pool-controller";
@@ -274,6 +277,86 @@ export function mountSetup({ hass, E, login, ui }) {
       document.querySelectorAll(`[data-ptrend="${CSS.escape(address)}"]`).forEach((el) => { if (el.textContent !== trend) el.textContent = trend; });
     }
   }
+  /* ------------------------------------------------------------ calibration (Pool/Pad/Outdoor Probe Offset) */
+
+  /** An offset in the page's language, signed: « +0,5 », « −1,2 », « 0,0 ». */
+  const offsetTxt = (v) => fmt().number(v, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero", useGrouping: false });
+  /** The roles that have a probe, on a firmware with their offset: only those can be calibrated. */
+  const calibrated = () => ROLES.filter((r) => st(E[r.offset]) && roleAddress(r.key));
+  /** Per role, until when the slider is the user's: pushed states don't move it under the finger, nor before the echo. */
+  const offsetEditing = {};
+  /**
+   * Each role's offset: a slider, and − / + by a tenth (a slider's tenth is hard to hit on a phone). The controller keeps
+   * it by probe, so a probe keeps its offset when it changes roles. Values and live lines are patched (patchOffsets),
+   * never drawn here: a state pushed while the slider moves doesn't redraw it.
+   */
+  function offsetsHTML() {
+    const { min, max, step } = PROBE_OFFSET;
+    const rows = calibrated().map((r) => {
+      const aria = t("setup.probes.offset_aria", { role: t(r.label) });
+      return `<div class="erow offset" data-orole="${r.key}"><span class="ic">${icon(r.icon)}</span>
+        <span class="name"><span>${t(r.short || r.label)}</span><small data-poff="${r.key}"></small></span>
+        <span class="ctl"><button type="button" class="btn nudge" data-act="offset-step" data-dir="-1" aria-label="${t("setup.probes.offset_down", { step: offsetTxt(step).replace("+", "") })}">\u2212</button>
+        <input type="range" data-off="${r.key}" min="${min}" max="${max}" step="${step}" value="0" aria-label="${aria}">
+        <button type="button" class="btn nudge" data-act="offset-step" data-dir="1" aria-label="${t("setup.probes.offset_up", { step: offsetTxt(step).replace("+", "") })}">+</button>
+        <span class="v num" data-oval="${r.key}"></span></span></div>`;
+    }).join("");
+    return rows ? `${rows}<p class="hint">${t("setup.probes.offset_hint")}</p>` : `<p class="hint">${t("setup.probes.offset_none")}</p>`;
+  }
+  /** What each role's probe reads (Detected Probes, raw) and, with an offset, what the controller shows. */
+  function offsetLine(r, off) {
+    const raw = probes().find((p) => p.address === roleAddress(r.key))?.celsius;
+    const deg = (v) => `${fmt1(v)} °C`;
+    if (!Number.isFinite(raw)) return t("setup.probes.no_answer");
+    return off ? t("setup.probes.offset_shown", { raw: deg(raw), shown: deg(raw + off) }) : t("setup.probes.offset_raw", { raw: deg(raw) });
+  }
+  /** The sliders, their values and lines from the controller's states, but for a slider being moved. */
+  function patchOffsets() {
+    const now = Date.now();
+    for (const r of calibrated()) {
+      const input = document.querySelector(`input[data-off="${r.key}"]`);
+      if (!input) continue;
+      const editing = now < (offsetEditing[r.key] || 0);
+      const off = editing ? Number(input.value) : n(E[r.offset]);
+      if (!editing && Number.isFinite(off) && Number(input.value) !== off) input.value = off;
+      input.closest(".erow").classList.toggle("dirty", editing);
+      const val = Number.isFinite(off) ? `${offsetTxt(off)} °C` : "—", line = offsetLine(r, off || 0);
+      const out = document.querySelector(`[data-oval="${r.key}"]`), sub = document.querySelector(`[data-poff="${r.key}"]`);
+      if (out && out.textContent !== val) out.textContent = val;
+      if (sub && sub.textContent !== line) sub.textContent = line;
+    }
+  }
+  /** A slider moved: its value and line follow it; the controller gets it once let go (saveOffset). */
+  function previewOffset(input) {
+    offsetEditing[input.dataset.off] = Date.now() + 60000;
+    patchOffsets();
+  }
+  async function saveOffset(input) {
+    const role = ROLES.find((r) => r.key === input.dataset.off);
+    if (!role) return;
+    const v = Math.round(Number(input.value) * 10) / 10 || 0;
+    offsetEditing[role.key] = Date.now() + 4000; // until the controller's echo
+    patchOffsets();
+    try {
+      await hass.setNumber(E[role.offset], v);
+    } catch (e) {
+      offsetEditing[role.key] = 0;
+      patchOffsets();
+      refused(e);
+      return;
+    }
+    toast(t("setup.probes.offset_set", { role: t(role.label), offset: offsetTxt(v) }));
+  }
+  /** − / +: a tenth of a degree, within the range, saved at once. */
+  function stepOffset(btn) {
+    const input = btn.closest(".erow")?.querySelector("input[data-off]");
+    if (!input) return;
+    const v = nudgeOffset(input.value, Number(btn.dataset.dir));
+    if (v === Number(input.value)) return;
+    input.value = v;
+    saveOffset(input);
+  }
+
   /** One role per probe: the role that had this probe goes back to none, then the new one takes it. */
   async function setRole(address, roleKey) {
     const current = ROLES.find((r) => roleAddress(r.key) === address);
@@ -555,6 +638,8 @@ export function mountSetup({ hass, E, login, ui }) {
     for (const [id, entity] of sections) $(id).hidden = !st(entity);
     if (st(E.latitude)) paint($("posBody"), `${posForm(true)}<p class="posnote">${t("setup.pos.from_ha")}</p>`);
     if (st(E.detectedProbes)) paint($("probeBody"), probesHTML());
+    $("offsetCard").hidden = !st(E.poolOffset); // a firmware from before the offsets (1.18.0)
+    if (st(E.poolOffset)) paint($("offsetBody"), offsetsHTML());
     if (hasFill()) { paint($("fillBody"), fillBody()); paint($("fillAlarm"), fillAlarm()); }
     if (st(E.pagePassword)) paint($("accBody"), accBody());
     if (st(E.apiKey)) paint($("haBody"), haBody());
@@ -730,6 +815,7 @@ export function mountSetup({ hass, E, login, ui }) {
     if (!b || b.disabled) return;
     const inWizard = !!b.closest("#wizard"); // now: an await below may repaint the button away
     switch (b.dataset.act) {
+      case "offset-step": return stepOffset(b);
       case "wz-next": return wzNext();
       case "wz-back": return go(wz.step - 1);
       case "wz-goto": return go(Number(b.dataset.step));
@@ -806,6 +892,8 @@ export function mountSetup({ hass, E, login, ui }) {
     render();
   }
   async function onChange(ev) {
+    const off = ev.target.closest?.("input[data-off]");
+    if (off) return saveOffset(off);
     const sel = ev.target.closest?.("select[data-probe]");
     if (!sel) return;
     await setRole(sel.dataset.probe, sel.value);
@@ -815,6 +903,8 @@ export function mountSetup({ hass, E, login, ui }) {
   document.addEventListener("submit", onSubmit);
   document.addEventListener("change", onChange);
   document.addEventListener("input", (ev) => {
+    const off = ev.target.closest?.("input[data-off]");
+    if (off) return previewOffset(off);
     const form = ev.target.closest?.('form[data-form="pos"]');
     if (form) posHints(form);
   });
@@ -831,6 +921,7 @@ export function mountSetup({ hass, E, login, ui }) {
     renderSections();
     renderBanner();
     patchProbes();
+    patchOffsets();
   }
   return function update() {
     if (!st(E.setupState)) return; // a firmware from before the settings: nothing to set up here

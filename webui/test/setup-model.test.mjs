@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, probeTrend, passwordProblem,
-  validApiKey, parseDegrees, degreesInput, sunTimes, fillStatus, parseAlarmMinutes, lastPulse,
+  validApiKey, parseDegrees, degreesInput, sunTimes, fillStatus, parseAlarmMinutes, lastPulse, nudgeOffset,
 } from "../setup-model.js";
 import { TIMEZONES, posixOf, validPosix, validZoneName, posixStandardOffset, clockIn } from "../timezones.js";
 
@@ -114,6 +114,17 @@ test("fill meter: « Alarme après » in minutes, within 0–1440, on a 5-min st
   assert.equal(parseAlarmMinutes("62"), 60);
   assert.equal(parseAlarmMinutes("63"), 65);
   for (const t of ["", "-5", "1445", "1,5", "une heure", undefined]) assert.equal(parseAlarmMinutes(t), null, String(t));
+});
+
+test("probe offset: − / + by a tenth of a degree, within ±5 °C", () => {
+  assert.equal(nudgeOffset(0, 1), 0.1);
+  assert.equal(nudgeOffset(0.2, 1), 0.3); // not 0.30000000000000004
+  assert.equal(nudgeOffset(-1.2, -1), -1.3);
+  assert.equal(nudgeOffset(4.95, 1), 5);
+  assert.equal(nudgeOffset(5, 1), 5);
+  assert.equal(nudgeOffset(-5, -1), -5);
+  assert.ok(Object.is(nudgeOffset(0.1, -1), 0)); // never « −0 »
+  assert.equal(nudgeOffset("", 1), 0.1);
 });
 
 test("fill meter: its last pulse, from today back", () => {
