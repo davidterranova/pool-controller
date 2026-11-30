@@ -201,9 +201,9 @@ version can trail the card's.
   check finds, it installs.
 - **On request.** « Check » (« Vérifier ») (Check for Update) looks now, but never
   installs by itself, Auto Update or not; « Install » (« Installer ») then installs: on
-  the controller's page (« Controller settings » (« Réglages contrôleur ») › Firmware), in Home Assistant
+  the controller's page (« Controller settings » › « General » › Firmware (« Réglages contrôleur » › « Général »)), in Home Assistant
   (Settings › Updates, the **Firmware** update entity) or in the pool card
-  (« Controller settings » (« Réglages contrôleur ») › Firmware). With `on_request` (« À la demande »)
+  (« Controller settings » › « General » › Firmware (« Réglages contrôleur » › « Général »)). With `on_request` (« À la demande »)
   nothing is checked on a schedule.
 - **The gate.** Every install, Home Assistant's included, waits while a
   Manual Override or a fill runs (a reboot would end the override, and lose
@@ -229,8 +229,8 @@ Update off, or the next release replaces it.
 
 ## Factory reset
 
-« Controller settings » (« Réglages contrôleur ») › « Reset » (« Réinitialiser ») on the controller's page (or the **Factory
-Reset** button), after a confirmation. A selective erase, not ESPHome's:
+« Controller settings » › « System » › « Reset » (« Réglages contrôleur » › « Système » › « Réinitialiser ») on the controller's
+page or in the pool card (or the **Factory Reset** button), after a confirmation. A selective erase, not ESPHome's:
 
 - **erased**: the page and OTA passwords, the saved Wi-Fi, the API key
   (Home Assistant loses the link);
@@ -289,7 +289,7 @@ network) and kept in its NVS, which a firmware update never touches.
   reboot, and logs out every browser; the page that set it logs back in
   with it.
 - **Logout All Devices** — ends every login session: each browser,
-  this one included, gets the login screen. On the page: « Controller settings » (« Réglages contrôleur ») › « Access » (« Accès ») › « Log out all devices » (« Déconnecter tous les appareils »).
+  this one included, gets the login screen. On the page: « Controller settings » › « Security » › « Access » (« Réglages contrôleur » › « Sécurité » › « Accès ») › « Log out all devices » (« Déconnecter tous les appareils »).
 - **OTA Password** — guards plaintext firmware uploads (`make ota`). A
   random one is made at first boot, so OTA is never open; set your own to
   upload from a checkout.
@@ -323,8 +323,8 @@ network) and kept in its NVS, which a firmware update never touches.
   calibrate. Set it with a slider on the controller's
   page, in « Controller settings » › « Probes » (« Réglages contrôleur » ›
   « Sondes »), under each probe that has a role, with − / + by a tenth; in the
-  card's « Settings » › « Probes » (« Réglages » › « Sondes ») under each
-  reading, or on Home Assistant's device page.
+  pool card's « Controller settings » › « Probes » (« Réglages contrôleur » › « Sondes ») the same way,
+  or on Home Assistant's device page.
 - **Factory Reset** — forgets the page and OTA passwords, the page's login
   sessions, the API key and the saved Wi-Fi, keeps everything else (probe roles and offsets, position, timezone,
   filtration and freeze settings, history), and reboots into setup mode on
@@ -342,7 +342,7 @@ network) and kept in its NVS, which a firmware update never touches.
   [fill-meter.yaml](fill-meter.yaml)) — whether the fill-line water meter
   is there (on by default), how long a fill may run before the alarm (60
   min by default, `0` = never), and its pulse test. On the controller's
-  page in « Controller settings » (« Réglages contrôleur ») › « Water meter » (« Compteur d'eau »), in Home Assistant under the
+  page and in the pool card in « Controller settings » › « Probes » › « Water meter » (« Réglages contrôleur » › « Sondes » › « Compteur d'eau »), in Home Assistant also under the
   device's Configuration. See [Fill meter](#fill-meter).
 
 Page Password, OTA Password and API Key are write-only: the controller never
@@ -566,7 +566,7 @@ Re-evaluated every 30 seconds, highest priority wins:
    - **Uptime** (diagnostic, seconds since the last restart) and **Chip
      Temperature** (diagnostic, the ESP32's die temperature, every 60 s)
      show under Firmware, on the controller's page and in the card's
-     « Controller settings » (« Réglages contrôleur »), with the time of the
+     « Controller settings » › « General » (« Réglages contrôleur » › « Général »), with the time of the
      last restart. Chip Temperature is the chip's own undocumented sensor:
      a few degrees off, and on some ESP32 revisions it reads nothing at all
      (the entity stays `unknown`; the UIs say « No reading » (« Aucune
@@ -910,7 +910,7 @@ How the login works ([components/page_login](components/page_login),
     in use stays logged in;
   - they survive a reboot or a firmware update, so nobody is logged out by
     Auto Update.
-- **Logging out:** « Log out » (« Se déconnecter ») (« Controller settings » (« Réglages contrôleur ») › « Access » (« Accès »)) ends
+- **Logging out:** « Log out » (« Se déconnecter ») (« Controller settings » › « Security » › « Access » (« Réglages contrôleur » › « Sécurité » › « Accès »)) ends
   this browser's session. Logout All Devices, a new Page Password or
   Factory Reset end them all.
 - **Brute force:** after 5 wrong passwords in a row, the controller refuses
@@ -930,10 +930,11 @@ card's own:
 |---|---|
 | **Control** (« Contrôle », `#controle`) | The pool card's panel (pump state, today's plan timeline, the pool's temperature over the last 7 days, Auto/Manual (« Auto » / « Manuel »), forced speed and duration, and the long-fill alarm's banner with « Acknowledge » (« Acquitter »)), and « Filling » (« Remplissage »): the fill water from the device's own record (Fill Water Today, Days, Months): today, this month, the flow, litres by day over 30 days or by month over 12 (the pool card's water variant). With Fill Meter off, no « Filling » (« Remplissage »): Filtration takes the width |
 | **Settings** (« Réglages », `#reglages`) | Today's plan in detail, the device's sensors, « Filtration and freeze protection » (« Filtration et hors gel »): the filtration settings with their Apply gate, boost pulses and freeze-protection threshold (the pool card's settings variant, as in Home Assistant), the last 7 days (Daily History) |
-| **Controller settings** (« Réglages contrôleur », `#reglages-controleur`) | Wi-Fi: the connection and its statistics, joining another network (see "Wi-Fi and the fallback hotspot" below). Position, « Probes » (« Sondes »), « Water meter » (« Compteur d'eau ») (Fill Meter « Yes » (« Oui ») | « No » (« Non »); while on, the pulse test « Test » (« Tester ») with Fill Meter Status, the last pulse, « Alarm after » (« Alarme après ») in minutes, 0 = never; see [Fill meter](#fill-meter)). Firmware: the version it runs, ESPHome's, its updates (« Check » (« Vérifier »), « Install » (« Installer »), Auto Update, the check interval, Update Status, « Cancel the request » (« Annuler la demande »); see [Updates](#updates)), then « Running for » (« En marche depuis ») with the last restart, and the « Microcontroller temperature » (« Température du microcontrôleur »). « Access » (« Accès ») (page and OTA passwords), Home Assistant, « Reset » (« Réinitialiser ») (see [Controller settings](#controller-settings)). Its live log (« Log » (« Journal »)). |
+| **Controller settings** (« Réglages contrôleur », `#reglages-controleur`) | Four sub-tabs (`#reglages-controleur/general`, `/sondes`, `/securite`, `/systeme`), two columns on a wide screen; one whose sections the firmware doesn't have is not shown. « General » (« Général »): Firmware (the version it runs, ESPHome's, its updates: « Check » (« Vérifier »), « Install » (« Installer »), Auto Update, the check interval, Update Status, « Cancel the request » (« Annuler la demande »); see [Updates](#updates); then « Running for » (« En marche depuis ») with the last restart, and the « Microcontroller temperature » (« Température du microcontrôleur »)) beside Position. « Probes » (« Sondes »): each probe, its role and its offset, beside « Water meter » (« Compteur d'eau ») (Fill Meter « Yes » (« Oui ») \| « No » (« Non »); while on, the pulse test « Test » (« Tester ») with Fill Meter Status, the last pulse, « Alarm after » (« Alarme après ») in minutes, 0 = never; see [Fill meter](#fill-meter)). « Security » (« Sécurité »): Home Assistant beside « Access » (« Accès ») (page and OTA passwords). « System » (« Système »): Wi-Fi (the connection and its statistics, joining another network; see "Wi-Fi and the fallback hotspot" below) beside its live log (« Log » (« Journal »)), « Restart » (« Redémarrer ») and « Reset » (« Réinitialiser ») (see [Controller settings](#controller-settings)). |
 
-The tabs' old addresses still land: `#avance` on Settings (Réglages), `#controleur` and
-`#wifi` on Controller settings (Réglages contrôleur), `#remplissage` on Control (Contrôle) at its Filling (Remplissage).
+The tabs' old addresses still land: `#avance` on Settings (Réglages), `#controleur` on Controller settings
+(Réglages contrôleur), `#wifi` on Controller settings › System (Réglages contrôleur › Système), `#remplissage` on Control
+(Contrôle) at its Filling (Remplissage).
 
 The `sorting_groups:` under `web_server:` (Pump, Today's Plan, Filtration
 Settings, Sensors, Wi-Fi) and each entity's `web_server: {sorting_group_id,
@@ -1097,8 +1098,8 @@ was counting keeps counting after the update). Off:
 - the entities stay (ESPHome can't remove them at run time): the pool card
   and the controller's page hide « Filling » (« Remplissage ») instead.
 
-On the controller's page it is in « Controller settings » (« Réglages contrôleur ») › « Water meter » (« Compteur d'eau »); in
-Home Assistant under the device's Configuration (not in the pool card).
+On the controller's page and in the pool card it is in « Controller settings » › « Probes » › « Water meter » (« Réglages contrôleur » › « Sondes » › « Compteur d'eau »);
+in Home Assistant also under the device's Configuration.
 
 **Detecting the meter.** It is a dry contact with a pull-up, so it has no
 address, and it reads the same unplugged or idle: only a pulse proves it is

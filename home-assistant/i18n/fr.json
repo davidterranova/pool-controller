@@ -166,11 +166,16 @@
       "probes": "Sondes",
       "filtration": "Filtration",
       "filtration_freeze": "Filtration et hors gel",
-      "pulses_freeze": "Impulsions et hors gel",
       "days": "7 derniers jours",
       "position": "Position",
       "firmware": "Firmware",
-      "restart": "Redémarrer"
+      "restart": "Redémarrer",
+      "water_meter": "Compteur d'eau",
+      "home_assistant": "Home Assistant",
+      "access": "Accès",
+      "wifi": "Wi-Fi",
+      "log": "Journal",
+      "reset": "Réglages d'usine"
     },
     "pend_banner": "Durée de filtration modifiée : elle ne compte qu'une fois appliquée, ce qui recalcule le plan du jour.",
     "chart_range": "Période du graphique",
@@ -503,6 +508,122 @@
       "confirm": "Redémarrer le contrôleur maintenant ?",
       "yes": "Redémarrer",
       "ok": "Redémarrage du contrôleur (environ 30 s)"
+    },
+    "sub": {
+      "aria": "Sections des réglages du contrôleur",
+      "general": "Général",
+      "probes": "Sondes",
+      "security": "Sécurité",
+      "system": "Système"
+    },
+    "probe": {
+      "no_answer": "ne répond pas",
+      "set": "{role} : sonde {address}",
+      "rescan": "Relancer la détection",
+      "rescan_sub": "Après avoir ajouté ou remplacé une sonde",
+      "rescan_btn": "Relancer",
+      "rescan_ok": "Recherche des sondes",
+      "note": "Pour les reconnaître, tenez-en une dans la main : en une minute elle prend plusieurs degrés. Bassin (sur le retour du filtre) est indispensable : le plan et le hors-gel en dépendent.",
+      "role": {
+        "pool": "Bassin",
+        "pad": "Local technique",
+        "outdoor": "Extérieur"
+      },
+      "unused": "Non utilisée",
+      "role_of": "Rôle de la sonde {address}",
+      "freed": "Sonde {address} : non utilisée",
+      "none_found": "Aucune sonde trouvée : vérifiez le câblage, puis relancez la détection.",
+      "offset_of": "Décalage ({role})",
+      "trend": {
+        "up": "↗ se réchauffe",
+        "down": "↘ se refroidit"
+      }
+    },
+    "meter": {
+      "switch": "Compteur sur le remplissage",
+      "on_sub": "Il compte l'eau ajoutée (Contrôle › Remplissage) et alarme si un remplissage dure trop.",
+      "off_sub": "Sans compteur : ni eau de remplissage, ni alarme.",
+      "detect": "Détecter le compteur",
+      "detect_sub": "Ouvrez un robinet sur le remplissage, puis testez.",
+      "detect_btn": "Tester",
+      "detect_ok": "Écoute du compteur : ouvrez un robinet",
+      "status": {
+        "untested": "non testé",
+        "listening": "à l'écoute",
+        "detected": "détecté",
+        "not_detected": "non détecté"
+      },
+      "status_sub": {
+        "off": "Ouvrez un robinet sur le remplissage, puis testez.",
+        "untested": "Ouvrez un robinet sur le remplissage, puis testez.",
+        "listening": "Ouvrez un robinet : le contrôleur attend une impulsion.",
+        "detected": "Il compte : un remplissage a été vu.",
+        "not_detected": "Aucune impulsion : vérifiez le câblage, puis testez à nouveau."
+      },
+      "last_pulse": "Dernière impulsion",
+      "last_pulse_sub": "Le dernier litre compté",
+      "never": "jamais",
+      "alarm": "Alarme après",
+      "alarm_sub": "Un remplissage plus long déclenche l'alarme, ici et dans Home Assistant. 0 = jamais.",
+      "alarm_aria": "Alarme après, en minutes",
+      "alarm_bad": "Alarme après : un nombre de minutes, de {min} à {max}",
+      "alarm_set": "Alarme après {min} min de remplissage",
+      "alarm_none": "Plus d'alarme de remplissage"
+    },
+    "ha": {
+      "key": "Clé de chiffrement (API)",
+      "key_sub": "Par Home Assistant, quand il a ajouté le contrôleur. Affichée nulle part.",
+      "set": "définie",
+      "unset": "non définie",
+      "link_sub": "Cette carte joint le contrôleur par lui, chiffré par cette clé.",
+      "linked": "connecté",
+      "unlinked": "déconnecté"
+    },
+    "acc": {
+      "page": "Mot de passe de la page",
+      "page_sub": "La page du contrôleur le demande ; un navigateur reste ensuite connecté jusqu'à 6 h sans s'en servir.",
+      "ota": "Mot de passe OTA",
+      "ota_sub": "Pour envoyer un firmware depuis un ordinateur (make ota). Les mises à jour depuis Home Assistant n'en ont pas besoin.",
+      "set": "défini",
+      "unset": "non défini",
+      "change": "Changer",
+      "save": "Enregistrer",
+      "placeholder": "Au moins 8 caractères",
+      "new": "Nouveau {what}",
+      "too_short": "Au moins {min} caractères",
+      "saved_page": "Mot de passe de la page changé : chaque navigateur se reconnecte",
+      "saved_ota": "Mot de passe OTA changé",
+      "write_only": "Écrits seulement : le contrôleur ne les montre jamais, il dit seulement s'ils sont définis.",
+      "logout_all": "Déconnecter tous les appareils",
+      "logout_all_sub": "Chaque navigateur connecté à la page du contrôleur devra redonner le mot de passe.",
+      "logout_all_btn": "Déconnecter",
+      "logout_all_ok": "Tous les appareils sont déconnectés"
+    },
+    "wifi": {
+      "network": "Réseau",
+      "signal": "Signal",
+      "signal_sub": "{pct} %",
+      "bssid": "Borne Wi-Fi (BSSID)",
+      "ip": "Adresse IP",
+      "mac": "Adresse MAC",
+      "disconnects": "Déconnexions",
+      "disconnects_sub": "Depuis le dernier redémarrage",
+      "join_note": "Pour rejoindre un autre réseau : la page du contrôleur.",
+      "join_note_link": "Pour rejoindre un autre réseau : la page du contrôleur, {link}."
+    },
+    "log": {
+      "row": "Messages du contrôleur",
+      "sub": "Home Assistant ne les reçoit pas : la page du contrôleur les affiche en direct.",
+      "open": "Ouvrir"
+    },
+    "reset": {
+      "row": "Réinitialiser le contrôleur",
+      "sub": "Efface les accès, le Wi-Fi et la clé ; garde les sondes, la position et le fuseau, donc le plan et le hors-gel.",
+      "button": "Réinitialiser…",
+      "aria": "Confirmer la réinitialisation",
+      "confirm": "Effacer les accès, le Wi-Fi et la clé ? Home Assistant perd le contrôleur jusqu'à ce qu'il soit reconfiguré.",
+      "yes": "Réinitialiser",
+      "ok": "Contrôleur réinitialisé : il redémarre sur son propre point d'accès"
     }
   }
 }

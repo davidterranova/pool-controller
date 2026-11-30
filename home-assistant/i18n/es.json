@@ -166,11 +166,16 @@
       "probes": "Sondas",
       "filtration": "Filtración",
       "filtration_freeze": "Filtración y antiheladas",
-      "pulses_freeze": "Pulsos y antiheladas",
       "days": "Últimos 7 días",
       "position": "Posición",
       "firmware": "Firmware",
-      "restart": "Reiniciar"
+      "restart": "Reiniciar",
+      "water_meter": "Contador de agua",
+      "home_assistant": "Home Assistant",
+      "access": "Acceso",
+      "wifi": "Wi-Fi",
+      "log": "Registro",
+      "reset": "Ajustes de fábrica"
     },
     "pend_banner": "El tiempo de filtración ha cambiado: solo se tiene en cuenta una vez aplicado, lo que recalcula el plan de hoy.",
     "chart_range": "Período del gráfico",
@@ -503,6 +508,122 @@
       "confirm": "¿Reiniciar el controlador ahora?",
       "yes": "Reiniciar",
       "ok": "Reiniciando el controlador (unos 30 s)"
+    },
+    "sub": {
+      "aria": "Secciones de los ajustes del controlador",
+      "general": "General",
+      "probes": "Sondas",
+      "security": "Seguridad",
+      "system": "Sistema"
+    },
+    "probe": {
+      "no_answer": "no responde",
+      "set": "{role}: sonda {address}",
+      "rescan": "Volver a buscar sondas",
+      "rescan_sub": "Tras añadir o sustituir una sonda",
+      "rescan_btn": "Buscar",
+      "rescan_ok": "Buscando sondas",
+      "note": "Para reconocerlas, sujeta una en la mano: en un minuto sube varios grados. Piscina (en el retorno del filtro) es imprescindible: el plan y la protección antiheladas dependen de ella.",
+      "role": {
+        "pool": "Piscina",
+        "pad": "Cuarto técnico",
+        "outdoor": "Exterior"
+      },
+      "unused": "Sin usar",
+      "role_of": "Función de la sonda {address}",
+      "freed": "Sonda {address}: sin usar",
+      "none_found": "No se encontró ninguna sonda: revisa el cableado y vuelve a buscar.",
+      "offset_of": "Compensación ({role})",
+      "trend": {
+        "up": "↗ se calienta",
+        "down": "↘ se enfría"
+      }
+    },
+    "meter": {
+      "switch": "Contador en el llenado",
+      "on_sub": "Cuenta el agua añadida (Control › Llenado) y avisa si un llenado dura demasiado.",
+      "off_sub": "Sin contador: ni agua de llenado, ni alarma.",
+      "detect": "Detectar el contador",
+      "detect_sub": "Abre un grifo en el llenado y luego prueba.",
+      "detect_btn": "Probar",
+      "detect_ok": "Escuchando el contador: abre un grifo",
+      "status": {
+        "untested": "sin probar",
+        "listening": "escuchando",
+        "detected": "detectado",
+        "not_detected": "no detectado"
+      },
+      "status_sub": {
+        "off": "Abre un grifo en el llenado y luego prueba.",
+        "untested": "Abre un grifo en el llenado y luego prueba.",
+        "listening": "Abre un grifo: el controlador espera un impulso.",
+        "detected": "Cuenta: se ha visto un llenado.",
+        "not_detected": "No llegó ningún impulso: revisa el cableado y vuelve a probar."
+      },
+      "last_pulse": "Último impulso",
+      "last_pulse_sub": "El último litro contado",
+      "never": "nunca",
+      "alarm": "Alarma tras",
+      "alarm_sub": "Un llenado más largo activa la alarma, aquí y en Home Assistant. 0 = nunca.",
+      "alarm_aria": "Alarma tras, en minutos",
+      "alarm_bad": "Alarma tras: un número de minutos, de {min} a {max}",
+      "alarm_set": "Alarma tras {min} min de llenado",
+      "alarm_none": "Ya no hay alarma de llenado"
+    },
+    "ha": {
+      "key": "Clave de cifrado (API)",
+      "key_sub": "La puso Home Assistant al añadir el controlador. No se muestra en ningún sitio.",
+      "set": "definida",
+      "unset": "sin definir",
+      "link_sub": "Esta tarjeta llega al controlador a través de él, cifrado con esta clave.",
+      "linked": "conectado",
+      "unlinked": "desconectado"
+    },
+    "acc": {
+      "page": "Contraseña de la página",
+      "page_sub": "La pide la página del controlador; después, un navegador sigue conectado hasta pasar 6 h sin usarlo.",
+      "ota": "Contraseña OTA",
+      "ota_sub": "Para enviar un firmware desde un ordenador (make ota). Las actualizaciones desde Home Assistant no la necesitan.",
+      "set": "definida",
+      "unset": "sin definir",
+      "change": "Cambiar",
+      "save": "Guardar",
+      "placeholder": "Al menos 8 caracteres",
+      "new": "Nueva {what}",
+      "too_short": "Al menos {min} caracteres",
+      "saved_page": "Contraseña de la página cambiada: cada navegador vuelve a iniciar sesión",
+      "saved_ota": "Contraseña OTA cambiada",
+      "write_only": "Solo escritura: el controlador nunca las muestra, solo dice si están definidas.",
+      "logout_all": "Cerrar la sesión de todos los dispositivos",
+      "logout_all_sub": "Cada navegador conectado a la página del controlador tendrá que volver a dar la contraseña.",
+      "logout_all_btn": "Cerrar sesiones",
+      "logout_all_ok": "Sesiones cerradas en todos los dispositivos"
+    },
+    "wifi": {
+      "network": "Red",
+      "signal": "Señal",
+      "signal_sub": "{pct} %",
+      "bssid": "Punto de acceso (BSSID)",
+      "ip": "Dirección IP",
+      "mac": "Dirección MAC",
+      "disconnects": "Desconexiones",
+      "disconnects_sub": "Desde el último reinicio",
+      "join_note": "Para unirse a otra red: la página del controlador.",
+      "join_note_link": "Para unirse a otra red: la página del controlador, {link}."
+    },
+    "log": {
+      "row": "Mensajes del controlador",
+      "sub": "Home Assistant no los recibe: la página del controlador los muestra en directo.",
+      "open": "Abrir"
+    },
+    "reset": {
+      "row": "Restablecer el controlador",
+      "sub": "Borra los accesos, el Wi-Fi y la clave; conserva las sondas, la posición y la zona horaria, así que el plan y la protección antiheladas.",
+      "button": "Restablecer…",
+      "aria": "Confirmar el restablecimiento",
+      "confirm": "¿Borrar los accesos, el Wi-Fi y la clave? Home Assistant pierde el controlador hasta que se vuelva a configurar.",
+      "yes": "Restablecer",
+      "ok": "Controlador restablecido: se reinicia en su propio punto de acceso"
     }
   }
 }

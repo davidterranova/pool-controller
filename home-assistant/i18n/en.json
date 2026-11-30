@@ -166,11 +166,16 @@
       "probes": "Probes",
       "filtration": "Filtration",
       "filtration_freeze": "Filtration and freeze protection",
-      "pulses_freeze": "Pulses and freeze protection",
       "days": "Last 7 days",
       "position": "Position",
       "firmware": "Firmware",
-      "restart": "Restart"
+      "restart": "Restart",
+      "water_meter": "Water meter",
+      "home_assistant": "Home Assistant",
+      "access": "Access",
+      "wifi": "Wi-Fi",
+      "log": "Log",
+      "reset": "Factory settings"
     },
     "pend_banner": "Filtration time changed: it only counts once applied, which recomputes today's plan.",
     "chart_range": "Chart period",
@@ -503,6 +508,122 @@
       "confirm": "Restart the controller now?",
       "yes": "Restart",
       "ok": "Controller restarting (about 30 s)"
+    },
+    "sub": {
+      "aria": "Controller settings sections",
+      "general": "General",
+      "probes": "Probes",
+      "security": "Security",
+      "system": "System"
+    },
+    "probe": {
+      "no_answer": "no answer",
+      "set": "{role}: probe {address}",
+      "rescan": "Look for probes again",
+      "rescan_sub": "After adding or replacing a probe",
+      "rescan_btn": "Rescan",
+      "rescan_ok": "Looking for probes",
+      "note": "To tell them apart, hold one in your hand: within a minute it rises several degrees. Pool (on the filter return) is required: the plan and freeze protection depend on it.",
+      "role": {
+        "pool": "Pool",
+        "pad": "Equipment pad",
+        "outdoor": "Outdoor"
+      },
+      "unused": "Not used",
+      "role_of": "Role of probe {address}",
+      "freed": "Probe {address}: not used",
+      "none_found": "No probe found: check the wiring, then rescan.",
+      "offset_of": "Offset ({role})",
+      "trend": {
+        "up": "↗ warming up",
+        "down": "↘ cooling down"
+      }
+    },
+    "meter": {
+      "switch": "Meter on the fill line",
+      "on_sub": "Counts the water added (Control › Filling) and raises an alarm when a fill lasts too long.",
+      "off_sub": "No meter: no fill water, no alarm.",
+      "detect": "Detect the meter",
+      "detect_sub": "Open a tap on the fill line, then test.",
+      "detect_btn": "Test",
+      "detect_ok": "Listening for the meter: open a tap",
+      "status": {
+        "untested": "not tested",
+        "listening": "listening",
+        "detected": "detected",
+        "not_detected": "not detected"
+      },
+      "status_sub": {
+        "off": "Open a tap on the fill line, then test.",
+        "untested": "Open a tap on the fill line, then test.",
+        "listening": "Open a tap: the controller is waiting for a pulse.",
+        "detected": "It counts: a fill has been seen.",
+        "not_detected": "No pulse came: check the wiring, then test again."
+      },
+      "last_pulse": "Last pulse",
+      "last_pulse_sub": "The last litre counted",
+      "never": "never",
+      "alarm": "Alarm after",
+      "alarm_sub": "A longer fill raises the alarm, here and in Home Assistant. 0 = never.",
+      "alarm_aria": "Alarm after, in minutes",
+      "alarm_bad": "Alarm after: a number of minutes, from {min} to {max}",
+      "alarm_set": "Alarm after {min} min of filling",
+      "alarm_none": "No more fill alarm"
+    },
+    "ha": {
+      "key": "Encryption key (API)",
+      "key_sub": "Set by Home Assistant when it added the controller. Shown nowhere.",
+      "set": "set",
+      "unset": "not set",
+      "link_sub": "This card reaches the controller through it, encrypted with this key.",
+      "linked": "connected",
+      "unlinked": "disconnected"
+    },
+    "acc": {
+      "page": "Page password",
+      "page_sub": "The controller's own page asks for it; a browser then stays logged in until 6 h without use.",
+      "ota": "OTA password",
+      "ota_sub": "For sending a firmware from a computer (make ota). Updates from Home Assistant don't need it.",
+      "set": "set",
+      "unset": "not set",
+      "change": "Change",
+      "save": "Save",
+      "placeholder": "At least 8 characters",
+      "new": "New {what}",
+      "too_short": "At least {min} characters",
+      "saved_page": "Page password changed: every browser logs in again",
+      "saved_ota": "OTA password changed",
+      "write_only": "Write-only: the controller never shows them, it only says whether they are set.",
+      "logout_all": "Log out every device",
+      "logout_all_sub": "Every browser logged in to the controller's page must enter the password again.",
+      "logout_all_btn": "Log out",
+      "logout_all_ok": "Every device logged out"
+    },
+    "wifi": {
+      "network": "Network",
+      "signal": "Signal",
+      "signal_sub": "{pct} %",
+      "bssid": "Access point (BSSID)",
+      "ip": "IP address",
+      "mac": "MAC address",
+      "disconnects": "Disconnections",
+      "disconnects_sub": "Since the last restart",
+      "join_note": "To join another network: the controller's page.",
+      "join_note_link": "To join another network: the controller's page, {link}."
+    },
+    "log": {
+      "row": "Controller messages",
+      "sub": "Home Assistant doesn't receive them: the controller's page shows them live.",
+      "open": "Open"
+    },
+    "reset": {
+      "row": "Reset the controller",
+      "sub": "Erases the access, the Wi-Fi and the key; keeps the probes, the position and the time zone, so the plan and freeze protection.",
+      "button": "Reset…",
+      "aria": "Confirm the factory reset",
+      "confirm": "Erase the access, the Wi-Fi and the key? Home Assistant loses the controller until it is set up again.",
+      "yes": "Reset",
+      "ok": "Controller reset: it restarts on its own hotspot"
     }
   }
 }

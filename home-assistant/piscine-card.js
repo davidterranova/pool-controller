@@ -85,8 +85,8 @@
  * 0). Above it, today, this month so far and the flow, and while a fill runs (Fill Running) since when.
  * The meter is optional (fill-meter.yaml, 1.9.0): with Fill Meter (`fillEnabled`) off, there is no fill water, in the
  * panel or as `variant: water` (hidden). A fill longer than Fill Alarm After puts a banner in « Contrôle », with
- * « Acquitter » (Acknowledge Fill Alarm), then « acquittée » until the fill ends. The meter's settings are not the
- * card's: Home Assistant's device page, the controller's own page. A firmware without these entities counts always.
+ * « Acquitter » (Acknowledge Fill Alarm), then « acquittée » until the fill ends. The meter's settings are in
+ * « Réglages contrôleur » › Sondes, as on the controller's own page. A firmware without these entities counts always.
  *
  *   type: custom:piscine-card
  *   variant: water       # the same, alone. With `recorder: false` (the device's page) from the controller's own
@@ -95,10 +95,16 @@
  *
  * « Réglages » and « Réglages contrôleur »: between them, every control the controller has, as on its own page, so
  * the pop-up needs no dashboard behind it. « Réglages », read in this order: today's plan with « Recalculer », the
- * probes with « Relire » (a tap on one opens Home Assistant's more-info, its history; under each, a slider for its
- * probe's offset), « Filtration et hors gel »
+ * probes with « Relire » (a tap on one opens Home Assistant's more-info, its history), « Filtration et hors gel »
  * (the same rows as `variant: settings`), then the last 7 days of filtration against the plan (Daily History, each day's plan from Daily Plan History).
- * « Réglages contrôleur »: « Position », the controller's latitude, longitude and time zone, and « Utiliser la
+ * « Réglages contrôleur » has the controller page's four sub-tabs (mock-up 2026-11-30): Général (« Firmware », then
+ * « Position »), Sondes (each probe on the bus, from Detected Probes, with its reading, its trend while the card is open
+ * and a select for its role, Pool / Pad / Outdoor Probe; under a probe that has a role, that role's offset; then the
+ * water meter: Fill Meter, its test (Detect Fill Meter, Fill Meter Status), Fill Meter Last Pulse and Fill Alarm After
+ * as minutes typed), Sécurité (the key's state from Setup State, Page and OTA Password written in place, Logout All
+ * Devices) and Système (the Wi-Fi's sensors, read-only: joining another network and the live log are the controller's
+ * page's, linked by its IP address; Redémarrer, Réinitialiser, each confirmed first). A sub-tab whose entities a
+ * firmware lacks is not shown. Général › « Position »: the controller's latitude, longitude and time zone, and « Utiliser la
  * position et le fuseau de Home Assistant », which writes hass.config's, rounded to 0.01°, the zone as its IANA name
  * (Timezone Name) and its POSIX string (Timezone, from TZ_POSIX); then « Firmware » (mock-up 2026-11-18, plan WP4).
  * The section runs on the controller's update entity, « Firmware » (ESPHome's `update` platform on the release
@@ -125,9 +131,9 @@
  * Layout: one column on a phone (Bubble bottom sheet). From 680 px of container width (the Bubble
  * adaptive-dialog on a screen, width_desktop 760px) « Contrôle » runs across the full width under the header:
  * the day plan, Pilotage right under it, the temperature, then the readings in one row (layout « B », approved
- * on the mock-up on 2026-11-11; Pilotage moved under the plan on 2026-11-20). « Réglages » is two columns, cut after « Appliquer »: Plan du jour, Sondes and
- * « Filtration » on the left, « Impulsions et hors gel » and 7 derniers jours on the right; « Réglages
- * contrôleur » is Position beside Firmware, Redémarrer under Firmware.
+ * on the mock-up on 2026-11-11; Pilotage moved under the plan on 2026-11-20). « Réglages » is two columns, as on the
+ * controller's page: Plan du jour and Sondes on the left, « Filtration et hors gel » and 7 derniers jours on the right;
+ * each sub-tab of « Réglages contrôleur » is two columns too (Général: Firmware beside Position).
  */
 // The texts, in every language, bundled into the card (i18n.js; docs/plans/i18n.md): nothing is fetched. The
 // release builds this file with them (make card), and the device's page bundles it the same way.
@@ -142,7 +148,7 @@ const DICTS = { en, fr, es };
  */
 let T = makeT(DICTS, "en"), F = makeFmt("en");
 
-const VERSION = "1.18.1";
+const VERSION = "1.19.0";
 
 const DEFAULT_ENTITIES = {
   override: "select.pool_controller_manual_override",
@@ -197,7 +203,7 @@ const DEFAULT_ENTITIES = {
   firmware: "update.pool_controller_firmware",
   checkUpdate: "button.pool_controller_check_for_update",
   cancelUpdate: "button.pool_controller_cancel_update",
-  restart: "button.pool_controller_restart", // « Réglages contrôleur » › Redémarrer (device-settings.yaml, 1.12.0)
+  restart: "button.pool_controller_restart", // « Réglages contrôleur » › Système › Redémarrer (device-settings.yaml, 1.12.0)
   // « Réglages contrôleur » › Firmware, under the updates (1.15.0): how long the controller has run, and its chip's temperature
   uptime: "sensor.pool_controller_uptime",
   chipTemp: "sensor.pool_controller_chip_temperature",
@@ -205,7 +211,7 @@ const DEFAULT_ENTITIES = {
   padMin: "sensor.pool_controller_equipment_pad_min_today",
   padMax: "sensor.pool_controller_equipment_pad_max_today",
   padHistory: "sensor.pool_controller_daily_equipment_pad_history",
-  // Each probe's calibration (1.18.0), °C added to its readings: a slider under its reading in « Réglages » › Sondes
+  // Each probe's calibration (1.18.0), °C added to its readings: a slider under its probe in « Réglages contrôleur » › Sondes
   poolOffset: "number.pool_controller_pool_probe_offset",
   padOffset: "number.pool_controller_pad_probe_offset",
   outdoorOffset: "number.pool_controller_outdoor_probe_offset",
@@ -216,15 +222,35 @@ const DEFAULT_ENTITIES = {
   longitude: "number.pool_controller_longitude",
   timezone: "text.pool_controller_timezone",
   timezoneName: "text.pool_controller_timezone_name",
-  // The fill meter as an option (fill-meter.yaml, 1.9.0): on or off, and its long-fill alarm. Its settings are not the
-  // card's (Home Assistant's device page, the controller's own page). A firmware without them counts the meter always
-  // and has no alarm.
+  // The fill meter as an option (fill-meter.yaml, 1.9.0): on or off, and its long-fill alarm, set in « Réglages
+  // contrôleur » › Sondes. A firmware without them counts the meter always and has no alarm.
   fillEnabled: "switch.pool_controller_fill_meter",
   fillAlarmAfter: "number.pool_controller_fill_alarm_after",
   fillRunning: "binary_sensor.pool_controller_fill_running",
   fillTooLong: "binary_sensor.pool_controller_fill_running_too_long",
   fillAck: "button.pool_controller_acknowledge_fill_alarm",
   fillAcked: "binary_sensor.pool_controller_fill_alarm_acknowledged",
+  // « Réglages contrôleur » › Sondes, Sécurité, Système (the controller's own page's sub-tabs): probe roles, the fill
+  // meter's test, the passwords (write-only), the Wi-Fi as the controller sees it, the factory reset
+  detectedProbes: "sensor.pool_controller_detected_probes",
+  poolProbe: "select.pool_controller_pool_probe",
+  padProbe: "select.pool_controller_pad_probe",
+  outdoorProbe: "select.pool_controller_outdoor_probe",
+  rescanProbes: "button.pool_controller_rescan_probes",
+  fillDetect: "button.pool_controller_detect_fill_meter",
+  fillStatus: "sensor.pool_controller_fill_meter_status",
+  fillLastPulse: "sensor.pool_controller_fill_meter_last_pulse",
+  setupState: "sensor.pool_controller_setup_state",
+  pagePassword: "text.pool_controller_page_password",
+  otaPassword: "text.pool_controller_ota_password",
+  logoutAll: "button.pool_controller_logout_all_devices",
+  wifiSsid: "sensor.pool_controller_wifi_ssid",
+  wifiSignal: "sensor.pool_controller_wifi_signal",
+  wifiBssid: "sensor.pool_controller_wifi_bssid",
+  ip: "sensor.pool_controller_ip_address",
+  mac: "sensor.pool_controller_mac_address",
+  disconnects: "sensor.pool_controller_wifi_disconnects",
+  factoryReset: "button.pool_controller_factory_reset",
   sForce: "script.piscine_forcer_vitesse",
   sAuto: "script.piscine_retour_auto",
 };
@@ -327,13 +353,37 @@ const PLAN_ROWS = [
 const PROBE_ROWS = [
   { key: "water", icon: "thermometer-water", val: degC("water"), more: true,
     sub: (c) => c._t(c._commanded() === "Off" ? "card.row.water.off" : "card.row.water.on") },
-  { key: "poolOffset", offset: "water", icon: "thermometer-plus" },
   { key: "pad", icon: "home-thermometer-outline", val: degC("pad"), more: true },
-  { key: "padOffset", offset: "pad", icon: "thermometer-plus" },
   { key: "outdoor", icon: "weather-partly-cloudy", val: degC("outdoor"), more: true },
-  { key: "outdoorOffset", offset: "outdoor", icon: "thermometer-plus" },
   { key: "updateTemps", icon: "thermometer", button: true },
 ];
+
+/** « Réglages contrôleur » › Sondes: each role, its select (Pool/Pad/Outdoor Probe), its reading and its offset. */
+const ROLES = [
+  { key: "poolProbe", label: "card.probe.role.pool", reading: "water", offset: "poolOffset", icon: "pool-thermometer" },
+  { key: "padProbe", label: "card.probe.role.pad", reading: "pad", offset: "padOffset", icon: "home-thermometer-outline" },
+  { key: "outdoorProbe", label: "card.probe.role.outdoor", reading: "outdoor", offset: "outdoorOffset", icon: "sun-thermometer-outline" },
+];
+/** Detected Probes, "52000000518fe928: 26.4, ff00000026007028: --": address -> °C as the probe reads it, before its
+ * offset (NaN when it didn't answer). */
+const parseProbes = (s) => new Map(String(s || "").split(",").map((p) => p.split(":").map((x) => x.trim())).filter(([a]) => a)
+  .map(([a, v]) => [a, parseFloat(v)]));
+/** How many Detected Probes readings a probe's trend looks back over (one a minute), as the page (setup.js). */
+const READINGS_KEPT = 12;
+/** A probe warming or cooling by a degree or more over its last readings: "up", "down" or "" (the page's probeTrend). */
+const probeTrend = (readings) => {
+  const r = readings.filter(Number.isFinite);
+  if (r.length < 2 || Math.max(...r) - Math.min(...r) < 1) return "";
+  const last = r[r.length - 1], prev = r.slice(0, -1).reverse().find((v) => v !== last);
+  return prev === undefined ? "" : last > prev ? "up" : "down";
+};
+/** Fill Alarm After as typed: whole minutes in the entity's range, on its step; null otherwise (the page's parseAlarmMinutes). */
+const parseMinutes = (text, min, max, step) => {
+  const t = String(text ?? "").replace(/\s|min$/gi, "");
+  if (!/^\d+$/.test(t)) return null;
+  const v = Number(t);
+  return v < min || v > max ? null : Math.round(v / step) * step;
+};
 
 const ICONS = {
   pump: "M12 2L9.5 6H14.5L12 2M12 22L14.5 18H9.5L12 22M2 12L6 14.5V9.5L2 12M22 12L18 9.5V14.5L22 12M12 8A4 4 0 0 0 8 12A4 4 0 0 0 12 16A4 4 0 0 0 16 12A4 4 0 0 0 12 8M12 10A2 2 0 0 1 14 12A2 2 0 0 1 12 14A2 2 0 0 1 10 12A2 2 0 0 1 12 10Z",
@@ -721,13 +771,37 @@ ha-card.water-card.plain { background:var(--card); border:1px solid var(--ha-car
    « Réglages contrôleur »: Position › Firmware › Redémarrer. One column on a phone; two when wide (@container pcard below), the
    settings cut after « Appliquer »: their second part (.cont) continues the first on a phone, without a heading.
    Each column is a container, so its rows wrap at its own width. */
-.setpane, .ctlpane { display:flex; flex-direction:column; gap:22px; container-type:inline-size; }
+.setpane, .ctlsub { display:flex; flex-direction:column; gap:22px; container-type:inline-size; }
+.ctlpane { display:flex; flex-direction:column; gap:16px; }
+/* « Réglages contrôleur »'s sub-tabs, the controller page's: Général, Sondes, Sécurité, Système */
+.subtabs { display:flex; width:fit-content; max-width:100%; gap:2px; background:var(--raised); border-radius:11px; padding:3px; overflow-x:auto; scrollbar-width:none; }
+.subtabs button { height:32px; border:0; border-radius:8px; background:transparent; color:var(--muted); font:inherit; font-size:13px; font-weight:500;
+  padding:0 14px; cursor:pointer; white-space:nowrap; }
+.subtabs button[aria-selected="true"] { background:var(--card); color:var(--acc); box-shadow:var(--shadow); }
+.ctlpane:not([data-sub="general"]) > .ctlsub[data-sub="general"], .ctlpane:not([data-sub="probes"]) > .ctlsub[data-sub="probes"],
+.ctlpane:not([data-sub="security"]) > .ctlsub[data-sub="security"], .ctlpane:not([data-sub="system"]) > .ctlsub[data-sub="system"] { display:none !important; }
+.btn.danger { background:var(--danger-soft); color:var(--danger); }
+a.btn { display:inline-flex; align-items:center; text-decoration:none; }
+.erow .ctl.role { flex:0 1 58%; margin-left:auto; min-width:0; display:flex; justify-content:flex-end; }
+.erow .ctl.role select { max-width:100%; min-width:0; }
+.erow .name span.tag { display:inline-block; }
+.erow.probe .pt { display:inline; font-size:16px; font-weight:500; }
+.erow.probe .trend { display:inline; color:var(--acc); margin:0; }
+.erow .mono { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; }
+.erow.probe .mono { white-space:nowrap; overflow-wrap:normal; }
+.erow.probe .ctl.role { flex:0 1 auto; }
+.erow .ctl.num-in { display:flex; align-items:center; gap:8px; flex:none; margin-left:auto; }
+.erow .ctl.num-in input { width:72px; height:36px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg);
+  font:inherit; text-align:right; padding:0 10px; }
+/* a narrow column: the minutes box on its own line under its label, as the sliders */
+@container (max-width: 520px) { .erow .ctl.num-in { flex:1 1 100%; margin-left:54px; justify-content:flex-end; } }
+.erow .ctl.pw { display:flex; gap:8px; align-items:center; flex:1 1 100%; margin-left:54px; }
+.erow .ctl.pw input { flex:1; min-width:0; height:36px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); font:inherit; padding:0 10px; }
+.tag { display:inline-block; margin-left:6px; font-size:11px; font-weight:500; padding:1px 7px; border-radius:9px; background:var(--good-soft, var(--raised)); color:var(--good); vertical-align:1px; }
+.tag.bad { background:var(--danger-soft, var(--raised)); color:var(--danger); }
+@container (max-width: 520px) { .subtabs { width:100%; } .subtabs button { flex:1 1 auto; padding:0 8px; } }
 .sp-col { display:flex; flex-direction:column; gap:22px; min-width:0; container-type:inline-size; }
 .sp-h { display:flex; align-items:center; gap:10px; margin:0 0 2px; font-size:15px; font-weight:500; }
-.setpane .cont { margin-top:-22px; }
-.setpane .cont > .sp-h { display:none; }
-.setpane .cont .esect:first-child { margin-top:12px; }
-.sp-h .wide { display:none; } /* « Filtration » in the wide panel, where « … et hors gel » has its own column */
 .erow .val { margin-left:auto; text-align:right; white-space:nowrap; }
 .erow .val.bad { color:var(--danger); font-weight:500; }
 .days { display:flex; flex-direction:column; gap:4px; }
@@ -817,7 +891,7 @@ ha-card.set-card.plain { background:var(--card); border:1px solid var(--ha-card-
 @container (min-width: 680px) {
   .panel { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 28px; align-items:start; padding:6px 6px 4px; }
   .sh-head, .tabs, .water, .setpane, .ctlpane, .foot, .plan, .pilot, .temp, .col-state { grid-column:1 / -1; }
-  .setpane, .ctlpane { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 28px; align-items:start; }
+  .setpane, .ctlsub { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 28px; align-items:start; }
   .sp-col + .sp-col { align-self:stretch; border-left:1px solid var(--line); padding-left:14px; margin-left:-14px; }
   .water .chart { height:170px; }
   .pilot, .temp { padding-bottom:20px; border-bottom:1px solid var(--line); }
@@ -826,15 +900,6 @@ ha-card.set-card.plain { background:var(--card); border:1px solid var(--ha-card-
   .temp .chart { height:150px; }
   .plan .tl { height:34px; }
   .col { display:flex; flex-direction:column; gap:16px; min-width:0; }
-}
-/* Wide « Réglages »: the settings' second part opens the right column, under its own heading, and the first is
-   « Filtration » alone. Named: these sit in columns that are containers themselves. */
-@container pcard (min-width: 680px) {
-  .setpane .cont { margin-top:0; }
-  .setpane .cont > .sp-h { display:flex; }
-  .setpane .cont .esect:first-child { margin-top:4px; }
-  .sp-h .narrow { display:none; }
-  .sp-h .wide { display:inline; }
 }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
 `;
@@ -877,30 +942,67 @@ const panelHtml = (t) => `
     <div class="sp-col">
       <section><h4 class="sp-h">${t("card.sec.plan")}</h4><div id="planRows"></div></section>
       <section><h4 class="sp-h">${t("card.sec.probes")}</h4><div id="probeRows"></div></section>
-      <section><h4 class="sp-h"><span><span class="narrow">${t("card.sec.filtration_freeze")}</span><span class="wide">${t("card.sec.filtration")}</span></span><span class="chip" id="pendChip" hidden>${t("common.pending")}</span></h4>
-        <div class="banner" id="pendBanner" hidden>${svg("alert")}<span>${t("card.pend_banner")}</span><button class="btn" id="applyNow">${t("common.apply")}</button></div>
-        <div id="rows"></div></section>
     </div>
     <div class="sp-col">
-      <section class="cont"><h4 class="sp-h">${t("card.sec.pulses_freeze")}</h4><div id="rows2"></div></section>
+      <section><h4 class="sp-h"><span>${t("card.sec.filtration_freeze")}</span><span class="chip" id="pendChip" hidden>${t("common.pending")}</span></h4>
+        <div class="banner" id="pendBanner" hidden>${svg("alert")}<span>${t("card.pend_banner")}</span><button class="btn" id="applyNow">${t("common.apply")}</button></div>
+        <div id="rows"></div></section>
       <section><h4 class="sp-h">${t("card.sec.days")}</h4><div class="days" id="days"></div></section>
     </div>
   </div>
   <div class="ctlpane" role="tabpanel">
-    <div class="sp-col">
-      <section id="posSec" hidden><h4 class="sp-h">${t("card.sec.position")}</h4><div id="posRows"></div>
-        <p class="posnote">${t("card.pos.note")}</p></section>
+    <div class="subtabs" role="tablist" id="subtabs" aria-label="${t("card.sub.aria")}">
+      ${["general", "probes", "security", "system"].map((k) => `<button role="tab" data-sub="${k}" aria-selected="false">${t(`card.sub.${k}`)}</button>`).join("")}
     </div>
-    <div class="sp-col">
-      <section id="fwSec" hidden><h4 class="sp-h">${t("card.sec.firmware")}</h4><div id="updRows"></div><div id="fwDiag"></div></section>
-      <section id="restartSec" hidden><h4 class="sp-h">${t("card.sec.restart")}</h4>
-        <div class="erow"><span class="ic" id="restartIc"></span><span class="name"><span>${t("card.restart.row")}</span><small>${t("card.restart.sub")}</small></span>
-          <button class="btn" id="restartBtn">${t("card.restart.button")}</button></div>
-        <div class="confirm" id="restartCf" role="alertdialog" aria-label="${t("card.restart.aria")}" hidden>
-          <span>${t("card.restart.confirm")}</span>
-          <button class="no" id="restartNo">${t("common.cancel")}</button>
-          <button class="yes" id="restartYes">${t("card.restart.yes")}</button>
-        </div></section>
+    <div class="ctlsub" data-sub="general">
+      <div class="sp-col">
+        <section id="fwSec" hidden><h4 class="sp-h">${t("card.sec.firmware")}</h4><div id="updRows"></div><div id="fwDiag"></div></section>
+      </div>
+      <div class="sp-col">
+        <section id="posSec" hidden><h4 class="sp-h">${t("card.sec.position")}</h4><div id="posRows"></div>
+          <p class="posnote">${t("card.pos.note")}</p></section>
+      </div>
+    </div>
+    <div class="ctlsub" data-sub="probes">
+      <div class="sp-col">
+        <section id="roleSec" hidden><h4 class="sp-h">${t("card.sec.probes")}</h4><div id="roleRows"></div>
+          <p class="posnote">${t("card.probe.note")}</p></section>
+      </div>
+      <div class="sp-col">
+        <section id="meterSec" hidden><h4 class="sp-h">${t("card.sec.water_meter")}</h4><div id="meterRows"></div><div id="meterAlarm"></div></section>
+      </div>
+    </div>
+    <div class="ctlsub" data-sub="security">
+      <div class="sp-col">
+        <section id="haSec" hidden><h4 class="sp-h">${t("card.sec.home_assistant")}</h4><div id="haRows"></div></section>
+      </div>
+      <div class="sp-col">
+        <section id="accSec" hidden><h4 class="sp-h">${t("card.sec.access")}</h4><div id="accRows"></div></section>
+      </div>
+    </div>
+    <div class="ctlsub" data-sub="system">
+      <div class="sp-col">
+        <section id="wifiSec" hidden><h4 class="sp-h">${t("card.sec.wifi")}</h4><div id="wifiRows"></div></section>
+      </div>
+      <div class="sp-col">
+        <section id="logSec" hidden><h4 class="sp-h">${t("card.sec.log")}</h4><div id="logRows"></div></section>
+        <section id="restartSec" hidden><h4 class="sp-h">${t("card.sec.restart")}</h4>
+          <div class="erow"><span class="ic" id="restartIc"></span><span class="name"><span>${t("card.restart.row")}</span><small>${t("card.restart.sub")}</small></span>
+            <button class="btn" id="restartBtn">${t("card.restart.button")}</button></div>
+          <div class="confirm" id="restartCf" role="alertdialog" aria-label="${t("card.restart.aria")}" hidden>
+            <span>${t("card.restart.confirm")}</span>
+            <button class="no" id="restartNo">${t("common.cancel")}</button>
+            <button class="yes" id="restartYes">${t("card.restart.yes")}</button>
+          </div></section>
+        <section id="resetSec" hidden><h4 class="sp-h">${t("card.sec.reset")}</h4>
+          <div class="erow"><span class="ic" id="resetIc"></span><span class="name"><span>${t("card.reset.row")}</span><small>${t("card.reset.sub")}</small></span>
+            <button class="btn danger" id="resetBtn">${t("card.reset.button")}</button></div>
+          <div class="confirm" id="resetCf" role="alertdialog" aria-label="${t("card.reset.aria")}" hidden>
+            <span>${t("card.reset.confirm")}</span>
+            <button class="no" id="resetNo">${t("common.cancel")}</button>
+            <button class="yes" id="resetYes">${t("card.reset.yes")}</button>
+          </div></section>
+      </div>
     </div>
   </div>
   <div class="plan">
@@ -1047,6 +1149,10 @@ class PiscineCard extends HTMLElement {
     this._wVer = 0; this._wDrawn = "";
     this._setRows = [];        // settings: [{def, row, input, out, editing (ms)}]
     this._paneRows = [];       // panel, « Réglages »: Plan du jour, Sondes [{def, row, val, sub, btn, icon}]
+    this._sub = "general";     // « Réglages contrôleur »'s sub-tab: general, probes, security, system
+    this._roleOff = {};        // « Réglages contrôleur » › Sondes: each role's offset slider, under its probe's row
+    this._readings = new Map(); // address -> its last Detected Probes readings, for its trend (while the card is open)
+    this._acc = null;          // « Réglages contrôleur » › Sécurité: the password being changed (page, ota)
     this._daysDrawn = "";
   }
 
@@ -2241,6 +2347,7 @@ class PiscineCard extends HTMLElement {
       }
     }
     this._wireRestart();
+    this._wireCtl();
     this._wireUpdate();
     this._$("posRows").addEventListener("click", (ev) => {
       const b = ev.target.closest('button[data-act="pos-ha"]');
@@ -2268,6 +2375,275 @@ class PiscineCard extends HTMLElement {
     btn.addEventListener("click", () => ask(true));
     this._$("restartNo").addEventListener("click", () => ask(false));
     this._$("restartYes").addEventListener("click", () => { ask(false); this._press(btn, "restart", this._t("card.restart.ok")); });
+  }
+  /* ---------- panel, « Réglages contrôleur »: sub-tabs Général, Sondes, Sécurité, Système (the controller's own page's) ---------- */
+  _wireCtl() {
+    this.shadowRoot.querySelectorAll("#subtabs button").forEach((b) => {
+      b.addEventListener("click", () => { this._sub = b.dataset.sub; this._update(); });
+      b.addEventListener("keydown", (e) => {
+        if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+        const tabs = [...this.shadowRoot.querySelectorAll("#subtabs button:not([hidden])")], i = tabs.indexOf(b);
+        const n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+        n.focus(); n.click();
+      });
+    });
+    const send = (domain, service, data, ok) => this._hass.callService(domain, service, data)
+      .then(() => ok && this._toast(ok), (err) => this._refused(err)).finally(() => this._update());
+    // Sondes: one row per probe on the bus, its role picked there (as the page); a role's offset under its probe
+    const host = this._$("roleRows"), list = document.createElement("div");
+    list.id = "probeList";
+    host.appendChild(list);
+    for (const role of ROLES) this._roleOff[role.key] = this._offsetRow(list, { key: role.offset, offset: role.reading, icon: "thermometer-plus" });
+    list.addEventListener("change", (ev) => {
+      const sel = ev.target.closest("select[data-probe]");
+      if (sel) this._setRole(sel.dataset.probe, sel.value);
+    });
+    const rescan = document.createElement("div"); rescan.className = "erow"; rescan.id = "rescanRow";
+    rescan.innerHTML = `<span class="ic">${this._icon("magnify")}</span><span class="name"><span>${this._t("card.probe.rescan")}</span><small>${this._t("card.probe.rescan_sub")}</small></span>`
+      + `<button class="btn">${this._t("card.probe.rescan_btn")}</button>`;
+    rescan.querySelector("button").addEventListener("click", (ev) => this._press(ev.currentTarget, "rescanProbes", this._t("card.probe.rescan_ok")));
+    host.appendChild(rescan);
+    // Compteur d'eau: on/off, its test, its alarm (a slider, as the other numbers)
+    this._$("meterRows").addEventListener("change", (ev) => {
+      if (ev.target.dataset.act === "fill") send("switch", ev.target.checked ? "turn_on" : "turn_off", { entity_id: this._e.fillEnabled });
+    });
+    this._$("meterRows").addEventListener("click", (ev) => {
+      const b = ev.target.closest('button[data-act="detect"]');
+      if (b && !b.disabled) this._press(b, "fillDetect", this._t("card.meter.detect_ok"));
+    });
+    // « Alarme après »: minutes typed, sent with OK (or Enter), as on the page; a slider over a whole day is too coarse
+    const alarm = document.createElement("div"); alarm.className = "erow";
+    alarm.innerHTML = `<span class="ic">${this._icon("timer-alert-outline")}</span><span class="name"><span>${this._t("card.meter.alarm")}</span><small>${this._t("card.meter.alarm_sub")}</small></span>`
+      + `<span class="ctl num-in"><input inputmode="numeric" autocomplete="off" aria-label="${esc(this._t("card.meter.alarm_aria"))}"><span>min</span><button class="btn">OK</button></span>`;
+    const input = alarm.querySelector("input"), ok = alarm.querySelector("button");
+    this._alarmRow = { row: alarm, input, dirty: false };
+    input.addEventListener("input", () => { this._alarmRow.dirty = true; });
+    input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); ok.click(); } });
+    ok.addEventListener("click", () => {
+      const a = this._st("fillAlarmAfter")?.attributes || {};
+      const min = Number.isFinite(+a.min) ? +a.min : 0, max = Number.isFinite(+a.max) ? +a.max : 1440, step = +a.step > 0 ? +a.step : 1;
+      const v = parseMinutes(input.value, min, max, step);
+      if (v === null) { this._toast(this._t("card.meter.alarm_bad", { min, max }), true); input.focus(); return; }
+      ok.classList.add("busy");
+      this._hass.callService("number", "set_value", { entity_id: this._e.fillAlarmAfter, value: v })
+        .then(() => { this._alarmRow.dirty = false; this._toast(v ? this._t("card.meter.alarm_set", { min: v }) : this._t("card.meter.alarm_none")); },
+          (err) => this._refused(err))
+        .finally(() => { ok.classList.remove("busy"); this._update(); });
+    });
+    this._$("meterAlarm").appendChild(alarm);
+    // Sécurité: a password changed in place, write-only; every login ended
+    const acc = this._$("accRows");
+    acc.addEventListener("click", (ev) => {
+      const b = ev.target.closest("button[data-act]");
+      if (!b || b.disabled) return;
+      const act = b.dataset.act;
+      if (act === "pw-page" || act === "pw-ota") { this._acc = act.slice(3); this._accDrawn = ""; this._update(); acc.querySelector("input")?.focus(); }
+      else if (act === "pw-cancel") { this._acc = null; this._accDrawn = ""; this._update(); }
+      else if (act === "pw-save") {
+        const input = acc.querySelector("input"), v = input.value;
+        if (v.length < 8) { this._toast(this._t("card.acc.too_short", { min: 8 }), true); input.focus(); return; }
+        const key = this._acc === "page" ? "pagePassword" : "otaPassword";
+        this._acc = null; this._accDrawn = "";
+        send("text", "set_value", { entity_id: this._e[key], value: v }, this._t(key === "pagePassword" ? "card.acc.saved_page" : "card.acc.saved_ota"));
+      } else if (act === "logout-all") this._press(b, "logoutAll", this._t("card.acc.logout_all_ok"));
+    });
+    acc.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.matches("input")) acc.querySelector('[data-act="pw-save"]')?.click(); });
+    // Système › Réglages d'usine: asks first (7 s to answer), as Redémarrer
+    const btn = this._$("resetBtn"), cf = this._$("resetCf");
+    const ask = (open) => {
+      clearTimeout(this._rstTimer);
+      cf.hidden = !open; btn.hidden = open;
+      if (open) { this._$("resetNo").focus(); this._rstTimer = setTimeout(() => ask(false), 7000); } else btn.focus({ preventScroll: true });
+    };
+    btn.addEventListener("click", () => ask(true));
+    this._$("resetNo").addEventListener("click", () => ask(false));
+    this._$("resetYes").addEventListener("click", () => { ask(false); this._press(btn, "factoryReset", this._t("card.reset.ok")); });
+  }
+  /** Which sub-tabs have something to show on this firmware. */
+  _ctlSubs() {
+    const has = (...k) => k.some((x) => this._st(x));
+    return {
+      general: has("latitude", "longitude", "timezone", "firmware", "uptime", "chipTemp"),
+      probes: has("poolProbe", "padProbe", "outdoorProbe", "fillEnabled"),
+      security: has("pagePassword", "otaPassword", "setupState", "logoutAll"),
+      system: has("wifiSsid", "wifiSignal", "ip", "restart", "factoryReset"),
+    };
+  }
+  _renderCtl() {
+    const shown = this._ctlSubs();
+    if (!shown[this._sub]) this._sub = Object.keys(shown).find((k) => shown[k]) || "general";
+    this.shadowRoot.querySelector(".ctlpane").dataset.sub = this._sub;
+    this.shadowRoot.querySelectorAll("#subtabs button").forEach((b) => {
+      const on = b.dataset.sub === this._sub;
+      b.hidden = !shown[b.dataset.sub];
+      b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+    });
+    this._$("subtabs").hidden = Object.values(shown).filter(Boolean).length < 2;
+    if (this._sub === "general") { this._renderPos(); this._renderUpdate(); }
+    if (this._sub === "probes") { this._renderRoles(); this._renderMeter(); }
+    if (this._sub === "security") { this._renderHa(); this._renderAcc(); }
+    if (this._sub === "system") { this._renderWifi(); this._renderRestart(); this._renderReset(); }
+  }
+  /** Sondes: a probe's new role ("" = none). The firmware frees the role's previous probe, and this one's old role. */
+  _setRole(address, roleKey) {
+    const held = ROLES.find((r) => this._s(r.key) === address), role = ROLES.find((r) => r.key === roleKey);
+    const call = role ? { entity_id: this._e[role.key], option: address } : held ? { entity_id: this._e[held.key], option: "none" } : null;
+    if (!call) return;
+    this._hass.callService("select", "select_option", call)
+      .then(() => this._toast(role ? this._t("card.probe.set", { role: this._t(role.label), address }) : this._t("card.probe.freed", { address })),
+        (err) => this._refused(err))
+      .finally(() => { this._probesDrawn = ""; this._update(); });
+  }
+  /**
+   * Sondes, as the page: one row per probe on the bus (Detected Probes, plus any a role holds that didn't answer), its
+   * reading and trend, its address, and a select for its role; under a probe that has a role, that role's offset.
+   */
+  _renderRoles() {
+    const det = this._s("detectedProbes"), probes = parseProbes(det), t = this._t, now = Date.now();
+    const roleOf = (a) => ROLES.find((r) => this._s(r.key) === a);
+    for (const r of ROLES) { const a = this._s(r.key); if (isSet(a) && a !== "none" && !probes.has(a)) probes.set(a, NaN); }
+    // one reading per Detected Probes change (the controller sends it every minute), for the trend
+    if (det !== this._readingsOf) {
+      this._readingsOf = det;
+      for (const [a, c] of probes) { const r = this._readings.get(a) || []; r.push(c); if (r.length > READINGS_KEPT) r.shift(); this._readings.set(a, r); }
+    }
+    const any = ROLES.some((r) => this._st(r.key));
+    this._$("roleSec").hidden = !any;
+    if (!any) return;
+    const list = this._$("probeList"), online = this._online();
+    // the rows, rebuilt when the probes or their roles change; never under an open select
+    const key = [...probes.keys()].map((a) => `${a}=${roleOf(a)?.key || ""}`).join(",") + `|${online}`;
+    if (key !== this._probesDrawn && !list.contains(this.shadowRoot.activeElement)) {
+      this._probesDrawn = key;
+      const rows = [];
+      for (const a of probes.keys()) {
+        const role = roleOf(a), row = document.createElement("div");
+        row.className = "erow probe"; row.dataset.addr = a;
+        row.innerHTML = `<span class="ic">${this._icon("thermometer")}</span><span class="name"><span><span class="num pt"></span> <small class="trend"></small></span><small class="mono">${esc(a)}</small></span>`
+          + `<span class="ctl role"><select class="esel" data-probe="${esc(a)}" aria-label="${esc(t("card.probe.role_of", { address: a }))}"${online ? "" : " disabled"}>`
+          + `<option value="">${t("card.probe.unused")}</option>`
+          + ROLES.filter((r) => this._st(r.key)).map((r) => `<option value="${r.key}"${r === role ? " selected" : ""}>${t(r.label)}</option>`).join("")
+          + "</select></span>";
+        rows.push(row);
+        if (role) rows.push(this._roleOff[role.key].row); // its offset, right under it
+      }
+      // the offset rows are kept (their sliders keep their state); a role without a probe parks its row, hidden
+      for (const r of ROLES) if (!rows.includes(this._roleOff[r.key].row)) rows.push(this._roleOff[r.key].row);
+      list.replaceChildren(...rows);
+      if (!probes.size) list.insertAdjacentHTML("afterbegin", `<p class="posnote">${t("card.probe.none_found")}</p>`);
+    }
+    // readings and trends, patched in place
+    for (const row of list.querySelectorAll(".erow.probe")) {
+      const a = row.dataset.addr, c = probes.get(a), tr = probeTrend(this._readings.get(a) || []);
+      const reading = Number.isFinite(c) ? `${fmt1(c)} °C` : t("card.probe.no_answer"), trend = tr ? t(`card.probe.trend.${tr}`) : "";
+      const pt = row.querySelector(".pt"), trEl = row.querySelector(".trend");
+      if (pt.textContent !== reading) pt.textContent = reading;
+      if (trEl.textContent !== trend) trEl.textContent = trend;
+    }
+    // each role's offset, under its probe while that probe reads: the probe itself reads what Detected Probes says
+    for (const r of ROLES) {
+      const o = this._roleOff[r.key], oe = this._st(r.offset), a = this._s(r.key), raw = probes.get(a);
+      o.row.hidden = !oe || !isSet(a) || a === "none" || !Number.isFinite(raw);
+      if (o.row.hidden) continue;
+      if (o.icon !== "thermometer-plus") { o.row.querySelector(".ic").innerHTML = this._icon("thermometer-plus"); o.icon = "thermometer-plus"; }
+      const label = t("card.probe.offset_of", { role: t(r.label) });
+      if (o.label !== label) { o.label = label; o.row.querySelector(".name span").textContent = label; }
+      this._sliderState(o, oe, now);
+      const sub = t("card.row.probe_offset.raw", { raw: `${fmt1(raw)} °C` });
+      if (o.subText !== sub) { o.subText = sub; o.sub.textContent = sub; }
+    }
+    this._$("rescanRow").hidden = !this._st("rescanProbes");
+    this._$("rescanRow").querySelector("button").disabled = !online;
+  }
+  /** Compteur d'eau: on or off, its test (Fill Meter Status), its last pulse, the long-fill alarm. */
+  _renderMeter() {
+    const en = this._st("fillEnabled"), t = this._t;
+    this._$("meterSec").hidden = !en;
+    if (!en) return;
+    const on = en.state === "on", status = this._s("fillStatus"), last = this._s("fillLastPulse");
+    const row = (icon, label, sub, right) => `<div class="erow"><span class="ic">${this._icon(icon)}</span><span class="name"><span>${label}</span>`
+      + `${sub ? `<small>${sub}</small>` : ""}</span>${right}</div>`;
+    const words = { off: "off", untested: "untested", listening: "listening", detected: "detected", not_detected: "not_detected" };
+    let html = row(on ? "water-check" : "water-off", t("card.meter.switch"), t(on ? "card.meter.on_sub" : "card.meter.off_sub"),
+      `<input type="checkbox" class="tgl" data-act="fill" aria-label="${t("card.meter.switch")}"${on ? " checked" : ""}${isSet(en.state) && this._online() ? "" : " disabled"}>`);
+    if (on && this._st("fillDetect")) {
+      const w = words[status];
+      html += row("magnify-scan", `${t("card.meter.detect")}${w && w !== "off" ? ` <span class="tag${w === "not_detected" ? " bad" : ""}">${t(`card.meter.status.${w}`)}</span>` : ""}`,
+        w ? t(`card.meter.status_sub.${w}`) : t("card.meter.detect_sub"),
+        `<button class="btn" data-act="detect"${this._online() && status !== "listening" ? "" : " disabled"}>${t("card.meter.detect_btn")}</button>`);
+    }
+    if (on && this._st("fillLastPulse")) html += row("clock-outline", t("card.meter.last_pulse"), t("card.meter.last_pulse_sub"),
+      `<span class="val num">${esc(isSet(last) && last !== "--" ? stamp(last) : t("card.meter.never"))}</span>`);
+    if (html !== this._meterDrawn) { this._meterDrawn = html; this._$("meterRows").innerHTML = html; }
+    const a = this._st("fillAlarmAfter"), R = this._alarmRow;
+    R.row.hidden = !on || !a;
+    if (on && a) {
+      const v = isSet(a.state) && Number.isFinite(+a.state) ? String(Math.round(+a.state)) : "";
+      if (!R.dirty && this.shadowRoot.activeElement !== R.input && R.input.value !== v) R.input.value = v;
+      R.row.querySelector("button").disabled = !this._online();
+    }
+  }
+  /** Sécurité › Home Assistant: the key (Setup State says whether one is set), the link this card runs on. */
+  _renderHa() {
+    const t = this._t, setup = this._st("setupState");
+    this._$("haSec").hidden = !setup;
+    if (!setup) return;
+    const missing = String(setup.state || "").split(","), keySet = !missing.includes("api_key");
+    const row = (icon, label, sub, value, cls = "") => `<div class="erow"><span class="ic">${this._icon(icon)}</span><span class="name"><span>${label}</span>`
+      + `<small>${sub}</small></span><span class="val num${cls}">${value}</span></div>`;
+    const html = row("key-variant", t("card.ha.key"), t("card.ha.key_sub"), t(keySet ? "card.ha.set" : "card.ha.unset"), keySet ? "" : " bad")
+      + row("home-assistant", "Home Assistant", t("card.ha.link_sub"), t(this._online() ? "card.ha.linked" : "card.ha.unlinked"), this._online() ? "" : " bad");
+    if (html !== this._haDrawn) { this._haDrawn = html; this._$("haRows").innerHTML = html; }
+  }
+  /** Sécurité › Accès: the page's and the OTA passwords (set or not, « Changer »), then logging every device out. */
+  _renderAcc() {
+    const t = this._t, page = this._st("pagePassword"), ota = this._st("otaPassword");
+    this._$("accSec").hidden = !page && !ota;
+    if (!page && !ota) return;
+    const missing = String(this._s("setupState") || "").split(","), online = this._online();
+    const line = (kind, icon, label, set, sub) => `<div class="erow"><span class="ic">${this._icon(icon)}</span><span class="name"><span>${label}<span class="tag${set ? "" : " bad"}">${t(set ? "card.acc.set" : "card.acc.unset")}</span></span>`
+      + `<small>${sub}</small></span>${this._acc === kind ? "" : `<button class="btn" data-act="pw-${kind}"${online ? "" : " disabled"}>${t("card.acc.change")}</button>`}`
+      + (this._acc === kind ? `<span class="ctl pw"><input type="password" maxlength="64" autocomplete="new-password" aria-label="${esc(t("card.acc.new", { what: label }))}" placeholder="${esc(t("card.acc.placeholder"))}">`
+        + `<button class="btn" data-act="pw-cancel">${t("common.cancel")}</button><button class="btn" data-act="pw-save">${t("card.acc.save")}</button></span>` : "") + "</div>";
+    let html = (page ? line("page", "lock", t("card.acc.page"), !missing.includes("page_password"), t("card.acc.page_sub")) : "")
+      + (ota ? line("ota", "upload-lock", t("card.acc.ota"), true, t("card.acc.ota_sub")) : "")
+      + `<p class="posnote">${t("card.acc.write_only")}</p>`;
+    if (this._st("logoutAll")) html += `<div class="erow"><span class="ic">${this._icon("devices")}</span><span class="name"><span>${t("card.acc.logout_all")}</span>`
+      + `<small>${t("card.acc.logout_all_sub")}</small></span><button class="btn" data-act="logout-all"${online ? "" : " disabled"}>${t("card.acc.logout_all_btn")}</button></div>`;
+    if (html !== this._accDrawn) { this._accDrawn = html; this._$("accRows").innerHTML = html; }
+  }
+  /** Système › Wi-Fi as the controller sees it (read-only: joining another network is the controller's page's), the log's link. */
+  _renderWifi() {
+    const t = this._t, ssid = this._s("wifiSsid"), sig = this._n("wifiSignal"), ip = this._s("ip");
+    const has = ["wifiSsid", "wifiSignal", "wifiBssid", "ip", "mac", "disconnects"].some((k) => this._st(k));
+    this._$("wifiSec").hidden = !has;
+    const row = (icon, label, sub, value) => `<div class="erow"><span class="ic">${this._icon(icon)}</span><span class="name"><span>${label}</span>`
+      + `${sub ? `<small>${sub}</small>` : ""}</span><span class="val num">${value}</span></div>`;
+    const page = isSet(ip) ? `http://${ip}/` : null;
+    if (has) {
+      const pct = Number.isFinite(sig) ? Math.max(0, Math.min(100, Math.round(2 * (sig + 100)))) : NaN;
+      const html = (this._st("wifiSsid") ? row("wifi", t("card.wifi.network"), "", esc(isSet(ssid) ? ssid : "—")) : "")
+        + (this._st("wifiSignal") ? row("wifi-strength-outline", t("card.wifi.signal"), Number.isFinite(pct) ? t("card.wifi.signal_sub", { pct }) : "", Number.isFinite(sig) ? `${Math.round(sig)} dBm` : "—") : "")
+        + (this._st("wifiBssid") ? row("router-wireless", t("card.wifi.bssid"), "", esc(this._s("wifiBssid") || "—")) : "")
+        + (this._st("ip") ? row("ip-network", t("card.wifi.ip"), "", esc(isSet(ip) ? ip : "—")) : "")
+        + (this._st("mac") ? row("identifier", t("card.wifi.mac"), "", esc(this._s("mac") || "—")) : "")
+        + (this._st("disconnects") ? row("wifi-alert", t("card.wifi.disconnects"), t("card.wifi.disconnects_sub"), esc(isSet(this._s("disconnects")) ? String(Math.round(this._n("disconnects"))) : "—")) : "")
+        + `<p class="posnote">${page ? t("card.wifi.join_note_link", { link: `<a href="${esc(page)}#wifi" target="_blank" rel="noopener">${esc(ip)}</a>` }) : t("card.wifi.join_note")}</p>`;
+      if (html !== this._wifiDrawn) { this._wifiDrawn = html; this._$("wifiRows").innerHTML = html; }
+    }
+    this._$("logSec").hidden = !page;
+    if (page) {
+      const html = `<div class="erow"><span class="ic">${this._icon("console")}</span><span class="name"><span>${t("card.log.row")}</span><small>${t("card.log.sub")}</small></span>`
+        + `<a class="btn" href="${esc(page)}#reglages-controleur/systeme" target="_blank" rel="noopener">${t("card.log.open")}</a></div>`;
+      if (html !== this._logDrawn) { this._logDrawn = html; this._$("logRows").innerHTML = html; }
+    }
+  }
+  _renderReset() {
+    const e = this._st("factoryReset");
+    this._$("resetSec").hidden = !e;
+    if (!e) return;
+    if (!this._rstIcon) { this._$("resetIc").innerHTML = this._icon("restore"); this._rstIcon = true; }
+    this._$("resetBtn").disabled = !this._online();
   }
   _renderSetPane() {
     const now = Date.now();
@@ -2629,7 +3005,7 @@ class PiscineCard extends HTMLElement {
 
     // « Réglages » and « Réglages contrôleur » can be turned off; the latter needs a firmware with a position, updates or
     // the Restart button
-    const ctl = ["latitude", "longitude", "timezone", "firmware", "restart"].some((k) => this._st(k));
+    const ctl = Object.values(this._ctlSubs()).some(Boolean);
     const shown = { pump: true, settings: this._config.settings_tab, controller: this._config.settings_tab && ctl };
     if (!shown[this._tab]) this._tab = "pump";
     this._$("tabs").hidden = !shown.settings && !shown.controller;
@@ -2640,7 +3016,7 @@ class PiscineCard extends HTMLElement {
       b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
     });
     if (this._tab === "settings") this._renderSetPane();
-    if (this._tab === "controller") { this._renderPos(); this._renderUpdate(); this._renderRestart(); }
+    if (this._tab === "controller") this._renderCtl();
     this._$("waterBlk").hidden = !this._waterShown(); // « Contrôle »: the fill water, with a recorder and a meter
 
     this._$("ico").className = this._icoClass("ico big");

@@ -86,6 +86,15 @@ svg { display: block; fill: currentColor; }
 .tabs a[aria-selected="true"] { color: var(--acc); }
 .tabs a[aria-selected="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0; background: var(--acc); }
 
+/* Réglages contrôleur's sub-tabs: a segmented bar under the tabs, the words alone on a phone */
+.seg.subtabs { display: flex; width: fit-content; max-width: 100%; margin: 0 0 16px; overflow-x: auto; scrollbar-width: none; }
+.subtabs a { display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px;
+  color: var(--secondary-text-color); text-decoration: none; font-weight: 500; font-size: 13px; white-space: nowrap; }
+.subtabs a svg { width: 18px; height: 18px; }
+.subtabs a[hidden] { display: none; }
+.subtabs a[aria-selected="true"] { background: var(--card-background-color); color: var(--acc); box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
+@media (max-width: 479px) { .seg.subtabs { width: 100%; } .subtabs a { flex: 1 1 auto; padding: 0 8px; } .subtabs a svg { display: none; } }
+
 main { max-width: 1240px; margin: 0 auto; padding: 16px 16px 40px; }
 
 /* ---------- layout */

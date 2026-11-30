@@ -92,7 +92,10 @@ const run = (p, ok) => p.then(() => ok && toast(typeof ok === "function" ? ok() 
 
 const TABS = ["controle", "reglages", "reglages-controleur"];
 /** The tabs' old names (links and bookmarks from before v17) -> where they live now. */
-const TAB_ALIASES = { avance: "reglages", controleur: "reglages-controleur", wifi: "reglages-controleur", remplissage: "controle" };
+const TAB_ALIASES = { avance: "reglages", controleur: "reglages-controleur", wifi: "reglages-controleur/systeme", remplissage: "controle" };
+/** Réglages contrôleur's sub-tabs (#reglages-controleur/<sub>), the first one when the address names none. */
+const SUBS = ["general", "sondes", "securite", "systeme"];
+let sub = "general";
 let tab = "controle";
 /**
  * #remplissage: Contrôle at its Remplissage (below Filtration on a phone). Filtration grows as the controller's
@@ -108,17 +111,36 @@ function scrollToWater() {
 }
 function route() {
   const want = location.hash.slice(1), alias = TAB_ALIASES[want];
-  tab = TABS.includes(alias || want) ? alias || want : "controle";
-  if (alias) history.replaceState(null, "", `#${tab}`); // the address bar shows the tab's name of today
+  const [t0, s0] = (alias || want).split("/");
+  tab = TABS.includes(t0) ? t0 : "controle";
+  if (tab === "reglages-controleur") sub = SUBS.includes(s0) ? s0 : sub;
+  if (alias) history.replaceState(null, "", `#${alias}`); // the address bar shows the tab's name of today
   for (const t of TABS) {
     $(`tab-${t}`).hidden = t !== tab;
     document.querySelector(`.tabs a[data-tab="${t}"]`).setAttribute("aria-selected", String(t === tab));
   }
-  if (tab === "reglages-controleur") scrollLogToEnd();
+  for (const s of SUBS) {
+    $(`sub-${s}`).hidden = s !== sub;
+    document.querySelector(`.subtabs a[data-sub="${s}"]`).setAttribute("aria-selected", String(s === sub));
+  }
+  // the top tab leads back to the sub-tab last open
+  document.querySelector('.tabs a[data-tab="reglages-controleur"]').href = `#reglages-controleur/${sub}`;
+  if (tab === "reglages-controleur" && sub === "systeme") scrollLogToEnd();
   scrollTo({ top: 0 });
   if (want === "remplissage" && !fillOff()) scrollToWater();
-  // #wifi: Réglages contrôleur at its Wi-Fi, which comes after Accès and Home Assistant
-  if (want === "wifi") requestAnimationFrame(() => $("wifiStack").scrollIntoView({ block: "start" }));
+}
+/**
+ * A sub-tab whose cards are all hidden (a firmware without those entities) leaves the bar; if it was open, the first
+ * one shown opens instead. Only once the controller has sent its states: before, every section is still hidden.
+ */
+function syncSubs() {
+  if (!Object.keys(hass.states).length) return;
+  const shown = SUBS.filter((x) => [...$(`sub-${x}`).querySelectorAll(":scope > .stack > .stack")].some((el) => !el.hidden));
+  for (const x of SUBS) document.querySelector(`.subtabs a[data-sub="${x}"]`).hidden = !shown.includes(x);
+  if (!shown.length || shown.includes(sub)) return;
+  sub = shown[0];
+  if (tab === "reglages-controleur") history.replaceState(null, "", `#reglages-controleur/${sub}`);
+  route();
 }
 addEventListener("hashchange", route);
 addEventListener("popstate", route);
@@ -861,6 +883,7 @@ document.querySelectorAll("[data-icon]").forEach((e) => (e.innerHTML = icon(e.da
 function update() {
   updateControl();
   for (const u of updaters) u();
+  requestAnimationFrame(syncSubs); // after setup.js has shown or hidden its sections for these states
 }
 hass.addEventListener("change", update);
 setInterval(update, 1000); // uptime, "il y a … s"

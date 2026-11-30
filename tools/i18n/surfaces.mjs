@@ -44,6 +44,10 @@ export const SAME_AS_ENGLISH = [
   "yaml:blueprint.fill_too_long.notifications.name", // fr « Notifications »
   "yaml:blueprint.fill_too_long.message.name", // fr « Message »
   // the page: names and units every language writes alike (Wi-Fi, Home Assistant, Position, Version, Pause, dBm)
+  "page:page.ctl.tab.general", // es « General »
+  "card:card.sub.general", // es « General »
+  "card:card.sec.home_assistant", "card:card.sec.wifi", // « Home Assistant », « Wi-Fi » in every language
+  "card:card.wifi.signal", // fr « Signal »
   "page:page.fw.version", "page:page.log.pause", "page:page.wifi.signal_line", "page:setup.wz2.signal", "page:setup.pos.lat",
   "page:setup.pos.lon", "page:setup.step.wifi.name", "page:setup.step.wifi.title", "page:setup.step.position.name",
   "page:setup.step.api_key.name", "page:setup.step.api_key.title", "page:page.no", "page:page.uptime.d",

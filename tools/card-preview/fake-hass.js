@@ -112,7 +112,13 @@ export class FakeHass {
       if (key === "timeout" && this.get("override") !== "Auto")
         changes.endsAt = +data.value ? stamp(new Date(Date.now() + data.value * M)) : "--";
       later(changes);
-    } else if ((domain === "select" && service === "select_option") && key) later({ [key]: data.option });
+    } else if ((domain === "select" && service === "select_option") && key) {
+      // a probe given a role leaves the role it had (device-settings.yaml, probe_role_set)
+      const roles = ["poolProbe", "padProbe", "outdoorProbe"], changes = { [key]: data.option };
+      if (roles.includes(key) && data.option !== "none")
+        for (const r of roles) if (r !== key && this.get(r) === data.option) changes[r] = "none";
+      later(changes);
+    }
     else if (domain === "text" && service === "set_value" && key) later({ [key]: data.value });
     else if (domain === "switch" && key) later({ [key]: service === "turn_on" ? "on" : "off" });
     else if (domain === "button" && service === "press" && key) {
