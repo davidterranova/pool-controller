@@ -4,9 +4,9 @@
       "unknown": "—",
       "decimal_sep": ".",
       "quantity": "{value} {unit}",
-      "min": "{m} min",
-      "h": "{h} h",
-      "h_min": "{h} h {m} min"
+      "min": "{m} min",
+      "h": "{h} h",
+      "h_min": "{h} h {m} min"
     },
     "unit": {
       "celsius": "°C",
@@ -15,9 +15,9 @@
     },
     "home": {
       "change": "Change",
-      "auto_until": "{speed} until {time}",
-      "manual_never": "{speed} · no time limit",
-      "manual_left": "{speed} · {left} left · Auto at {time}",
+      "auto_until": "Plan: {speed} until {time}",
+      "manual_never": "Manual, no time limit. Ends on Auto or a restart.",
+      "manual_left": "Manual · {left} left · back to Auto at {time}",
       "tile": {
         "water": "Water",
         "pad": "Equipment pad",
@@ -29,14 +29,20 @@
         "freeze": "Freeze protection",
         "fill_alarm": "Fill running too long",
         "no_wifi": "No Wi-Fi"
-      }
+      },
+      "title": "Pool controller",
+      "pump": "Pump",
+      "auto_now": "Plan: {speed}"
     },
     "sheet": {
       "hint": {
         "off_never": "Filtration stays off until you change it or the controller restarts. Freeze protection still starts the pump.",
-        "never": "A restart returns to Auto.",
+        "never": "No time limit. A restart returns to Auto.",
         "until": "{speed} until {time}, then back to Auto",
-        "for": "{speed} for {duration}, then back to Auto"
+        "for": "{speed} for {duration}, then back to Auto",
+        "auto": "The plan and freeze protection decide the speed.",
+        "off_until": "Off until {time}. Freeze protection still starts the pump.",
+        "off_for": "Off for {duration}. Freeze protection still starts the pump."
       },
       "title": "Pump mode",
       "for": "For"

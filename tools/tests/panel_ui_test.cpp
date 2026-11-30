@@ -107,14 +107,14 @@ static void test_formats() {
   EXPECT_EQ(clock(-1, FR), "—");
 
   // whole minutes, rounded up: a running override never reads « 0 min »
-  EXPECT_EQ(duration(0, EN), "0 min");
-  EXPECT_EQ(duration(1, EN), "1 min");
-  EXPECT_EQ(duration(59, FR), "1 min");
-  EXPECT_EQ(duration(45 * 60, ES), "45 min");
-  EXPECT_EQ(duration(3600, EN), "1 h");
-  EXPECT_EQ(duration(3601, EN), "1 h 1 min");
-  EXPECT_EQ(duration(72 * 60, FR), "1 h 12 min");
-  EXPECT_EQ(duration(120 * 60, ES), "2 h");
+  EXPECT_EQ(duration(0, EN), "0\u00a0min");
+  EXPECT_EQ(duration(1, EN), "1\u00a0min");
+  EXPECT_EQ(duration(59, FR), "1\u00a0min");
+  EXPECT_EQ(duration(45 * 60, ES), "45\u00a0min");
+  EXPECT_EQ(duration(3600, EN), "1\u00a0h");
+  EXPECT_EQ(duration(3601, EN), "1\u00a0h\u00a01\u00a0min");
+  EXPECT_EQ(duration(72 * 60, FR), "1\u00a0h\u00a012\u00a0min");
+  EXPECT_EQ(duration(120 * 60, ES), "2\u00a0h");
 }
 
 static void test_override_time() {
@@ -151,18 +151,19 @@ static void test_modes() {
 
   // the mode card: manual with a limit, at 14:20:00, 72 min left
   OverrideTime limited{true, true, 72u * 60u};
-  EXPECT_EQ(mode_line(HIGH, "High", -1, limited, 14 * 60 + 20, 0, EN), "High · 1 h 12 min left · Auto at 15:32");
-  EXPECT_EQ(mode_line(HIGH, "High", -1, limited, 14 * 60 + 20, 0, FR), "Haute · encore 1 h 12 min · Auto à 15:32");
-  EXPECT_EQ(mode_line(HIGH, "High", -1, limited, -1, 0, EN), "High · 1 h 12 min left · Auto at —");
-  // manual with no time limit; Off shows as the speed Off
+  // (the speed itself shows above it, in large type)
+  EXPECT_EQ(mode_line(HIGH, "High", -1, limited, 14 * 60 + 20, 0, EN), "Manual · 1\u00a0h\u00a012\u00a0min left · back to Auto at 15:32");
+  EXPECT_EQ(mode_line(HIGH, "High", -1, limited, 14 * 60 + 20, 0, FR), "Manuel · encore 1\u00a0h\u00a012\u00a0min · retour en Auto à 15:32");
+  EXPECT_EQ(mode_line(HIGH, "High", -1, limited, -1, 0, EN), "Manual · 1\u00a0h\u00a012\u00a0min left · back to Auto at —");
+  // manual with no time limit
   OverrideTime never{true, false, 0};
-  EXPECT_EQ(mode_line(MEDIUM, "Medium", -1, never, 600, 0, EN), "Medium · no time limit");
-  EXPECT_EQ(mode_line(OFF, "Off", -1, never, 600, 0, ES), "Apagada · sin límite de tiempo");
-  // Auto: the speed now, and until when the next change is known
+  EXPECT_EQ(mode_line(MEDIUM, "Medium", -1, never, 600, 0, EN), "Manual, no time limit. Ends on Auto or a restart.");
+  EXPECT_EQ(mode_line(OFF, "Off", -1, never, 600, 0, ES), "Manual, sin límite de tiempo. Termina con Auto o al reiniciar.");
+  // Auto: the plan's speed now, and until when the next change is known
   OverrideTime none{false, false, 0};
-  EXPECT_EQ(mode_line(AUTO, "Medium", 16 * 60, none, 600, 0, EN), "Medium until 16:00");
-  EXPECT_EQ(mode_line(AUTO, "Medium", 16 * 60, none, 600, 0, FR), "Moyenne jusqu'à 16:00");
-  EXPECT_EQ(mode_line(AUTO, "Off", -1, none, 600, 0, EN), "Off");
+  EXPECT_EQ(mode_line(AUTO, "Medium", 16 * 60, none, 600, 0, EN), "Plan: Medium until 16:00");
+  EXPECT_EQ(mode_line(AUTO, "Medium", 16 * 60, none, 600, 0, FR), "Plan : Moyenne jusqu'à 16:00");
+  EXPECT_EQ(mode_line(AUTO, "Off", -1, none, 600, 0, EN), "Plan: Off");
 }
 
 static void test_sheet() {
@@ -171,11 +172,11 @@ static void test_sheet() {
   s.choose_mode(HIGH);  // closed: nothing staged
   EXPECT(s.mode() == AUTO);
 
-  // Opens on Auto: « For » is disabled, no hint, Apply writes Manual Override only.
+  // Opens on Auto: « For » is disabled, the plan decides, Apply writes Manual Override only.
   s.open(AUTO, 60);
   EXPECT(s.is_open() && s.mode() == AUTO && !s.minutes_enabled() && s.minutes_choice() == -1);
-  EXPECT(s.hint() == Hint::NONE);
-  EXPECT_EQ(s.hint_text(600, 0, EN), "");
+  EXPECT(s.hint() == Hint::AUTO);
+  EXPECT_EQ(s.hint_text(600, 0, EN), "The plan and freeze protection decide the speed.");
   s.choose_minutes(30);  // ignored in Auto
   EXPECT(s.minutes() == 60);
   Writes w = s.apply();
@@ -188,18 +189,19 @@ static void test_sheet() {
   EXPECT(s.hint() == Hint::UNTIL);
   EXPECT_EQ(s.hint_text(14 * 60 + 20, 0, EN), "High until 15:20, then back to Auto");
   EXPECT_EQ(s.hint_text(14 * 60 + 20, 0, FR), "Haute jusqu'à 15:20, puis retour en Auto");
-  EXPECT_EQ(s.hint_text(-1, 0, EN), "High for 1 h, then back to Auto");  // no clock yet
+  EXPECT_EQ(s.hint_text(-1, 0, EN), "High for 1\u00a0h, then back to Auto");  // no clock yet
 
   // Never: a restart returns to Auto; Off and Never: filtration stays off.
   s.choose_minutes(0);
   EXPECT(s.hint() == Hint::NEVER && s.minutes_choice() == 3);
-  EXPECT_EQ(s.hint_text(600, 0, EN), "A restart returns to Auto.");
+  EXPECT_EQ(s.hint_text(600, 0, EN), "No time limit. A restart returns to Auto.");
   s.choose_mode(OFF);
   EXPECT(s.hint() == Hint::OFF_NEVER);
   EXPECT_EQ(s.hint_text(600, 0, EN), std::string(T("panel.sheet.hint.off_never", EN)));
   s.choose_minutes(120);
-  EXPECT(s.hint() == Hint::UNTIL);
-  EXPECT_EQ(s.hint_text(23 * 60, 0, ES), "Apagada hasta las 01:00, después vuelve a Auto");
+  EXPECT(s.hint() == Hint::OFF_UNTIL);
+  EXPECT_EQ(s.hint_text(23 * 60, 0, ES), "Apagada hasta las 01:00. El antiheladas sigue arrancando la bomba.");
+  EXPECT_EQ(s.hint_text(-1, 0, EN), "Off for 2\u00a0h. Freeze protection still starts the pump.");  // no clock yet
 
   // Apply: the timeout first, then the override.
   w = s.apply();
@@ -258,8 +260,8 @@ static void test_touch_guard() {
 }
 
 static void test_uptime() {
-  EXPECT_EQ(uptime_text(90, EN), "2 min");
-  EXPECT_EQ(uptime_text(3 * 3600 + 60, EN), "3 h 1 min");
+  EXPECT_EQ(uptime_text(90, EN), "2\u00a0min");
+  EXPECT_EQ(uptime_text(3 * 3600 + 60, EN), "3\u00a0h\u00a01\u00a0min");
   EXPECT_EQ(uptime_text(24 * 3600, EN), "1 d 0 h");
   EXPECT_EQ(uptime_text(3 * 86400 + 4 * 3600 + 59 * 60, FR), "3 j 4 h");
   EXPECT_EQ(uptime_text(NAN, ES), "—");

@@ -4,9 +4,9 @@
       "unknown": "—",
       "decimal_sep": ",",
       "quantity": "{value} {unit}",
-      "min": "{m} min",
-      "h": "{h} h",
-      "h_min": "{h} h {m} min"
+      "min": "{m} min",
+      "h": "{h} h",
+      "h_min": "{h} h {m} min"
     },
     "unit": {
       "celsius": "°C",
@@ -15,9 +15,9 @@
     },
     "home": {
       "change": "Changer",
-      "auto_until": "{speed} jusqu'à {time}",
-      "manual_never": "{speed} · sans limite de durée",
-      "manual_left": "{speed} · encore {left} · Auto à {time}",
+      "auto_until": "Plan : {speed} jusqu'à {time}",
+      "manual_never": "Manuel, sans limite de durée. Prend fin sur Auto ou au redémarrage.",
+      "manual_left": "Manuel · encore {left} · retour en Auto à {time}",
       "tile": {
         "water": "Eau",
         "pad": "Local technique",
@@ -29,14 +29,20 @@
         "freeze": "Hors-gel",
         "fill_alarm": "Remplissage trop long",
         "no_wifi": "Pas de Wi-Fi"
-      }
+      },
+      "title": "Contrôleur de piscine",
+      "pump": "Pompe",
+      "auto_now": "Plan : {speed}"
     },
     "sheet": {
       "hint": {
         "off_never": "La filtration reste arrêtée jusqu'à ce que vous la changiez ou que le contrôleur redémarre. Le hors-gel démarre quand même la pompe.",
-        "never": "Un redémarrage revient en Auto.",
+        "never": "Sans limite de durée. Un redémarrage revient en Auto.",
         "until": "{speed} jusqu'à {time}, puis retour en Auto",
-        "for": "{speed} pendant {duration}, puis retour en Auto"
+        "for": "{speed} pendant {duration}, puis retour en Auto",
+        "auto": "Le plan et le hors-gel décident de la vitesse.",
+        "off_until": "Arrêt jusqu'à {time}. Le hors-gel démarre quand même la pompe.",
+        "off_for": "Arrêt pendant {duration}. Le hors-gel démarre quand même la pompe."
       },
       "title": "Mode de la pompe",
       "for": "Pendant"

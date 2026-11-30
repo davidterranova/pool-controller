@@ -11,7 +11,7 @@ enum Lang : uint8_t { EN = 0, FR = 1, ES = 2 };
 inline constexpr int LANG_COUNT = 3;
 inline constexpr const char *LANG_CODES[LANG_COUNT] = {"en", "fr", "es"};
 
-inline constexpr int KEY_COUNT = 64;
+inline constexpr int KEY_COUNT = 69;
 
 // Sorted by byte, for panel_ui::find_key.
 inline constexpr const char *KEYS[KEY_COUNT] = {
@@ -19,7 +19,6 @@ inline constexpr const char *KEYS[KEY_COUNT] = {
     "common.apply",
     "common.cancel",
     "common.mode.auto",
-    "common.mode.manual",
     "common.never",
     "common.speed.High",
     "common.speed.Low",
@@ -31,6 +30,7 @@ inline constexpr const char *KEYS[KEY_COUNT] = {
     "panel.fmt.min",
     "panel.fmt.quantity",
     "panel.fmt.unknown",
+    "panel.home.auto_now",
     "panel.home.auto_until",
     "panel.home.badge.fill_alarm",
     "panel.home.badge.freeze",
@@ -38,15 +38,20 @@ inline constexpr const char *KEYS[KEY_COUNT] = {
     "panel.home.change",
     "panel.home.manual_left",
     "panel.home.manual_never",
+    "panel.home.pump",
     "panel.home.tile.fill_month",
     "panel.home.tile.fill_today",
     "panel.home.tile.outdoor",
     "panel.home.tile.pad",
     "panel.home.tile.water",
+    "panel.home.title",
     "panel.sheet.for",
+    "panel.sheet.hint.auto",
     "panel.sheet.hint.for",
     "panel.sheet.hint.never",
+    "panel.sheet.hint.off_for",
     "panel.sheet.hint.off_never",
+    "panel.sheet.hint.off_until",
     "panel.sheet.hint.until",
     "panel.sheet.title",
     "panel.status.back",
@@ -87,34 +92,39 @@ inline constexpr const char *TEXTS[KEY_COUNT][LANG_COUNT] = {
     {"Apply", "Appliquer", "Aplicar"},  // common.apply
     {"Cancel", "Annuler", "Cancelar"},  // common.cancel
     {"Auto", "Auto", "Auto"},  // common.mode.auto
-    {"Manual", "Manuel", "Manual"},  // common.mode.manual
     {"Never", "Jamais", "Nunca"},  // common.never
     {"High", "Haute", "Alta"},  // common.speed.High
     {"Low", "Basse", "Baja"},  // common.speed.Low
     {"Medium", "Moyenne", "Media"},  // common.speed.Medium
     {"Off", "Arrêt", "Apagada"},  // common.speed.Off
     {".", ",", ","},  // panel.fmt.decimal_sep
-    {"{h} h", "{h} h", "{h} h"},  // panel.fmt.h
-    {"{h} h {m} min", "{h} h {m} min", "{h} h {m} min"},  // panel.fmt.h_min
-    {"{m} min", "{m} min", "{m} min"},  // panel.fmt.min
+    {"{h} h", "{h} h", "{h} h"},  // panel.fmt.h
+    {"{h} h {m} min", "{h} h {m} min", "{h} h {m} min"},  // panel.fmt.h_min
+    {"{m} min", "{m} min", "{m} min"},  // panel.fmt.min
     {"{value} {unit}", "{value} {unit}", "{value} {unit}"},  // panel.fmt.quantity
     {"—", "—", "—"},  // panel.fmt.unknown
-    {"{speed} until {time}", "{speed} jusqu'à {time}", "{speed} hasta las {time}"},  // panel.home.auto_until
+    {"Plan: {speed}", "Plan : {speed}", "Plan: {speed}"},  // panel.home.auto_now
+    {"Plan: {speed} until {time}", "Plan : {speed} jusqu'à {time}", "Plan: {speed} hasta las {time}"},  // panel.home.auto_until
     {"Fill running too long", "Remplissage trop long", "Llenado demasiado largo"},  // panel.home.badge.fill_alarm
     {"Freeze protection", "Hors-gel", "Antiheladas"},  // panel.home.badge.freeze
     {"No Wi-Fi", "Pas de Wi-Fi", "Sin Wi-Fi"},  // panel.home.badge.no_wifi
     {"Change", "Changer", "Cambiar"},  // panel.home.change
-    {"{speed} · {left} left · Auto at {time}", "{speed} · encore {left} · Auto à {time}", "{speed} · quedan {left} · Auto a las {time}"},  // panel.home.manual_left
-    {"{speed} · no time limit", "{speed} · sans limite de durée", "{speed} · sin límite de tiempo"},  // panel.home.manual_never
+    {"Manual · {left} left · back to Auto at {time}", "Manuel · encore {left} · retour en Auto à {time}", "Manual · quedan {left} · vuelve a Auto a las {time}"},  // panel.home.manual_left
+    {"Manual, no time limit. Ends on Auto or a restart.", "Manuel, sans limite de durée. Prend fin sur Auto ou au redémarrage.", "Manual, sin límite de tiempo. Termina con Auto o al reiniciar."},  // panel.home.manual_never
+    {"Pump", "Pompe", "Bomba"},  // panel.home.pump
     {"Fill this month", "Remplissage ce mois-ci", "Llenado este mes"},  // panel.home.tile.fill_month
     {"Fill today", "Remplissage aujourd'hui", "Llenado hoy"},  // panel.home.tile.fill_today
     {"Outdoor", "Extérieur", "Exterior"},  // panel.home.tile.outdoor
     {"Equipment pad", "Local technique", "Cuarto técnico"},  // panel.home.tile.pad
     {"Water", "Eau", "Agua"},  // panel.home.tile.water
+    {"Pool controller", "Contrôleur de piscine", "Controlador de piscina"},  // panel.home.title
     {"For", "Pendant", "Durante"},  // panel.sheet.for
+    {"The plan and freeze protection decide the speed.", "Le plan et le hors-gel décident de la vitesse.", "El plan y el antiheladas deciden la velocidad."},  // panel.sheet.hint.auto
     {"{speed} for {duration}, then back to Auto", "{speed} pendant {duration}, puis retour en Auto", "{speed} durante {duration}, después vuelve a Auto"},  // panel.sheet.hint.for
-    {"A restart returns to Auto.", "Un redémarrage revient en Auto.", "Un reinicio vuelve a Auto."},  // panel.sheet.hint.never
+    {"No time limit. A restart returns to Auto.", "Sans limite de durée. Un redémarrage revient en Auto.", "Sin límite de tiempo. Un reinicio vuelve a Auto."},  // panel.sheet.hint.never
+    {"Off for {duration}. Freeze protection still starts the pump.", "Arrêt pendant {duration}. Le hors-gel démarre quand même la pompe.", "Apagada durante {duration}. El antiheladas sigue arrancando la bomba."},  // panel.sheet.hint.off_for
     {"Filtration stays off until you change it or the controller restarts. Freeze protection still starts the pump.", "La filtration reste arrêtée jusqu'à ce que vous la changiez ou que le contrôleur redémarre. Le hors-gel démarre quand même la pompe.", "La filtración sigue apagada hasta que la cambie o el controlador se reinicie. El antiheladas sigue arrancando la bomba."},  // panel.sheet.hint.off_never
+    {"Off until {time}. Freeze protection still starts the pump.", "Arrêt jusqu'à {time}. Le hors-gel démarre quand même la pompe.", "Apagada hasta las {time}. El antiheladas sigue arrancando la bomba."},  // panel.sheet.hint.off_until
     {"{speed} until {time}, then back to Auto", "{speed} jusqu'à {time}, puis retour en Auto", "{speed} hasta las {time}, después vuelve a Auto"},  // panel.sheet.hint.until
     {"Pump mode", "Mode de la pompe", "Modo de la bomba"},  // panel.sheet.title
     {"Back", "Retour", "Volver"},  // panel.status.back

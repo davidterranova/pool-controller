@@ -309,24 +309,23 @@ inline std::string mode_label(Mode mode, Lang lang) {
   return tr_prefix("common.speed.", mode_option(mode), lang);
 }
 
-/// The mode card's line.
-///   Auto: the speed now, and until when when the next change is known (`next_minute` ≥ 0): « Medium until 16:00 ».
-///   Manual: « High · 1 h 12 min left · Auto at 15:32 », or « High · no time limit ».
+/// The mode card's line, under the mode in large type.
+///   Auto: the plan's speed now, and until when when the next change is known (`next_minute` ≥ 0):
+///         « Plan: Medium until 16:00 ».
+///   Manual: « Manual · 1 h 12 min left · back to Auto at 15:32 », or « Manual, no time limit. … ».
 /// `speed` is the speed now, as a code (Off, Low, Medium, High); `now_minute` < 0 without a clock.
 inline std::string mode_line(Mode mode, const std::string &speed, int next_minute, const OverrideTime &t, int now_minute,
                              int now_second, Lang lang) {
-  std::string speed_label = tr_prefix("common.speed.", speed, lang);
   if (mode == AUTO) {
+    std::string speed_label = tr_prefix("common.speed.", speed, lang);
     if (next_minute < 0)
-      return speed_label;
+      return fill(T("panel.home.auto_now", lang), {{"speed", speed_label}});
     return fill(T("panel.home.auto_until", lang), {{"speed", speed_label}, {"time", clock(next_minute, lang)}});
   }
-  std::string label = mode_label(mode, lang);
   if (!t.limited)
-    return fill(T("panel.home.manual_never", lang), {{"speed", label}});
+    return T("panel.home.manual_never", lang);
   return fill(T("panel.home.manual_left", lang),
-              {{"speed", label},
-               {"left", duration(t.left_s, lang)},
+              {{"left", duration(t.left_s, lang)},
                {"time", clock(minute_after(now_minute, now_second, t.left_s), lang)}});
 }
 
@@ -345,10 +344,11 @@ struct Writes {
 
 /// The hint under the sheet's choices.
 enum class Hint : uint8_t {
-  NONE,       // Auto: nothing to say
+  AUTO,       // Auto: the plan and freeze protection decide
   OFF_NEVER,  // Off with no time limit: filtration stays off, freeze protection still runs
   NEVER,      // a speed with no time limit: a restart returns to Auto
-  UNTIL,      // a speed or Off for a while: until HH:MM, then back to Auto
+  OFF_UNTIL,  // Off for a while: off until HH:MM, freeze protection still runs
+  UNTIL,      // a speed for a while: until HH:MM, then back to Auto
 };
 
 /// The pump-mode sheet: what is staged between Change and Apply. Cancel and sleep discard it.
@@ -389,21 +389,26 @@ class Sheet {
 
   Hint hint() const {
     if (mode_ == AUTO)
-      return Hint::NONE;
+      return Hint::AUTO;
     if (minutes_ == 0)
       return mode_ == OFF ? Hint::OFF_NEVER : Hint::NEVER;
-    return Hint::UNTIL;
+    return mode_ == OFF ? Hint::OFF_UNTIL : Hint::UNTIL;
   }
 
   /// The hint's text; the end time from the clock now (`now_minute` < 0 without one: « for 1 h » instead).
   std::string hint_text(int now_minute, int now_second, Lang lang) const {
     switch (hint()) {
-      case Hint::NONE:
-        return "";
+      case Hint::AUTO:
+        return T("panel.sheet.hint.auto", lang);
       case Hint::OFF_NEVER:
         return T("panel.sheet.hint.off_never", lang);
       case Hint::NEVER:
         return T("panel.sheet.hint.never", lang);
+      case Hint::OFF_UNTIL:
+        if (now_minute < 0)
+          return fill(T("panel.sheet.hint.off_for", lang), {{"duration", duration(minutes_ * 60u, lang)}});
+        return fill(T("panel.sheet.hint.off_until", lang),
+                    {{"time", clock(minute_after(now_minute, now_second, minutes_ * 60u), lang)}});
       case Hint::UNTIL:
         break;
     }

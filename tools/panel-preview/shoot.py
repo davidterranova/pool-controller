@@ -150,12 +150,12 @@ def run_one(program, lang, screen, scenario, out, display):
 
 # Where local-panel.yaml draws what a flow taps (screen coordinates, 480×320): the centres of its buttons.
 AT = {
-    "bar": (240, 19),
-    "change": (398, 91),
-    "auto": (55, 67), "off": (147, 67), "low": (239, 67), "medium": (331, 67), "high": (423, 67),
-    "30": (66, 154), "60": (181, 154), "120": (296, 154), "never": (411, 154),
-    "cancel": (123, 284), "apply": (357, 284),
-    "back": (408, 28),
+    "bar": (240, 17),
+    "change": (88, 270),
+    "auto": (57, 71), "off": (148, 71), "low": (239, 71), "medium": (330, 71), "high": (421, 71),
+    "30": (68, 155), "60": (182, 155), "120": (296, 155), "never": (410, 155),
+    "cancel": (276, 282), "apply": (406, 282),
+    "back": (406, 282),
     "tile": (240, 270),
 }
 
@@ -174,7 +174,7 @@ FLOWS = [
         ("expect", r"\[panel.*Apply: Manual Override Timeout 30 min"),
         ("expect", r"\[panel.*Apply: Manual Override High"),
         ("expect", r"Manual Override is High"),
-        ("label", r"^High · 30 min left · Auto at \d\d:\d\d$"),
+        ("label", r"^High$"), ("label", r"^Manual · 30\xa0min left · back to Auto at \d\d:\d\d$"),
     ]),
     ("Auto writes the override only", "manual_limit", {}, [
         ("tap", "change"), ("expect", r"Sheet open on High, 120 min"),
@@ -221,7 +221,7 @@ FLOWS = [
         ("expect", r"Sleep after 2 s"),
     ]),
     ("the override expires back to Auto, and the panel follows", "manual_limit", {"PANEL_LEFT_S": "6"}, [
-        ("label", r"^High · 1 min left · Auto at \d\d:\d\d$"),
+        ("label", r"^Manual · 1\xa0min left · back to Auto at \d\d:\d\d$"),
         ("expect", r"Manual Override expired: back to Auto"),
         ("wait", 0.3),
         ("label", r"^Auto$"),

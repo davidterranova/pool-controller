@@ -58,4 +58,6 @@ export const SAME_AS_ENGLISH = [
   "panel:panel.fmt.min", "panel:panel.fmt.h", "panel:panel.fmt.h_min", "panel:panel.unit.celsius", "panel:panel.unit.litre", "panel:panel.unit.dbm",
   // the panel's Status: « Version » (French), and names (Wi-Fi, Home Assistant)
   "panel:panel.status.version", "panel:panel.status.setup.item.wifi", "panel:panel.status.setup.item.api_key",
+  // the mode card in Auto with no next change: « Plan: {speed} », the same words in Spanish
+  "panel:panel.home.auto_now",
 ];

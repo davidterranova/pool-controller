@@ -9,14 +9,15 @@
 # fill_months, fill_months_key, fill_too_long_sensor, uptime_sensor, firmware_version_text, update_status,
 # setup_state, local_time.
 #
-# Screens (480×320, landscape):
-#   Home     the status bar (the time, badges for freeze protection, a fill running too long and no Wi-Fi, the
-#            Wi-Fi symbol; a tap opens Status), the mode card (Auto: the speed now and the next change, « Medium
-#            until 16:00 »; manual: « High · 1 h 12 min left · Auto at 15:32 » or « no time limit ») with Change,
-#            and five tiles: Water, Equipment pad, Outdoor, Fill today, Fill this month (the fill row is hidden
-#            while Fill Meter is off; a tile with no reading shows « — »).
+# Screens (480×320, landscape), laid out as the design note's mock (pool-local-panel.html, « The touch panel »):
+#   Home     the status bar (the panel's name, badges for freeze protection, a fill running too long and no Wi-Fi,
+#            the time, the Wi-Fi symbol; a tap opens Status); on the left the mode card, full height (« Pump », the
+#            mode in large type, then Auto: « Plan: Medium until 16:00 »; manual: « Manual · 1 h 12 min left · back
+#            to Auto at 15:32 » or « Manual, no time limit… », with an amber edge) with Change; on the right five
+#            tiles: Water, Equipment pad / Outdoor, Fill today / Fill this month across (without Fill Meter, the
+#            three probes across, one per row; a tile with no reading shows « — »).
 #   Sheet    the pump mode: Auto · Off · Low · Medium · High, then « For » 30 min · 1 h · 2 h · Never (disabled
-#            for Auto), a hint (panel_ui.h's Sheet), Cancel · Apply. It opens on the current mode and the current
+#            for Auto), a hint in amber (panel_ui.h's Sheet), Cancel · Apply. It opens on the current mode and the current
 #            Manual Override Timeout. Apply writes what the dashboard writes: Manual Override Timeout first, then
 #            Manual Override (Auto: Manual Override only), and logs both, in order.
 #   Status   Wi-Fi network, signal, IP address with a QR code of the page's address, firmware version, uptime,
@@ -151,15 +152,41 @@ touchscreen:
 
 # Montserrat (LVGL's own face) with GF_Latin_Core, which holds every accent of the three languages, ° and …; plus
 # ³ for m³. tools/i18n/panel-header.mjs reads these glyph sets: make panel-i18n fails when a text needs a character
-# a font lacks. Three sizes: 16 (names, hints, badges), 20 (the mode line, buttons), 28 (readings).
+# a font lacks. The sizes follow the design note's mock (pool-local-panel.html, « The touch panel »), drawn at
+# 480 px: 14 (the bar, a tile's name, units, badges), 16 (the mode's line, the hint, the status rows), 16 semibold
+# (buttons), 20 semibold (titles), 28 semibold (readings), 32 bold (the mode).
 font:
-  - file: "gfonts://Montserrat"
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 500
+    id: panel_font_xs
+    size: 14
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+    glyphs: "³"
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 400
     id: panel_font_s
     size: 16
     bpp: 4
     glyphsets: [GF_Latin_Core]
     glyphs: "³"
-  - file: "gfonts://Montserrat"
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 600
+    id: panel_font_b
+    size: 16
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+    glyphs: "³"
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 600
     id: panel_font_m
     size: 20
     bpp: 4
@@ -174,13 +201,26 @@ font:
     bpp: 4
     glyphsets: [GF_Latin_Core]
     glyphs: "³"
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 700
+    id: panel_font_xl
+    size: 32
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+    glyphs: "³"
 
+# The colours: the mock's dark panel (a dark glass reads best in the box's shade, and lights the room least at night).
+#   0x12181B background   0x0B1012 bar        0x1E272B card       0x2B373C a button on a card
+#   0xEEF4F5 text         0x8DA2A6 dim text   0x4FC3D0 accent     0x04191C text on the accent
+#   0xFFB23E manual: the mode card's edge, the sheet's hint
 lvgl:
   displays: [panel_display]
   touchscreens: [panel_touch]
-  default_font: panel_font_m
-  bg_color: 0xF4F6F8
-  text_color: 0x1F2933
+  default_font: panel_font_s
+  bg_color: 0x12181B
+  text_color: 0xEEF4F5
   # Dims to nothing: the backlight off, LVGL paused. A touch only resumes it (resume_on_input, on by default).
   on_idle:
     - timeout: !lambda 'return (uint32_t) id(panel_sleep_s) * 1000u;'
@@ -190,415 +230,508 @@ lvgl:
     - light.turn_on: panel_backlight
     - logger.log: {level: INFO, tag: panel, format: "Wake: backlight on"}
   style_definitions:
-    - id: panel_card
-      bg_color: 0xFFFFFF
-      bg_opa: COVER
-      radius: 12
+    # LVGL's theme gives every container a dark text colour, which its labels inherit: the panel's containers set
+    # the light one.
+    - id: panel_box
+      text_color: 0xEEF4F5
+      bg_opa: TRANSP
       border_width: 0
-      shadow_width: 0
-      pad_all: 9
-    - id: panel_badge
-      radius: 10
+      radius: 0
+      pad_all: 0
+    - id: panel_bar_style
+      bg_color: 0x0B1012
       bg_opa: COVER
-      pad_left: 8
-      pad_right: 8
-      pad_top: 2
-      pad_bottom: 2
+      border_width: 0
+      radius: 0
+      pad_all: 0
+    - id: panel_bar_text
+      text_font: panel_font_xs
+      text_color: 0x8DA2A6
+    - id: panel_card
+      text_color: 0xEEF4F5
+      bg_color: 0x1E272B
+      bg_opa: COVER
+      radius: 10
+      border_width: 0
+      border_color: 0xFFB23E
+      shadow_width: 0
+      pad_left: 12
+      pad_right: 12
+      pad_top: 10
+      pad_bottom: 10
+    - id: panel_key
+      text_font: panel_font_xs
+      text_color: 0x8DA2A6
+    - id: panel_unit
+      text_font: panel_font_xs
+      text_color: 0x8DA2A6
+      pad_bottom: 5
+    - id: panel_badge
+      radius: 8
+      bg_opa: COVER
+      pad_left: 7
+      pad_right: 7
+      pad_top: 1
+      pad_bottom: 1
       text_color: 0xFFFFFF
-      text_font: panel_font_s
-    - id: panel_name
-      text_font: panel_font_s
-      text_color: 0x52606D
+      text_font: panel_font_xs
+    - id: panel_primary
+      bg_color: 0x4FC3D0
+      text_color: 0x04191C
   theme:
     button:
-      bg_color: 0xFFFFFF
+      bg_color: 0x1E272B
       bg_opa: COVER
-      border_color: 0xC9D1DA
-      border_width: 2
-      radius: 10
+      border_width: 0
+      radius: 8
       shadow_width: 0
-      text_color: 0x1F2933
+      text_color: 0xEEF4F5
       pad_all: 2
       pressed:
-        bg_color: 0xDCE6F2
+        bg_color: 0x2B373C
       checked:
-        bg_color: 0x1565C0
-        border_color: 0x1565C0
-        text_color: 0xFFFFFF
+        bg_color: 0x4FC3D0
+        text_color: 0x04191C
       disabled:
-        bg_color: 0xEEF1F4
-        border_color: 0xE1E6EB
-        text_color: 0xA9B4BF
+        opa: 30%
   pages:
     # ------------------------------------------------------------------------------------------------------ home
     - id: panel_home
       scrollbar_mode: "OFF"
       widgets:
-        # The status bar: a tap opens Status.
+        # The status bar: the panel's name (hidden while a badge shows), the badges, the time and Wi-Fi. A tap
+        # opens Status.
         - obj:
             id: panel_bar
             x: 0
             y: 0
             width: 480
-            height: 38
-            bg_opa: TRANSP
-            border_width: 0
-            radius: 0
-            pad_all: 0
+            height: 34
+            styles: panel_bar_style
             clickable: true
             scrollbar_mode: "OFF"
             on_click:
               - script.execute: panel_show_status
             widgets:
-              - label: {id: panel_clock, x: 12, y: 8, text_font: panel_font_m, text: ""}
+              - label: {id: panel_title, x: 14, align: left_mid, styles: panel_bar_text, text: ""}
               - obj:
-                  x: 84
-                  y: 6
-                  width: 344
-                  height: 28
-                  bg_opa: TRANSP
-                  border_width: 0
-                  pad_all: 0
+                  x: 14
+                  y: 0
+                  width: 452
+                  height: 34
+                  styles: panel_box
                   # A tap goes to the bar.
                   clickable: false
                   scrollbar_mode: "OFF"
                   layout:
                     type: flex
                     flex_flow: row
-                    pad_column: 6
+                    flex_align_main: end
                     flex_align_cross: center
+                    flex_align_track: center
+                    pad_column: 8
                   widgets:
                     - label: {id: panel_badge_freeze, styles: panel_badge, bg_color: 0x1E88E5, hidden: true, text: ""}
                     - label: {id: panel_badge_fill, styles: panel_badge, bg_color: 0xD9480F, hidden: true, text: ""}
                     - label: {id: panel_badge_wifi, styles: panel_badge, bg_color: 0x6B7785, hidden: true, text: ""}
-              # LVGL's symbol font: its Wi-Fi sign, no text.
-              - label: {id: panel_wifi_icon, x: 440, y: 9, text_font: montserrat_20, text: ""}
-        # The mode card.
+                    - label: {id: panel_clock, styles: panel_bar_text, text: ""}
+                    # LVGL's symbol font: its Wi-Fi sign (LV_SYMBOL_WIFI, U+F1EB), written as an escape so no editor drops it.
+                    - label: {id: panel_wifi_icon, text_font: montserrat_14, text: "\uF1EB"}
+        # The mode card: what the pump does, and Change. Its edge turns amber while a speed is forced.
         - obj:
-            x: 12
-            y: 42
-            width: 456
-            height: 98
+            id: panel_mode_card
+            x: 14
+            y: 46
+            width: 176
+            height: 260
             styles: panel_card
             scrollbar_mode: "OFF"
             widgets:
-              - label: {id: panel_mode_name, x: 0, y: 0, styles: panel_name, text: ""}
-              - label: {id: panel_mode_line, x: 0, y: 22, width: 310, long_mode: wrap, text_font: panel_font_m, text: ""}
+              - label: {id: panel_mode_name, x: 0, y: 0, width: 100%, long_mode: dot, styles: panel_key, text: ""}
+              - label: {id: panel_mode_value, x: 0, y: 18, width: 100%, height: 40, long_mode: dot, text_font: panel_font_xl, text: ""}
+              - label: {id: panel_mode_line, x: 0, y: 60, width: 100%, long_mode: wrap, text_font: panel_font_s, text_color: 0x8DA2A6, text: ""}
               - button:
                   id: panel_change
-                  x: 316
-                  y: 9
-                  width: 120
-                  height: 60
+                  align: bottom_left
+                  width: 124
+                  height: 48
+                  styles: panel_primary
                   on_click:
                     - script.execute: panel_open_sheet
                   widgets:
-                    - label: {id: panel_change_label, align: center, text_font: panel_font_m, text: ""}
-        # The probes' tiles.
+                    - label: {id: panel_change_label, align: center, text_font: panel_font_b, text: ""}
+        # The tiles. With Fill Meter on: Water, Equipment pad / Outdoor, Fill today / Fill this month across. With
+        # it off, panel_refresh hides the fill tiles and stretches the three probes' tiles across, one per row.
         - obj:
-            x: 12
-            y: 148
-            width: 150
-            height: 80
+            id: panel_water_tile
+            x: 198
+            y: 46
+            width: 130
+            height: 81
             styles: panel_card
+            pad_top: 8
+            pad_bottom: 3
             scrollbar_mode: "OFF"
             widgets:
-              - label: {id: panel_water_name, x: 0, y: 0, width: 132, height: 20, long_mode: dot, styles: panel_name, text: ""}
-              - label: {id: panel_water_value, align: bottom_left, x: 0, y: 0, text_font: panel_font_l, text: ""}
+              - label: {id: panel_water_name, x: 0, y: 0, width: 100%, long_mode: wrap, styles: panel_key, text_line_space: -2, text: ""}
+              - obj:
+                  align: bottom_left
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  clickable: false
+                  layout: {type: flex, flex_flow: row, flex_align_cross: end, pad_column: 4}
+                  widgets:
+                    - label: {id: panel_water_value, text_font: panel_font_l, text: ""}
+                    - label: {id: panel_water_unit, styles: panel_unit, text: ""}
         - obj:
-            x: 165
-            y: 148
-            width: 150
-            height: 80
+            id: panel_pad_tile
+            x: 336
+            y: 46
+            width: 130
+            height: 81
             styles: panel_card
+            pad_top: 8
+            pad_bottom: 3
             scrollbar_mode: "OFF"
             widgets:
-              - label: {id: panel_pad_name, x: 0, y: 0, width: 132, height: 20, long_mode: dot, styles: panel_name, text: ""}
-              - label: {id: panel_pad_value, align: bottom_left, x: 0, y: 0, text_font: panel_font_l, text: ""}
+              - label: {id: panel_pad_name, x: 0, y: 0, width: 100%, long_mode: wrap, styles: panel_key, text_line_space: -2, text: ""}
+              - obj:
+                  align: bottom_left
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  clickable: false
+                  layout: {type: flex, flex_flow: row, flex_align_cross: end, pad_column: 4}
+                  widgets:
+                    - label: {id: panel_pad_value, text_font: panel_font_l, text: ""}
+                    - label: {id: panel_pad_unit, styles: panel_unit, text: ""}
         - obj:
-            x: 318
-            y: 148
-            width: 150
-            height: 80
+            id: panel_outdoor_tile
+            x: 198
+            y: 135
+            width: 130
+            height: 81
             styles: panel_card
+            pad_top: 8
+            pad_bottom: 3
             scrollbar_mode: "OFF"
             widgets:
-              - label: {id: panel_outdoor_name, x: 0, y: 0, width: 132, height: 20, long_mode: dot, styles: panel_name, text: ""}
-              - label: {id: panel_outdoor_value, align: bottom_left, x: 0, y: 0, text_font: panel_font_l, text: ""}
-        # The fill tiles, hidden while Fill Meter is off.
+              - label: {id: panel_outdoor_name, x: 0, y: 0, width: 100%, long_mode: wrap, styles: panel_key, text_line_space: -2, text: ""}
+              - obj:
+                  align: bottom_left
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  clickable: false
+                  layout: {type: flex, flex_flow: row, flex_align_cross: end, pad_column: 4}
+                  widgets:
+                    - label: {id: panel_outdoor_value, text_font: panel_font_l, text: ""}
+                    - label: {id: panel_outdoor_unit, styles: panel_unit, text: ""}
         - obj:
             id: panel_fill_today_tile
-            x: 12
-            y: 234
-            width: 225
-            height: 80
+            x: 336
+            y: 135
+            width: 130
+            height: 81
             styles: panel_card
+            pad_top: 8
+            pad_bottom: 3
             scrollbar_mode: "OFF"
             widgets:
-              - label: {id: panel_fill_today_name, x: 0, y: 0, width: 207, height: 20, long_mode: dot, styles: panel_name, text: ""}
-              - label: {id: panel_fill_today_value, align: bottom_left, x: 0, y: 0, text_font: panel_font_l, text: ""}
+              - label: {id: panel_fill_today_name, x: 0, y: 0, width: 100%, long_mode: wrap, styles: panel_key, text_line_space: -2, text: ""}
+              - obj:
+                  align: bottom_left
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  clickable: false
+                  layout: {type: flex, flex_flow: row, flex_align_cross: end, pad_column: 4}
+                  widgets:
+                    - label: {id: panel_fill_today_value, text_font: panel_font_l, text: ""}
+                    - label: {id: panel_fill_today_unit, styles: panel_unit, text: ""}
         - obj:
             id: panel_fill_month_tile
-            x: 243
-            y: 234
-            width: 225
-            height: 80
+            x: 198
+            y: 224
+            width: 268
+            height: 82
             styles: panel_card
+            pad_top: 8
+            pad_bottom: 3
             scrollbar_mode: "OFF"
             widgets:
-              - label: {id: panel_fill_month_name, x: 0, y: 0, width: 207, height: 20, long_mode: dot, styles: panel_name, text: ""}
-              - label: {id: panel_fill_month_value, align: bottom_left, x: 0, y: 0, text_font: panel_font_l, text: ""}
+              - label: {id: panel_fill_month_name, x: 0, y: 0, width: 100%, long_mode: wrap, styles: panel_key, text_line_space: -2, text: ""}
+              - obj:
+                  align: bottom_left
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  clickable: false
+                  layout: {type: flex, flex_flow: row, flex_align_cross: end, pad_column: 4}
+                  widgets:
+                    - label: {id: panel_fill_month_value, text_font: panel_font_l, text: ""}
+                    - label: {id: panel_fill_month_unit, styles: panel_unit, text: ""}
 
     # ----------------------------------------------------------------------------------------- pump-mode sheet
     - id: panel_sheet_page
       scrollbar_mode: "OFF"
       widgets:
-        - label: {id: panel_sheet_title, x: 12, y: 8, text_font: panel_font_m, text: ""}
+        - obj:
+            x: 0
+            y: 0
+            width: 480
+            height: 34
+            styles: panel_bar_style
+            widgets:
+              - label: {id: panel_sheet_title, x: 14, align: left_mid, styles: panel_bar_text, text: ""}
+              - label: {id: panel_sheet_clock, x: -14, align: right_mid, styles: panel_bar_text, text: ""}
         - button:
             id: panel_sheet_auto
-            x: 12
-            y: 38
+            x: 14
+            y: 46
             width: 86
-            height: 58
+            height: 50
             checkable: true
             on_click:
               - lambda: 'panel_ui::sheet.choose_mode(panel_ui::AUTO);'
               - script.execute: panel_sheet_draw
             widgets:
-              - label: {id: panel_sheet_auto_label, align: center, text_font: panel_font_s, text: ""}
+              - label: {id: panel_sheet_auto_label, align: center, text_font: panel_font_b, text: ""}
         - button:
             id: panel_sheet_off
-            x: 104
-            y: 38
+            x: 105
+            y: 46
             width: 86
-            height: 58
+            height: 50
             checkable: true
             on_click:
               - lambda: 'panel_ui::sheet.choose_mode(panel_ui::OFF);'
               - script.execute: panel_sheet_draw
             widgets:
-              - label: {id: panel_sheet_off_label, align: center, text_font: panel_font_s, text: ""}
+              - label: {id: panel_sheet_off_label, align: center, text_font: panel_font_b, text: ""}
         - button:
             id: panel_sheet_low
             x: 196
-            y: 38
+            y: 46
             width: 86
-            height: 58
+            height: 50
             checkable: true
             on_click:
               - lambda: 'panel_ui::sheet.choose_mode(panel_ui::LOW);'
               - script.execute: panel_sheet_draw
             widgets:
-              - label: {id: panel_sheet_low_label, align: center, text_font: panel_font_s, text: ""}
+              - label: {id: panel_sheet_low_label, align: center, text_font: panel_font_b, text: ""}
         - button:
             id: panel_sheet_medium
-            x: 288
-            y: 38
+            x: 287
+            y: 46
             width: 86
-            height: 58
+            height: 50
             checkable: true
             on_click:
               - lambda: 'panel_ui::sheet.choose_mode(panel_ui::MEDIUM);'
               - script.execute: panel_sheet_draw
             widgets:
-              - label: {id: panel_sheet_medium_label, align: center, text_font: panel_font_s, text: ""}
+              - label: {id: panel_sheet_medium_label, align: center, text_font: panel_font_b, text: ""}
         - button:
             id: panel_sheet_high
-            x: 380
-            y: 38
+            x: 378
+            y: 46
             width: 86
-            height: 58
+            height: 50
             checkable: true
             on_click:
               - lambda: 'panel_ui::sheet.choose_mode(panel_ui::HIGH);'
               - script.execute: panel_sheet_draw
             widgets:
-              - label: {id: panel_sheet_high_label, align: center, text_font: panel_font_s, text: ""}
-        - label: {id: panel_sheet_for, x: 12, y: 104, styles: panel_name, text: ""}
+              - label: {id: panel_sheet_high_label, align: center, text_font: panel_font_b, text: ""}
+        - label: {id: panel_sheet_for, x: 14, y: 106, styles: panel_key, text: ""}
         - button:
             id: panel_sheet_30
-            x: 12
-            y: 126
+            x: 14
+            y: 130
             width: 109
-            height: 56
+            height: 50
             checkable: true
             on_click:
               - lambda: 'panel_ui::sheet.choose_minutes(panel_ui::DURATIONS[0]);'
               - script.execute: panel_sheet_draw
             widgets:
-              - label: {id: panel_sheet_30_label, align: center, text_font: panel_font_s, text: ""}
+              - label: {id: panel_sheet_30_label, align: center, text_font: panel_font_b, text: ""}
         - button:
             id: panel_sheet_60
-            x: 127
-            y: 126
+            x: 128
+            y: 130
             width: 109
-            height: 56
+            height: 50
             checkable: true
             on_click:
               - lambda: 'panel_ui::sheet.choose_minutes(panel_ui::DURATIONS[1]);'
               - script.execute: panel_sheet_draw
             widgets:
-              - label: {id: panel_sheet_60_label, align: center, text_font: panel_font_s, text: ""}
+              - label: {id: panel_sheet_60_label, align: center, text_font: panel_font_b, text: ""}
         - button:
             id: panel_sheet_120
             x: 242
-            y: 126
+            y: 130
             width: 109
-            height: 56
+            height: 50
             checkable: true
             on_click:
               - lambda: 'panel_ui::sheet.choose_minutes(panel_ui::DURATIONS[2]);'
               - script.execute: panel_sheet_draw
             widgets:
-              - label: {id: panel_sheet_120_label, align: center, text_font: panel_font_s, text: ""}
+              - label: {id: panel_sheet_120_label, align: center, text_font: panel_font_b, text: ""}
         - button:
             id: panel_sheet_never
-            x: 357
-            y: 126
+            x: 356
+            y: 130
             width: 109
-            height: 56
+            height: 50
             checkable: true
             on_click:
               - lambda: 'panel_ui::sheet.choose_minutes(panel_ui::DURATIONS[3]);'
               - script.execute: panel_sheet_draw
             widgets:
-              - label: {id: panel_sheet_never_label, align: center, text_font: panel_font_s, text: ""}
-        - label: {id: panel_sheet_hint, x: 12, y: 190, width: 456, long_mode: wrap, text_font: panel_font_s, text: ""}
+              - label: {id: panel_sheet_never_label, align: center, text_font: panel_font_b, text: ""}
+        - label: {id: panel_sheet_hint, x: 14, y: 190, width: 452, long_mode: wrap, text_font: panel_font_s, text_color: 0xFFB23E, text: ""}
         - button:
             id: panel_sheet_cancel
-            x: 12
-            y: 256
-            width: 222
-            height: 56
+            x: 216
+            y: 258
+            width: 120
+            height: 48
+            bg_color: 0x2B373C
             on_click:
               - lambda: 'ESP_LOGI("panel", "Sheet cancelled: nothing written");'
               - script.execute: panel_close_sheet
             widgets:
-              - label: {id: panel_sheet_cancel_label, align: center, text_font: panel_font_m, text: ""}
+              - label: {id: panel_sheet_cancel_label, align: center, text_font: panel_font_b, text: ""}
         - button:
             id: panel_sheet_apply
-            x: 246
-            y: 256
-            width: 222
-            height: 56
-            bg_color: 0x1565C0
-            border_color: 0x1565C0
-            text_color: 0xFFFFFF
+            x: 346
+            y: 258
+            width: 120
+            height: 48
+            styles: panel_primary
             on_click:
               - script.execute: panel_apply
             widgets:
-              - label: {id: panel_sheet_apply_label, align: center, text_font: panel_font_m, text: ""}
+              - label: {id: panel_sheet_apply_label, align: center, text_font: panel_font_b, text: ""}
 
     # ----------------------------------------------------------------------------------------------- status
     - id: panel_status_page
       scrollbar_mode: "OFF"
       widgets:
-        - label: {id: panel_status_title, x: 12, y: 12, text_font: panel_font_m, text: ""}
-        - button:
-            id: panel_status_back
-            x: 348
-            y: 6
-            width: 120
-            height: 44
-            on_click:
-              - lvgl.page.show: panel_home
-            widgets:
-              - label: {id: panel_status_back_label, align: center, text_font: panel_font_s, text: ""}
         - obj:
             x: 0
-            y: 54
-            width: 352
-            height: 266
-            bg_opa: TRANSP
-            border_width: 0
-            pad_left: 12
-            pad_right: 4
-            pad_top: 0
-            pad_bottom: 4
+            y: 0
+            width: 480
+            height: 34
+            styles: panel_bar_style
+            widgets:
+              - label: {id: panel_status_title, x: 14, align: left_mid, styles: panel_bar_text, text: ""}
+              - label: {id: panel_status_clock, x: -14, align: right_mid, styles: panel_bar_text, text: ""}
+        - obj:
+            x: 14
+            y: 46
+            width: 320
+            height: 264
+            styles: panel_box
             scrollbar_mode: "OFF"
             layout:
               type: flex
               flex_flow: column
-              pad_row: 6
+              pad_row: 7
             widgets:
               - obj:
-                  width: 336
+                  width: 320
                   height: SIZE_CONTENT
-                  bg_opa: TRANSP
-                  border_width: 0
-                  pad_all: 0
+                  styles: panel_box
                   scrollbar_mode: "OFF"
                   widgets:
-                    - label: {id: panel_st_network_name, x: 0, y: 0, width: 140, long_mode: wrap, styles: panel_name, text: ""}
-                    - label: {id: panel_st_network, x: 146, y: 0, width: 190, long_mode: wrap, text_font: panel_font_s, text: ""}
+                    - label: {id: panel_st_network_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_network, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
               - obj:
-                  width: 336
+                  width: 320
                   height: SIZE_CONTENT
-                  bg_opa: TRANSP
-                  border_width: 0
-                  pad_all: 0
+                  styles: panel_box
                   scrollbar_mode: "OFF"
                   widgets:
-                    - label: {id: panel_st_signal_name, x: 0, y: 0, width: 140, long_mode: wrap, styles: panel_name, text: ""}
-                    - label: {id: panel_st_signal, x: 146, y: 0, width: 190, long_mode: wrap, text_font: panel_font_s, text: ""}
+                    - label: {id: panel_st_signal_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_signal, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
               - obj:
-                  width: 336
+                  width: 320
                   height: SIZE_CONTENT
-                  bg_opa: TRANSP
-                  border_width: 0
-                  pad_all: 0
+                  styles: panel_box
                   scrollbar_mode: "OFF"
                   widgets:
-                    - label: {id: panel_st_ip_name, x: 0, y: 0, width: 140, long_mode: wrap, styles: panel_name, text: ""}
-                    - label: {id: panel_st_ip, x: 146, y: 0, width: 190, long_mode: wrap, text_font: panel_font_s, text: ""}
+                    - label: {id: panel_st_ip_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_ip, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
               - obj:
-                  width: 336
+                  width: 320
                   height: SIZE_CONTENT
-                  bg_opa: TRANSP
-                  border_width: 0
-                  pad_all: 0
+                  styles: panel_box
                   scrollbar_mode: "OFF"
                   widgets:
-                    - label: {id: panel_st_version_name, x: 0, y: 0, width: 140, long_mode: wrap, styles: panel_name, text: ""}
-                    - label: {id: panel_st_version, x: 146, y: 0, width: 190, long_mode: wrap, text_font: panel_font_s, text: ""}
+                    - label: {id: panel_st_version_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_version, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
               - obj:
-                  width: 336
+                  width: 320
                   height: SIZE_CONTENT
-                  bg_opa: TRANSP
-                  border_width: 0
-                  pad_all: 0
+                  styles: panel_box
                   scrollbar_mode: "OFF"
                   widgets:
-                    - label: {id: panel_st_uptime_name, x: 0, y: 0, width: 140, long_mode: wrap, styles: panel_name, text: ""}
-                    - label: {id: panel_st_uptime, x: 146, y: 0, width: 190, long_mode: wrap, text_font: panel_font_s, text: ""}
+                    - label: {id: panel_st_uptime_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_uptime, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
               - obj:
-                  width: 336
+                  width: 320
                   height: SIZE_CONTENT
-                  bg_opa: TRANSP
-                  border_width: 0
-                  pad_all: 0
+                  styles: panel_box
                   scrollbar_mode: "OFF"
                   widgets:
-                    - label: {id: panel_st_update_name, x: 0, y: 0, width: 140, long_mode: wrap, styles: panel_name, text: ""}
-                    - label: {id: panel_st_update, x: 146, y: 0, width: 190, long_mode: wrap, text_font: panel_font_s, text: ""}
+                    - label: {id: panel_st_update_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_update, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
               - obj:
-                  width: 336
+                  width: 320
                   height: SIZE_CONTENT
-                  bg_opa: TRANSP
-                  border_width: 0
-                  pad_all: 0
+                  styles: panel_box
                   scrollbar_mode: "OFF"
                   widgets:
-                    - label: {id: panel_st_setup_name, x: 0, y: 0, width: 140, long_mode: wrap, styles: panel_name, text: ""}
-                    - label: {id: panel_st_setup, x: 146, y: 0, width: 190, long_mode: wrap, text_font: panel_font_s, text: ""}
-        # The page's address, to open it from a phone.
-        - qrcode:
-            id: panel_st_qr
-            x: 362
-            y: 62
-            size: 106
-            text: " "
-        - label: {id: panel_st_scan, x: 354, y: 176, width: 122, long_mode: wrap, text_align: center, styles: panel_name, text: ""}
+                    - label: {id: panel_st_setup_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_setup, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
+        # The page's address, to open it from a phone: dark on a light frame, as a camera expects.
+        - obj:
+            id: panel_st_qr_frame
+            x: 352
+            y: 46
+            width: 114
+            height: 114
+            bg_color: 0xFFFFFF
+            bg_opa: COVER
+            border_width: 0
+            radius: 6
+            pad_all: 4
+            scrollbar_mode: "OFF"
+            widgets:
+              - qrcode:
+                  id: panel_st_qr
+                  align: center
+                  size: 106
+                  text: " "
+        - label: {id: panel_st_scan, x: 348, y: 166, width: 122, long_mode: wrap, text_align: center, styles: panel_key, text: ""}
+        - button:
+            id: panel_status_back
+            x: 346
+            y: 258
+            width: 120
+            height: 48
+            bg_color: 0x2B373C
+            on_click:
+              - lvgl.page.show: panel_home
+            widgets:
+              - label: {id: panel_status_back_label, align: center, text_font: panel_font_b, text: ""}
 
 script:
   # Every text of every screen, in the panel's language: on boot, on a Panel Language change, every 5 s, and
@@ -628,16 +761,24 @@ script:
             this_month = now.year * 100u + now.month;
           }
 
-          // ---- the status bar
-          set(id(panel_clock), clock(now_minute, L));
+          // ---- the bars (home, sheet, status): the time on each
+          std::string time_now = clock(now_minute, L);
+          set(id(panel_clock), time_now);
+          set(id(panel_sheet_clock), time_now);
+          set(id(panel_status_clock), time_now);
           bool wifi = !id(panel_wifi_ip).state.empty();
+          set(id(panel_title), T("panel.home.title"));
           set(id(panel_badge_freeze), T("panel.home.badge.freeze"));
           set(id(panel_badge_fill), T("panel.home.badge.fill_alarm"));
           set(id(panel_badge_wifi), T("panel.home.badge.no_wifi"));
-          show(id(panel_badge_freeze), freeze_active(id(pool_return_temp).state, id(freeze_protection_c).state));
-          show(id(panel_badge_fill), id(fill_meter_enabled) && id(fill_too_long_sensor).state);
+          bool freeze = freeze_active(id(pool_return_temp).state, id(freeze_protection_c).state);
+          bool fill_alarm = id(fill_meter_enabled) && id(fill_too_long_sensor).state;
+          show(id(panel_badge_freeze), freeze);
+          show(id(panel_badge_fill), fill_alarm);
           show(id(panel_badge_wifi), !wifi);
-          lv_obj_set_style_text_color(id(panel_wifi_icon), lv_color_hex(wifi ? 0x1565C0 : 0xA9B4BF), 0);
+          // The badges take the bar's width: the panel's name gives way to them.
+          show(id(panel_title), !freeze && !fill_alarm && wifi);
+          lv_obj_set_style_text_color(id(panel_wifi_icon), lv_color_hex(wifi ? 0x4FC3D0 : 0x46555A), 0);
 
           // ---- the mode card
           Mode mode;
@@ -648,27 +789,59 @@ script:
             next_minute = at.hour * 60 + at.minute;
           }
           OverrideTime t = override_time(id(override_since_ms), millis(), id(manual_override_timeout_minutes).state);
-          set(id(panel_mode_name), mode == AUTO ? T("common.mode.auto") : T("common.mode.manual"));
+          set(id(panel_mode_name), T("panel.home.pump"));
+          // The mode in the largest size its card holds: « Moyenne » is wider than the card at 32 px.
+          std::string mode_text = mode_label(mode, L);
+          int32_t mode_width = lv_obj_get_content_width(id(panel_mode_card));
+          const lv_font_t *mode_font = id(panel_font_m)->get_lv_font();
+          for (const lv_font_t *f : {id(panel_font_xl)->get_lv_font(), id(panel_font_l)->get_lv_font()}) {
+            lv_point_t size;
+            lv_text_get_size(&size, mode_text.c_str(), f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if (size.x <= mode_width) {
+              mode_font = f;
+              break;
+            }
+          }
+          lv_obj_set_style_text_font(id(panel_mode_value), mode_font, LV_PART_MAIN);
+          set(id(panel_mode_value), mode_text);
           set(id(panel_mode_line), mode_line(mode, id(last_commanded), next_minute, t, now_minute, now_second, L));
           set(id(panel_change_label), T("panel.home.change"));
+          lv_obj_set_style_border_width(id(panel_mode_card), mode == AUTO ? 0 : 3, 0);
 
-          // ---- the tiles
+          // ---- the tiles: the number large, its unit small beside it (none for « — »)
           const char *celsius = T("panel.unit.celsius"), *litre = T("panel.unit.litre");
+          auto reading = [&](lv_obj_t *value, lv_obj_t *unit, float v, int decimals, const char *u) {
+            set(value, panel_ui::number(v, decimals, L));
+            set(unit, std::isfinite(v) ? u : "");
+          };
           set(id(panel_water_name), T("panel.home.tile.water"));
           set(id(panel_pad_name), T("panel.home.tile.pad"));
           set(id(panel_outdoor_name), T("panel.home.tile.outdoor"));
           set(id(panel_fill_today_name), T("panel.home.tile.fill_today"));
           set(id(panel_fill_month_name), T("panel.home.tile.fill_month"));
-          set(id(panel_water_value), quantity(id(pool_return_temp).state, 1, celsius, L));
-          set(id(panel_pad_value), quantity(id(pad_ambient_temp).state, 1, celsius, L));
-          set(id(panel_outdoor_value), quantity(id(outdoor_temp).state, 1, celsius, L));
+          reading(id(panel_water_value), id(panel_water_unit), id(pool_return_temp).state, 1, celsius);
+          reading(id(panel_pad_value), id(panel_pad_unit), id(pad_ambient_temp).state, 1, celsius);
+          reading(id(panel_outdoor_value), id(panel_outdoor_unit), id(outdoor_temp).state, 1, celsius);
           bool fill_on = id(fill_meter_enabled);
           show(id(panel_fill_today_tile), fill_on);
           show(id(panel_fill_month_tile), fill_on);
           float today_l = id(fill_today_sensor).state;
-          set(id(panel_fill_today_value), quantity(today_l, 0, litre, L));
-          set(id(panel_fill_month_value),
-              quantity(fill_month(id(fill_months_key), id(fill_months)[0], today_l, this_month), 0, litre, L));
+          reading(id(panel_fill_today_value), id(panel_fill_today_unit), today_l, 0, litre);
+          reading(id(panel_fill_month_value), id(panel_fill_month_unit),
+                  fill_month(id(fill_months_key), id(fill_months)[0], today_l, this_month), 0, litre);
+          // The grid (the pages' widgets): with the fill tiles, Water and Equipment pad side by side, then Outdoor
+          // and Fill today; without them, the three probes across, one per row.
+          static int laid_out = -1;
+          if (laid_out != (int) fill_on) {
+            laid_out = fill_on;
+            const int x2 = 198, x3 = 336, w = 130, wide = 268, y1 = 46, y2 = 135, y3 = 224, h = 81;
+            lv_obj_set_pos(id(panel_water_tile), x2, y1);
+            lv_obj_set_size(id(panel_water_tile), fill_on ? w : wide, h);
+            lv_obj_set_pos(id(panel_pad_tile), fill_on ? x3 : x2, fill_on ? y1 : y2);
+            lv_obj_set_size(id(panel_pad_tile), fill_on ? w : wide, h);
+            lv_obj_set_pos(id(panel_outdoor_tile), x2, fill_on ? y2 : y3);
+            lv_obj_set_size(id(panel_outdoor_tile), fill_on ? w : wide, fill_on ? h : h + 1);
+          }
 
           // ---- the sheet's fixed texts (panel_sheet_draw sets what it stages)
           set(id(panel_sheet_title), T("panel.sheet.title"));
@@ -678,6 +851,8 @@ script:
           set(id(panel_sheet_medium_label), mode_label(MEDIUM, L));
           set(id(panel_sheet_high_label), mode_label(HIGH, L));
           set(id(panel_sheet_for), T("panel.sheet.for"));
+          lv_obj_set_style_text_color(id(panel_sheet_for),
+                                      lv_color_hex(panel_ui::sheet.minutes_enabled() ? 0x8DA2A6 : 0x46555A), 0);
           set(id(panel_sheet_30_label), duration(DURATIONS[0] * 60u, L));
           set(id(panel_sheet_60_label), duration(DURATIONS[1] * 60u, L));
           set(id(panel_sheet_120_label), duration(DURATIONS[2] * 60u, L));
@@ -712,7 +887,7 @@ script:
             if (!url.empty())
               lv_qrcode_update(id(panel_st_qr), url.c_str(), url.size());
           }
-          show(id(panel_st_qr), wifi);
+          show(id(panel_st_qr_frame), wifi);
           show(id(panel_st_scan), wifi);
 
   # The sheet's buttons and hint, from what it stages.
@@ -739,6 +914,7 @@ script:
             now_second = now.second;
           }
           lv_label_set_text(id(panel_sheet_hint), s.hint_text(now_minute, now_second, current_lang).c_str());
+          lv_obj_set_style_text_color(id(panel_sheet_for), lv_color_hex(s.minutes_enabled() ? 0x8DA2A6 : 0x46555A), 0);
 
   # Change: the sheet opens on the current mode and the current Manual Override Timeout.
   - id: panel_open_sheet
