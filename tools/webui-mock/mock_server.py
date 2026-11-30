@@ -31,7 +31,7 @@ pool-controller-s3.yaml includes pool-controller.yaml, which includes wifi-setup
 and the others. --extra loads one more package the same way, for designing against
 entities the firmware doesn't have yet.
 --panel adds the S3 build's touch panel (docs/plans/s3-panel.md): Panel Language,
-Panel Sleep After and Panel Ignored Touches, from local-panel.yaml beside the config.
+Panel Theme, Panel Sleep After and Panel Ignored Touches, from local-panel.yaml beside the config.
 The page shows its « Screen » section (« Écran ») only with them.
 --hotspot starts the simulated device on its fallback hotspot, with no clock.
 --no-release has no firmware published yet, so every update check fails (the
@@ -427,9 +427,10 @@ F = {
 P = {
     "lang": "Panel Language",
     "sleep": "Panel Sleep After",
+    "theme": "Panel Theme",
     "ignored": "Panel Ignored Touches",
 }
-PANEL_DEFAULTS = {P["lang"]: "en", P["sleep"]: 60.0, P["ignored"]: 3.0}
+PANEL_DEFAULTS = {P["lang"]: "en", P["theme"]: "dark", P["sleep"]: 60.0, P["ignored"]: 3.0}
 SIMULATED = (set(N.values()) | set(W.values()) | set(S.values()) | set(U.values()) | set(F.values())
              | set(P.values()))
 

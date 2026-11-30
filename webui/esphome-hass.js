@@ -147,6 +147,7 @@ export const E = {
   // only on a controller that has them.
   panelLang: "select/Panel Language",
   panelSleep: "number/Panel Sleep After",
+  panelTheme: "select/Panel Theme",
   panelIgnored: "sensor/Panel Ignored Touches",
   // Write-only, like Fill Water Import: a one-off tool for moving to a new board (history-import.yaml), kept off the page.
   historyImport: "text/History Import",
