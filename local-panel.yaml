@@ -348,7 +348,7 @@ lvgl:
             scrollbar_mode: "OFF"
             widgets:
               - label: {id: panel_mode_name, x: 0, y: 0, width: 100%, long_mode: dot, styles: panel_key, text: ""}
-              - label: {id: panel_mode_value, x: 0, y: 18, width: 100%, long_mode: dot, text_font: panel_font_xl, text: ""}
+              - label: {id: panel_mode_value, x: 0, y: 18, width: 100%, height: 40, long_mode: dot, text_font: panel_font_xl, text: ""}
               - label: {id: panel_mode_line, x: 0, y: 60, width: 100%, long_mode: wrap, text_font: panel_font_s, text_color: 0x8DA2A6, text: ""}
               - button:
                   id: panel_change
@@ -790,7 +790,20 @@ script:
           }
           OverrideTime t = override_time(id(override_since_ms), millis(), id(manual_override_timeout_minutes).state);
           set(id(panel_mode_name), T("panel.home.pump"));
-          set(id(panel_mode_value), mode_label(mode, L));
+          // The mode in the largest size its card holds: « Moyenne » is wider than the card at 32 px.
+          std::string mode_text = mode_label(mode, L);
+          int32_t mode_width = lv_obj_get_content_width(id(panel_mode_card));
+          const lv_font_t *mode_font = id(panel_font_m)->get_lv_font();
+          for (const lv_font_t *f : {id(panel_font_xl)->get_lv_font(), id(panel_font_l)->get_lv_font()}) {
+            lv_point_t size;
+            lv_text_get_size(&size, mode_text.c_str(), f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if (size.x <= mode_width) {
+              mode_font = f;
+              break;
+            }
+          }
+          lv_obj_set_style_text_font(id(panel_mode_value), mode_font, LV_PART_MAIN);
+          set(id(panel_mode_value), mode_text);
           set(id(panel_mode_line), mode_line(mode, id(last_commanded), next_minute, t, now_minute, now_second, L));
           set(id(panel_change_label), T("panel.home.change"));
           lv_obj_set_style_border_width(id(panel_mode_card), mode == AUTO ? 0 : 3, 0);
