@@ -11,6 +11,7 @@
 import { hm, dayKey, stamp, today, seasonal } from "./fake-hass.js";
 
 const BLOCKS = [[9, 30, 13, 0], [15, 0, 19, 30]]; // the plan: 8 h in two blocks
+const PROBES = ["8a00000012345628", "3f0000006789ab28", "c1000000abcdef28", "5e0000004242c028"]; // DS18B20 addresses on the bus
 const NUMBERS = { // the firmware's ranges (pool-controller.yaml)
   min: [2, 0, 24, 0.5, "h"], max: [16, 0, 24, 0.5, "h"], warm: [2.5, 0, 6, 0.25, "h"], offset: [-1, -6, 6, 0.5, "h"],
   boostDuration: [5, 0, 15, 1, "min"], boostInterval: [30, 5, 60, 5, "min"], highEvery: [3, 1, 10, 1, ""],
@@ -86,6 +87,18 @@ export function base(now = new Date()) {
     // the fill meter (fill-meter.yaml): on, nothing running
     fillEnabled: "on", fillAlarmAfter: { s: 60, a: { min: 0, max: 1440, step: 5, unit_of_measurement: "min" } },
     fillRunning: { s: "off", ago: 300 }, fillTooLong: "off", fillAck: "unknown", fillAcked: "off",
+    fillDetect: "unknown", fillStatus: "detected", fillLastPulse: stamp(new Date(+now - 26 * 3600000)).slice(0, 16),
+    // « Réglages contrôleur » › Sondes: four probes on the bus, three of them with a role (device-settings.yaml)
+    detectedProbes: `${PROBES[0]}: ${water}, ${PROBES[1]}: ${(water + 4.1).toFixed(1)}, ${PROBES[2]}: ${(water + 2.4).toFixed(1)}, ${PROBES[3]}: 19.2`,
+    poolProbe: { s: PROBES[0], a: { options: ["none", ...PROBES] } },
+    padProbe: { s: PROBES[1], a: { options: ["none", ...PROBES] } },
+    outdoorProbe: { s: PROBES[2], a: { options: ["none", ...PROBES] } },
+    rescanProbes: "unknown",
+    // Sécurité: set up; the passwords are write-only (no state)
+    setupState: "configured", pagePassword: "unknown", otaPassword: "unknown", logoutAll: "unknown",
+    // Système: the Wi-Fi as the controller sees it, its factory reset
+    wifiSsid: "Maison", wifiSignal: { s: "-61", a: { unit_of_measurement: "dBm" } }, wifiBssid: "D4:3F:CB:12:9A:01",
+    ip: "192.168.1.47", mac: "24:6F:28:9C:41:D0", disconnects: "0", factoryReset: "unknown",
   };
 }
 
