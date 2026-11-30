@@ -112,6 +112,12 @@
       "title": "Écran tactile",
       "lang": "Langue de l'écran",
       "lang_sub": "La langue des textes sur l'écran du contrôleur",
+      "theme": "Thème de l'écran",
+      "theme_sub": "Sombre ou clair. Le sombre convient à l'ombre et à la nuit ; le clair se lit mieux en plein jour.",
+      "theme_opt": {
+        "dark": "Sombre",
+        "light": "Clair"
+      },
       "sleep": "Mise en veille après",
       "sleep_sub": "Sans contact. Un toucher ou le bouton Auto le rallume.",
       "ignored": "Touchers ignorés en veille",

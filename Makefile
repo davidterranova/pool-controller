@@ -268,7 +268,7 @@ mock-ui: webui
 # MOCK_INSTALL_FAIL=1: every install fails at 60 % of its download.
 # MOCK_FILL=off starts with the fill meter turned off; MOCK_LONG_FILL=1 with a
 # fill already past Fill Alarm After, its alarm on (fill-meter.yaml).
-# MOCK_PANEL=1 adds the S3 build's touch panel (Panel Language, Panel Sleep
+# MOCK_PANEL=1 adds the S3 build's touch panel (Panel Language, Panel Theme, Panel Sleep
 # After, Panel Ignored Touches): Réglages contrôleur shows its « Screen » section.
 mock-webui:
 	$(MAKE) mock-ui MOCK_INDEX=webui/index.html MOCK_ARGS="$(if $(MOCK_HOTSPOT),--hotspot) $(if $(MOCK_FRESH),--fresh) $(if $(MOCK_NO_RELEASE),--no-release) $(if $(filter off,$(MOCK_FILL)),--fill-off) $(if $(MOCK_LONG_FILL),--long-fill) $(if $(MOCK_INSTALL_FAIL),--install-fail) $(if $(MOCK_PANEL),--panel) $(if $(MOCK_IDLE),--idle $(MOCK_IDLE))"

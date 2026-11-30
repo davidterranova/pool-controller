@@ -108,6 +108,9 @@ select:
   - id: !extend panel_language
     web_server: {sorting_group_id: grp_panel, sorting_weight: 10}
 
+  - id: !extend panel_theme_select
+    web_server: {sorting_group_id: grp_panel, sorting_weight: 15}
+
 number:
   - id: !extend panel_sleep_after
     web_server: {sorting_group_id: grp_panel, sorting_weight: 20}

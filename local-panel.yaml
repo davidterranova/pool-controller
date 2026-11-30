@@ -31,7 +31,7 @@
 #     TouchGuard: condensation shows as touches nobody made).
 #   - The Auto button: the S3's hardware block sets Auto (it works whatever the panel does); here it also discards
 #     the sheet, shows Home and wakes the screen.
-#   - Panel Language relabels every widget at once.
+#   - Panel Language relabels every widget at once; Panel Theme recolours them at once (panel_apply_theme).
 #   - Every text is redrawn every 5 s (the readings, the time left), on a language change, and after Apply.
 #   - Log tag `panel`: wake, sleep, every Apply with what it wrote, the Auto button, ignored touches and bursts.
 #
@@ -41,10 +41,12 @@
 # Entities (names are English and never renamed once published):
 #   Panel Language          select, config: en, fr, es (codes; the page shows the languages' names)
 #   Panel Sleep After       number, config: 15–600 s, step 15, default 60
+#   Panel Theme             select, config: dark, light (codes; the page shows « Dark » / « Light »), default dark
 #   Panel Ignored Touches   sensor, diagnostic: touches that only woke the screen, since boot
 # Stable globals, never renamed (an NVS key is the md5 of its global's id):
 #   panel_lang     uint8_t (panel_i18n::Lang), default en
 #   panel_sleep_s  uint16_t, seconds, default 60
+#   panel_theme    uint8_t (panel_ui::Theme), default dark
 
 esphome:
   # A list: pool-controller.yaml has its own. panel_ui.h includes panel_i18n.h, so both are copied.
@@ -57,10 +59,13 @@ esphome:
       then:
         - lambda: |-
             panel_ui::set_lang((panel_i18n::Lang) id(panel_lang));
+            panel_ui::set_theme((panel_ui::Theme) id(panel_theme));
             panel_ui::on_missing = [](const char *key) { ESP_LOGW("panel", "no text for %s", key); };
             id(panel_language).publish_state(panel_ui::lang_code(panel_ui::current_lang));
             id(panel_sleep_after).publish_state(id(panel_sleep_s));
+            id(panel_theme_select).publish_state(panel_ui::theme_code(panel_ui::current_theme));
             id(panel_ignored_touches).publish_state(0);
+        - script.execute: panel_apply_theme
         - script.execute: panel_refresh
 
 globals:
@@ -72,6 +77,10 @@ globals:
     type: uint16_t
     restore_value: true
     initial_value: '60'
+  - id: panel_theme
+    type: uint8_t
+    restore_value: true
+    initial_value: '0'
 
 select:
   # The panel's language, as a code (en, fr, es): the page shows the languages' names (S5), and the setup wizard
@@ -88,6 +97,23 @@ select:
           id(panel_lang) = panel_ui::current_lang;
           id(panel_language).publish_state(x);
           ESP_LOGI("panel", "Panel Language: %s", x.c_str());
+      - script.execute: panel_refresh
+      - script.execute: panel_settings_save
+  # The panel's colours, as a code (dark, light): dark is the design note's, light reads better in daylight. A change
+  # recolours the panel at once.
+  - platform: template
+    name: "Panel Theme"
+    id: panel_theme_select
+    icon: mdi:theme-light-dark
+    entity_category: config
+    options: ["dark", "light"]
+    set_action:
+      - lambda: |-
+          panel_ui::set_theme(panel_ui::theme_from_code(x.c_str()));
+          id(panel_theme) = panel_ui::current_theme;
+          id(panel_theme_select).publish_state(x);
+          ESP_LOGI("panel", "Panel Theme: %s", x.c_str());
+      - script.execute: panel_apply_theme
       - script.execute: panel_refresh
       - script.execute: panel_settings_save
   # The pump mode, whoever changes it (the sheet, the page, Home Assistant, the expiry, the Auto button): the
@@ -211,10 +237,8 @@ font:
     glyphsets: [GF_Latin_Core]
     glyphs: "³"
 
-# The colours: the mock's dark panel (a dark glass reads best in the box's shade, and lights the room least at night).
-#   0x12181B background   0x0B1012 bar        0x1E272B card       0x2B373C a button on a card
-#   0xEEF4F5 text         0x8DA2A6 dim text   0x4FC3D0 accent     0x04191C text on the accent
-#   0xFFB23E manual: the mode card's edge, the sheet's hint
+# The colours below are the dark theme's (the design note's mock), so the first frame is right: panel_apply_theme
+# sets Panel Theme's on every style and widget that has one, from panel_ui.h's PALETTES. A new colour goes there.
 lvgl:
   displays: [panel_display]
   touchscreens: [panel_touch]
@@ -778,7 +802,7 @@ script:
           show(id(panel_badge_wifi), !wifi);
           // The badges take the bar's width: the panel's name gives way to them.
           show(id(panel_title), !freeze && !fill_alarm && wifi);
-          lv_obj_set_style_text_color(id(panel_wifi_icon), lv_color_hex(wifi ? 0x4FC3D0 : 0x46555A), 0);
+          lv_obj_set_style_text_color(id(panel_wifi_icon), lv_color_hex(wifi ? panel_ui::palette().accent : panel_ui::palette().off), 0);
 
           // ---- the mode card
           Mode mode;
@@ -852,7 +876,7 @@ script:
           set(id(panel_sheet_high_label), mode_label(HIGH, L));
           set(id(panel_sheet_for), T("panel.sheet.for"));
           lv_obj_set_style_text_color(id(panel_sheet_for),
-                                      lv_color_hex(panel_ui::sheet.minutes_enabled() ? 0x8DA2A6 : 0x46555A), 0);
+                                      lv_color_hex(panel_ui::sheet.minutes_enabled() ? panel_ui::palette().dim : panel_ui::palette().off), 0);
           set(id(panel_sheet_30_label), duration(DURATIONS[0] * 60u, L));
           set(id(panel_sheet_60_label), duration(DURATIONS[1] * 60u, L));
           set(id(panel_sheet_120_label), duration(DURATIONS[2] * 60u, L));
@@ -914,7 +938,7 @@ script:
             now_second = now.second;
           }
           lv_label_set_text(id(panel_sheet_hint), s.hint_text(now_minute, now_second, current_lang).c_str());
-          lv_obj_set_style_text_color(id(panel_sheet_for), lv_color_hex(s.minutes_enabled() ? 0x8DA2A6 : 0x46555A), 0);
+          lv_obj_set_style_text_color(id(panel_sheet_for), lv_color_hex(s.minutes_enabled() ? panel_ui::palette().dim : panel_ui::palette().off), 0);
 
   # Change: the sheet opens on the current mode and the current Manual Override Timeout.
   - id: panel_open_sheet
@@ -989,6 +1013,38 @@ script:
       - script.execute: panel_refresh
 
   # A setting saved now, not at the next flash write (5 min).
+  # Panel Theme's colours on every style and widget that has one (panel_ui.h's PALETTES): at boot and on a change.
+  # The button theme's styles are ESPHome's (lvgl: theme: button), by the names it generates them under.
+  - id: panel_apply_theme
+    then:
+      - lambda: |-
+          const auto &p = panel_ui::palette();
+          auto c = [](uint32_t hex) { return lv_color_hex(hex); };
+          lv_style_set_text_color(id(panel_box), c(p.text));
+          lv_style_set_bg_color(id(panel_bar_style), c(p.bar));
+          lv_style_set_text_color(id(panel_bar_text), c(p.dim));
+          lv_style_set_text_color(id(panel_card), c(p.text));
+          lv_style_set_bg_color(id(panel_card), c(p.card));
+          lv_style_set_border_color(id(panel_card), c(p.amber));
+          lv_style_set_text_color(id(panel_key), c(p.dim));
+          lv_style_set_text_color(id(panel_unit), c(p.dim));
+          lv_style_set_bg_color(id(panel_primary), c(p.accent));
+          lv_style_set_text_color(id(panel_primary), c(p.on_accent));
+          lv_style_set_bg_color(_lv_theme_style_button_main_default, c(p.card));
+          lv_style_set_text_color(_lv_theme_style_button_main_default, c(p.text));
+          lv_style_set_bg_color(_lv_theme_style_button_main_pressed, c(p.button));
+          lv_style_set_bg_color(_lv_theme_style_button_main_checked, c(p.accent));
+          lv_style_set_text_color(_lv_theme_style_button_main_checked, c(p.on_accent));
+          for (auto *page : {id(panel_home), id(panel_sheet_page), id(panel_status_page)}) {
+            lv_obj_set_style_bg_color(page->obj, c(p.bg), LV_PART_MAIN);
+            lv_obj_set_style_text_color(page->obj, c(p.text), LV_PART_MAIN);
+          }
+          lv_obj_set_style_text_color(id(panel_mode_line), c(p.dim), LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(panel_sheet_hint), c(p.amber), LV_PART_MAIN);
+          lv_obj_set_style_bg_color(id(panel_sheet_cancel), c(p.button), LV_PART_MAIN);
+          lv_obj_set_style_bg_color(id(panel_status_back), c(p.button), LV_PART_MAIN);
+          lv_obj_report_style_change(nullptr);
+          ESP_LOGI("panel", "Theme applied: %s", panel_ui::theme_code(panel_ui::current_theme));
   - id: panel_settings_save
     mode: restart
     then:

@@ -112,6 +112,12 @@
       "title": "Pantalla táctil",
       "lang": "Idioma de la pantalla",
       "lang_sub": "El idioma de los textos en la pantalla del controlador",
+      "theme": "Tema de la pantalla",
+      "theme_sub": "Oscuro o claro. El oscuro va bien a la sombra y de noche; el claro se lee mejor a plena luz del día.",
+      "theme_opt": {
+        "dark": "Oscuro",
+        "light": "Claro"
+      },
       "sleep": "Apagar la pantalla tras",
       "sleep_sub": "Sin tocarla. Un toque o el botón Auto la vuelve a encender.",
       "ignored": "Toques ignorados en reposo",

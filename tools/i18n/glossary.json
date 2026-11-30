@@ -15,6 +15,9 @@
     { "en": "controller", "fr": "contrôleur", "es": "controlador", "note": "the ESP32 running the pump" },
     { "en": "equipment pad", "fr": "local technique", "es": "cuarto técnico", "note": "where the pump and filter are" },
     { "en": "screen", "fr": "écran", "es": "pantalla", "note": "the controller's touch panel (ESP32-S3 build)" },
+    { "en": "theme", "fr": "thème", "es": "tema", "note": "the screen's colours: Dark or Light" },
+    { "en": "Dark", "fr": "Sombre", "es": "Oscuro", "note": "the screen's dark theme" },
+    { "en": "Light", "fr": "Clair", "es": "Claro", "note": "the screen's light theme" },
     { "en": "offset", "fr": "décalage", "es": "compensación", "note": "°C added to a probe's reading, to calibrate it" },
     { "en": "calibration", "fr": "étalonnage", "es": "calibración", "note": "setting each probe's offset against a reference thermometer" }
   ],

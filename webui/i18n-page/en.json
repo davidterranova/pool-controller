@@ -112,6 +112,12 @@
       "title": "Touchscreen",
       "lang": "Screen language",
       "lang_sub": "The language of the texts on the controller's screen",
+      "theme": "Screen theme",
+      "theme_sub": "Dark or light. Dark suits the shade and the night; light reads better in daylight.",
+      "theme_opt": {
+        "dark": "Dark",
+        "light": "Light"
+      },
       "sleep": "Screen off after",
       "sleep_sub": "Without a touch. A touch or the Auto button turns it back on.",
       "ignored": "Touches ignored while asleep",

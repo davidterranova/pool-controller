@@ -94,7 +94,7 @@ UPDATE_INTERVAL = "Update Check Interval"
 NOT_MOVED = (
     "Page Password, OTA Password and API Key: write-only, the target's setup wizard sets them",
     "Wi-Fi: the target joins its network on its own (its hotspot, or New WiFi Network)",
-    "Panel Language and Panel Sleep After: the panel's own settings",
+    "Panel Language, Panel Theme and Panel Sleep After: the panel's own settings",
 )
 NOT_MOVED_UPDATES = "Auto Update and Update Check Interval: pass --with-updates (make transfer WITH_UPDATES=1) to move them"
 

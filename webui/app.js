@@ -688,7 +688,8 @@ const orDash = (id) => () => s(id) || "—";
     sub: () => t(Number.isFinite(chipC()) ? "card.fw.chip_temp_sub" : "card.fw.chip_temp_none") });
 }
 
-/* ---- Écran: the S3 build's touch panel (local-panel.yaml, docs/plans/s3-panel.md): its language, how long it stays lit,
+/* ---- Écran: the S3 build's touch panel (local-panel.yaml, docs/plans/s3-panel.md): its language, its theme (dark or
+   light), how long it stays lit,
    and the touches it ignored while asleep (a count that climbs means condensation on the glass). The section exists
    only on a controller with a panel: a WROOM has none of these entities. */
 {
@@ -696,10 +697,14 @@ const orDash = (id) => () => s(id) || "—";
   segRow(host, { id: E.panelLang, label: "page.screen.lang", sub: "page.screen.lang_sub", iconName: "translate",
     options: () => (st(E.panelLang)?.attributes.options || []).map((o) => [langName(o), o]),
     set: (v) => hass.select(E.panelLang, v) });
+  // Panel Theme's options are codes (dark, light): the row shows their names.
+  segRow(host, { id: E.panelTheme, label: "page.screen.theme", sub: "page.screen.theme_sub", iconName: "theme-light-dark",
+    options: () => (st(E.panelTheme)?.attributes.options || []).map((o) => [t(`page.screen.theme_opt.${o}`), o]),
+    set: (v) => hass.select(E.panelTheme, v) });
   numberRow(host, { id: E.panelSleep, label: "page.screen.sleep", sub: "page.screen.sleep_sub" });
   valueRow(host, { id: E.panelIgnored, label: "page.screen.ignored", sub: "page.screen.ignored_sub", iconName: "gesture-tap",
     value: () => (Number.isFinite(n(E.panelIgnored)) ? fmt().number(n(E.panelIgnored)) : "—") });
-  updaters.push(() => { $("screenStack").hidden = ![E.panelLang, E.panelSleep, E.panelIgnored].some(st); });
+  updaters.push(() => { $("screenStack").hidden = ![E.panelLang, E.panelTheme, E.panelSleep, E.panelIgnored].some(st); });
 }
 
 /* ---- Alerts above both tabs: on the hotspot, and a clock that was never set */
