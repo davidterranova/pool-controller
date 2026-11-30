@@ -94,7 +94,7 @@ For a change to the firmware, or other GPIOs than the published ones.
 
 6. Later, over Wi-Fi: `make ota`. It needs the controller's **OTA
    Password** — random at first boot, so set your own on the page
-   (« Controller settings » (« Réglages contrôleur ») › « Access » (« Accès »)) — read from `.ota-password` (one line, gitignored)
+   (« Controller settings » › « Security » › « Access » (« Réglages contrôleur » › « Sécurité » › « Accès »)) — read from `.ota-password` (one line, gitignored)
    or `OTA_PASSWORD=…`, and given to the upload only, never compiled in.
 
 A controller running your own build still checks the published releases:
@@ -102,7 +102,7 @@ your build reports `git describe`'s version (`v1.5.0-3-g1a2b3c4`, `dev`),
 which never matches a release's, so with Auto Update on the next scheduled
 check installs the release over it. Turn Auto Update off, or set Update
 Check Interval to `on_request` (« À la demande »), on a controller you flash yourself
-(« Controller settings » (« Réglages contrôleur ») › Firmware, or Home Assistant).
+(« Controller settings » › « General » › Firmware (« Réglages contrôleur » › « Général »), or Home Assistant).
 
 ## Coming from a secrets.yaml build
 
@@ -196,11 +196,19 @@ and a panel shown in a pop-up with three tabs, the device page's own.
 « Control » (« Contrôle ») has the pump's state, today's plan timeline, the pool's
 temperature (24 h, 7, 30 and 90 days, a year), Auto/Manual (« Auto » / « Manuel »), the forced speed
 and its duration, then the fill water today, this month and by day, week or
-month with the period's total; « Settings » (« Réglages ») today's plan with « Recompute » (« Recalculer »),
-the probes (a tap opens Home Assistant's more-info), « Filtration and freeze protection » (« Filtration et hors gel »), every setting the controller has, then the last 7 days; « Controller settings » (« Réglages contrôleur ») its position and time zone, which « Use Home Assistant's position and time zone » (« Utiliser la position et le fuseau de Home Assistant ») sets from Home Assistant's own, and its firmware
-(installed and latest version, a tap opening Home Assistant's own update
+month with the period's total; « Settings » (« Réglages ») today's plan with « Recompute » (« Recalculer »)
+and the probes (a tap opens Home Assistant's more-info), then « Filtration and freeze protection » (« Filtration et hors gel »), every setting the controller has,
+and the last 7 days; « Controller settings » (« Réglages contrôleur ») has four sub-tabs, the controller page's own.
+« General » (« Général »): its firmware (installed and latest version, a tap opening Home Assistant's own update
 dialog, « Check » (« Vérifier ») and « Install » (« Installer ») on its update entity, automatic
-updates and how often to check). Two more variants draw a part alone:
+updates and how often to check) beside its position and time zone, which « Use Home Assistant's position and time zone »
+(« Utiliser la position et le fuseau de Home Assistant ») sets from Home Assistant's own. « Probes » (« Sondes »): each probe on the
+bus with its reading, which way it moves and a select for its role, its offset's slider under it, and the water meter (on or off,
+its pulse test, its last pulse, « Alarm after » (« Alarme après ») in minutes). « Security » (« Sécurité »): whether the encryption key
+is set, the page's and the OTA passwords (write-only, « Change » (« Changer »)) and « Log out every device » (« Déconnecter tous
+les appareils »). « System » (« Système »): the Wi-Fi as the controller sees it, a link to the controller's page for its log and
+for joining another network, « Restart » (« Redémarrer ») and « Factory settings » (« Réglages d'usine »), each confirmed first.
+Two columns on a wide screen, one on a phone. Two more variants draw a part alone:
 `settings` the settings, with a line under each saying what it does, and
 `water` the fill water.
 A light on the tile and in the panel's header says when the controller was
@@ -215,8 +223,8 @@ hides. A fill running longer than Fill Alarm After puts a banner in
 acknowledges it the light turns amber and keeps pulsing, the tile and the
 header read « Filling for 1 h 12 » (« Remplissage depuis 1 h 12 »), and the header's light leads to
 the banner. Its order: red (controller lost) > pulsing amber (fill alarm) >
-amber > green. The meter's settings are not the card's: the device's page in
-Home Assistant (Configuration), or the controller's own page. Reminders on a
+amber > green. The meter's settings are in « Controller settings » › « Probes » (« Réglages contrôleur » › « Sondes »),
+as on the controller's own page. Reminders on a
 phone, every 15 min until acknowledged, come from a blueprint in
 [home-assistant/blueprints/](home-assistant/dashboard/README.md#fill-alarm-notifications).
 It's a plain custom element, no framework. It speaks English, French and
@@ -259,7 +267,7 @@ What it needs from Home Assistant, besides the entities:
   minute: the light's heartbeat. Without it, the light only follows the link;
 - the firmware's update entity (Firmware, with Check for Update, Cancel
   Update, Auto Update, Update Check Interval and Update Status), for
-  « Controller settings » (« Réglages contrôleur ») › Firmware: « Install » (« Installer ») is `update.install`, which the
+  « Controller settings » › « General » › Firmware (« Réglages contrôleur » › « Général »): « Install » (« Installer ») is `update.install`, which the
   firmware holds while a manual override or a fill runs (« Annuler la
   demande » presses Cancel Update); Auto Update installs only what a
   scheduled check finds; a tap on a version row opens Home Assistant's own
@@ -267,7 +275,12 @@ What it needs from Home Assistant, besides the entities:
   firmware exists is the controller's to say: the card asks GitHub nothing
   (it is itself updated by HACS). A firmware without that entity (before
   v1.4) has no Firmware section;
-- Latitude, Longitude, Timezone and Timezone Name, for « Controller settings » (« Réglages contrôleur ») › Position; its « Use » (« Utiliser ») reads Home Assistant's own location and zone
+- Detected Probes, Pool / Pad / Outdoor Probe and Rescan Probes, Detect Fill Meter, Fill Meter Status and Fill Meter
+  Last Pulse, Setup State, Page Password and OTA Password (write-only), Logout All Devices, the Wi-Fi's sensors (WiFi SSID,
+  WiFi Signal, WiFi BSSID, IP Address, MAC Address, WiFi Disconnects) and Factory Reset, for « Controller settings »
+  (« Réglages contrôleur ») › « Probes », « Security » and « System » (« Sondes », « Sécurité », « Système »). A sub-tab whose
+  entities a firmware doesn't have is not shown;
+- Latitude, Longitude, Timezone and Timezone Name, for « Controller settings » › « General » › Position (« Réglages contrôleur » › « Général »); its « Use » (« Utiliser ») reads Home Assistant's own location and zone
   (Settings › System › General) and converts the zone to the POSIX string the
   controller applies, from tzdata's rules
   ([tools/tz-posix.py](tools/tz-posix.py) regenerates the card's table).
@@ -403,17 +416,21 @@ included, on the step it was on. Its texts are bundled into the firmware
   the boost pulses and the freeze-protection threshold: the card's settings
   variant, the rows of its « Settings » (« Réglages ») tab in Home Assistant), and the last
   7 days (hours filtered, pool min/max).
-- **Controller settings** (« Réglages contrôleur », `#reglages-controleur`): a Wi-Fi section (see
-  below: the connection and its statistics, and a way to join a network;
-  only when the device has those entities), Position, « Probes » (« Sondes »: each probe, what it reads and its role; under a probe that has one, a slider with − / + for
-  its offset, and what the controller shows), « Water meter » (« Compteur d'eau »)
-  (the fill meter on or off, its pulse test, its last pulse and « Alarm after » (« Alarme après »); the setup wizard asks the same in its « Probes » (« Sondes ») step), a Firmware
-  one (the version it runs, ESPHome's, and its updates: « Check » (« Vérifier »),
-  « Install » (« Installer »), as in the card's « Controller settings » (« Réglages contrôleur »)), « Access » (« Accès »), Home
-  Assistant, « Reset » (« Réinitialiser »), and its live log (« Log » (« Journal »)).
+- **Controller settings** (« Réglages contrôleur », `#reglages-controleur`): four sub-tabs
+  (`#reglages-controleur/general`, `/sondes`, `/securite`, `/systeme`), two columns on a wide screen.
+  « General » (« Général »): Firmware (the version it runs, ESPHome's, and its updates: « Check » (« Vérifier »),
+  « Install » (« Installer »), as in the card's « Controller settings » (« Réglages contrôleur »)) beside Position.
+  « Probes » (« Sondes »): each probe, what it reads and its role; under a probe that has one, a slider with − / + for
+  its offset, and what the controller shows; beside it « Water meter » (« Compteur d'eau »)
+  (the fill meter on or off, its pulse test, its last pulse and « Alarm after » (« Alarme après »); the setup wizard asks the
+  same in its « Probes » (« Sondes ») step). « Security » (« Sécurité »): Home Assistant beside « Access » (« Accès »).
+  « System » (« Système »): a Wi-Fi section (see below: the connection and its statistics, and a way to join a network;
+  only when the device has those entities) beside its live log (« Log » (« Journal »)), « Restart » (« Redémarrer »)
+  and « Reset » (« Réinitialiser »). A sub-tab whose sections the firmware doesn't have is not shown.
 
-Links from before keep working: `#avance` opens Settings (Réglages), `#controleur` and
-`#wifi` Controller settings (Réglages contrôleur), `#remplissage` Control (Contrôle) at its Filling (Remplissage).
+Links from before keep working: `#avance` opens Settings (Réglages), `#controleur`
+Controller settings (Réglages contrôleur), `#wifi` Controller settings › System (Réglages contrôleur › Système),
+`#remplissage` Control (Contrôle) at its Filling (Remplissage).
 
 How it fits together:
 
@@ -576,8 +593,8 @@ Wi-Fi at all.
 
 The fill meter (Fill Meter, 1.9.0) is on after the update, as it was
 before: a controller without a meter on its fill line turns it off once
-(« Controller settings » (« Réglages contrôleur ») › « Water meter » (« Compteur d'eau ») on its page, or the device's
-Configuration in Home Assistant). See
+(« Controller settings » › « Probes » › « Water meter » (« Réglages contrôleur » › « Sondes » › « Compteur d'eau ») on its page or in
+the pool card, or the device's Configuration in Home Assistant). See
 [POOL-CONTROLLER.md, Fill meter](POOL-CONTROLLER.md#fill-meter).
 
 ## Languages

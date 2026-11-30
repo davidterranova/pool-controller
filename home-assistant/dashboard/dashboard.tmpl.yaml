@@ -18,9 +18,10 @@ views:
       # piscine-card's panel, three tabs, and a light in its header that opens the controller's device page.
       # « Contrôle »: state, today's plan, the pool's temperature (24 h to 1 an), Auto/Manuel, then fill
       # water today, this month, per day, week or month. « Réglages »: today's plan in detail with
-      # « Recalculer », the probes, every setting, the last 7 days. « Réglages contrôleur »: the controller's
-      # position and time zone, with « Utiliser la position et le fuseau de Home Assistant », and its
-      # firmware (its updates). Most of its
+      # « Recalculer », the probes, every setting, the last 7 days. « Réglages contrôleur », four sub-tabs:
+      # Général (its firmware and updates; its position and time zone, with « Utiliser la position et le
+      # fuseau de Home Assistant »), Sondes (each probe's role and offset, the water meter), Sécurité (the
+      # passwords), Système (the Wi-Fi, Redémarrer, Réinitialiser). Most of its
       # defaults are one particular install's entity ids, so every entity is given here, once (&pool,
       # reused by the settings below); the firmware-update ones (firmware, checkUpdate, cancelUpdate,
       # autoUpdate, updateInterval, updateStatus) already default to a fresh install's. It calls the two
