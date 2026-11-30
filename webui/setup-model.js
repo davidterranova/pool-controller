@@ -142,6 +142,16 @@ export function parseAlarmMinutes(text) {
   return Math.round(v / FILL_ALARM.step) * FILL_ALARM.step;
 }
 
+/** Pool/Pad/Outdoor Probe Offset's range and step (device-settings.yaml), in °C: the page's sliders. */
+export const PROBE_OFFSET = { min: -5, max: 5, step: 0.1 };
+
+/** A probe offset moved by `steps` tenths (− / +), kept to the tenth and within PROBE_OFFSET's range; never « −0 ». */
+export function nudgeOffset(value, steps) {
+  const { min, max, step } = PROBE_OFFSET;
+  const v = Math.round(((Number(value) || 0) + steps * step) * 10) / 10;
+  return Math.min(max, Math.max(min, v)) || 0;
+}
+
 /**
  * Fill Meter Last Pulse ("YYYY-MM-DD HH:MM", "--") -> {when: today | yesterday | date | never, at (a Date)}: the page
  * says « aujourd'hui à 14:02 », « le 12/07 à 09:15 », « jamais » (setup.fill.pulse.<when>), with the year when not this one.

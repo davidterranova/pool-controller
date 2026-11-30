@@ -139,6 +139,9 @@ export const E = {
   padProbe: "select/Pad Probe",
   outdoorProbe: "select/Outdoor Probe",
   rescanProbes: "button/Rescan Probes",
+  poolOffset: "number/Pool Probe Offset", // each role's calibration, °C added to its readings (1.18.0)
+  padOffset: "number/Pad Probe Offset",
+  outdoorOffset: "number/Outdoor Probe Offset",
   factoryReset: "button/Factory Reset",
   restart: "button/Restart",
   logoutAll: "button/Logout All Devices", // ends every login session (docs/plans/page-login.md)

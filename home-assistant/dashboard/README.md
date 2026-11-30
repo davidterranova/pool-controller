@@ -62,7 +62,7 @@ The panel has three tabs, the controller's own page's, so the pop-up needs no da
   and hides itself while the meter is off). A fill running longer than Fill Alarm After adds a banner with
   « Acknowledge » (« Acquitter »);
 - « Settings » (« Réglages »): today's plan in detail with « Recompute » (« Recalculer »), the probes with « Re-read » (« Relire ») (a tap on one opens
-  Home Assistant's more-info, with its history), « Filtration and freeze protection » (« Filtration et hors gel »), every setting with its Apply
+  Home Assistant's more-info, with its history; a slider under each reading for that probe's offset), « Filtration and freeze protection » (« Filtration et hors gel »), every setting with its Apply
   gate, then the last 7 days of filtration against the plan. On a screen, two columns cut after
   « Apply » (« Appliquer »): « Filtration » on the left, « Pulses and freeze protection » (« Impulsions et hors gel ») on the right;
 - « Controller settings » (« Réglages contrôleur »): the controller's position and time zone, with « Use Home Assistant's position and time zone » (« Utiliser la position et le fuseau de Home Assistant ») (Home Assistant's location rounded to 0.01°, its zone as the controller's

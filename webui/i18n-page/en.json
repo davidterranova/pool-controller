@@ -65,7 +65,8 @@
       "title": "Sun and local time"
     },
     "probes": {
-      "title": "Each probe's role"
+      "title": "Each probe's role",
+      "offsets_title": "Calibration"
     },
     "wifi": {
       "connection": "Connection",
@@ -282,7 +283,16 @@
         "one": "{count} probe found",
         "other": "{count} probes found"
       },
-      "found_none": "No probe found"
+      "found_none": "No probe found",
+      "offset_hint": "Move the slider until the reading matches a reference thermometer: to the right if the probe reads low. The offset stays with the probe, even when it gets another role.",
+      "offset_none": "Give a probe a role first: its offset is set here.",
+      "offset_aria": "{role} probe offset, in °C",
+      "offset_down": "Lower the offset by {step} °C",
+      "offset_up": "Raise the offset by {step} °C",
+      "offset_raw": "Probe {raw}",
+      "offset_shown": "Probe {raw}, shown {shown}",
+      "offset_set": "{role} probe offset: {offset} °C",
+      "pad": "Equipment pad"
     },
     "fill": {
       "heading": "Water meter",

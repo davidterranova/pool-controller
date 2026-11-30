@@ -350,6 +350,11 @@
         "label": "Relire les sondes de température",
         "button": "Relire",
         "ok": "Sondes relues"
+      },
+      "probe_offset": {
+        "label": "Décalage",
+        "aria": "{probe} : décalage, en °C",
+        "raw": "La sonde lit {raw}"
       }
     },
     "sect": {
