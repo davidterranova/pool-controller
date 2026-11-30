@@ -243,7 +243,8 @@ script:
   # once, without waiting for the next reading (the pool's median spans 5 of
   # them). The filters run on the next reading only, so the value already
   # shown is shifted by the difference and sent as is. A role with no probe
-  # has nothing to calibrate: its Probe Offset goes back to 0.
+  # has nothing to calibrate: its Probe Offset stays 0. With the 8 slots full,
+  # a probe that has no role gives up its slot, and the log says which.
   - id: probe_offset_set
     parameters:
       role: int  # 0 pool, 1 pad, 2 outdoor
@@ -261,7 +262,10 @@ script:
           auto &addresses = id(probe_offset_addresses);
           auto &offsets = id(probe_offset_values);
           float previous = probe_calibration::get(addresses, offsets, address);
-          float next = probe_calibration::set(addresses, offsets, address, value, roles, 3);
+          probe_calibration::Evicted evicted;
+          float next = probe_calibration::set(addresses, offsets, address, value, roles, 3, &evicted);
+          if (evicted.address != 0)
+            ESP_LOGW("settings", "Probe offsets full: probe %s (no role) forgets its %+.1f °C", pool_settings::format_address(evicted.address).c_str(), evicted.offset);
           if (next == previous) return;
           auto *sensor = sensors[role];
           if (!std::isnan(sensor->state)) sensor->internal_send_state_to_frontend(sensor->state - previous + next);

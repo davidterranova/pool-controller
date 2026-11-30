@@ -30,11 +30,17 @@ inline float get(const Addresses &addresses, const Offsets &offsets, uint64_t ad
   return 0.0f;
 }
 
+/// The probe that gave up its slot to another, so the caller can log it.
+struct Evicted {
+  uint64_t address = 0;  // 0: none did
+  float offset = 0.0f;   // the offset it lost
+};
+
 /// Sets the probe's offset (rounded); 0 frees its slot. With every slot taken,
-/// a probe that holds none of `keep`'s roles gives up its slot. Returns the
-/// offset kept.
+/// a probe that holds none of `keep`'s roles gives up its slot (told in
+/// `evicted` when given). Returns the offset kept.
 inline float set(Addresses &addresses, Offsets &offsets, uint64_t address, float value, const uint64_t *keep,
-                 int keep_count) {
+                 int keep_count, Evicted *evicted = nullptr) {
   if (address == 0) return 0.0f;
   float v = round_offset(value);
   if (v == 0.0f) v = 0.0f;  // never -0
@@ -54,8 +60,11 @@ inline float set(Addresses &addresses, Offsets &offsets, uint64_t address, float
     if (slot >= 0) addresses[slot] = 0, offsets[slot] = 0.0f;
     return 0.0f;
   }
-  if (slot < 0) slot = free_slot >= 0 ? free_slot : spare;
-  if (slot < 0) return get(addresses, offsets, address);  // full of roles' probes: can't happen with 3 roles
+  if (slot < 0) {
+    slot = free_slot >= 0 ? free_slot : spare;
+    if (slot < 0) return get(addresses, offsets, address);  // full of roles' probes: can't happen with 3 roles
+    if (slot == spare && evicted != nullptr) *evicted = {addresses[slot], offsets[slot]};
+  }
   addresses[slot] = address;
   offsets[slot] = v;
   return v;

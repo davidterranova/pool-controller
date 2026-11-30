@@ -54,11 +54,21 @@ int main() {
   Offsets fo{};
   for (int i = 0; i < SLOTS; i++) set(fa, fo, 0x1000 + i, 1.0f, roles, 3);
   uint64_t held[] = {0x1000, 0x1001, 0};
-  EXPECT(set(fa, fo, C, 2.0f, held, 3) == 2.0f);
+  Evicted evicted;
+  EXPECT(set(fa, fo, C, 2.0f, held, 3, &evicted) == 2.0f);
+  EXPECT(evicted.address == 0x1002 && evicted.offset == 1.0f);  // told who lost what
   EXPECT(get(fa, fo, C) == 2.0f);
   EXPECT(get(fa, fo, 0x1000) == 1.0f);
   EXPECT(get(fa, fo, 0x1001) == 1.0f);
   EXPECT(get(fa, fo, 0x1002) == 0.0f);  // the first spare went
+
+  // A free slot or the probe's own: nobody is evicted.
+  Evicted none;
+  EXPECT(set(fa, fo, C, 2.5f, held, 3, &none) == 2.5f);
+  EXPECT(none.address == 0);
+  Evicted none_free;
+  EXPECT(set(ta, to, C, 0.7f, roles, 3, &none_free) == 0.7f);
+  EXPECT(none_free.address == 0);
 
   if (failures) return 1;
   std::printf("probe_offsets_test: ok\n");

@@ -317,8 +317,10 @@ network) and kept in its NVS, which a firmware update never touches.
   offset). Detected Probes stays raw, so it still tells the probes apart.
   The controller keeps each offset with its probe (by address, up to 8
   probes): give a probe another role, or swap two, and each keeps its own
-  offset; the role's Probe Offset then shows its new probe's. A role with no
-  probe has nothing to calibrate. Set it with a slider on the controller's
+  offset; the role's Probe Offset then shows its new probe's. With 8
+  probes kept, calibrating a new one makes a probe that has no role forget
+  its offset, and the log names it. A role with no probe has nothing to
+  calibrate. Set it with a slider on the controller's
   page, « Controller settings » › « Probes » › « Calibration » (« Réglages
   contrôleur » › « Sondes » › « Étalonnage », with − / + by a tenth), in the
   card's « Settings » › « Probes » (« Réglages » › « Sondes ») under each
