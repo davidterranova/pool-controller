@@ -19,6 +19,12 @@ const NUMBERS = { // the firmware's ranges (pool-controller.yaml)
   poolOffset: [0, -5, 5, 0.1, "°C"], padOffset: [0, -5, 5, 0.1, "°C"], outdoorOffset: [0, -5, 5, 0.1, "°C"], // device-settings.yaml
 };
 
+/** A number entity at `v` (its default otherwise), with the firmware's range: a scenario's own value keeps it. */
+const num = (k, v) => {
+  const [def, min, max, step, unit] = NUMBERS[k];
+  return { s: v ?? def, a: { min, max, step, mode: "box", ...(unit ? { unit_of_measurement: unit } : {}) } };
+};
+
 /** A normal day at `now`: Auto, the plan running, the controller talking, the firmware up to date. */
 export function base(now = new Date()) {
   const blocks = BLOCKS.map(([a, b, c, d]) => [today(a, b, now), today(c, d, now)]);
@@ -29,8 +35,7 @@ export function base(now = new Date()) {
   const done = blocks.reduce((h, [s, e]) => h + Math.max(0, Math.min(now, e) - s) / 3600000, 0);
   const water = +(seasonal(now) + 0.3).toFixed(1);
   const days = (n, f) => Array.from({ length: n }, (_, i) => { const d = new Date(now); d.setDate(d.getDate() - i - 1); return f(dayKey(d), i); }).join(", ");
-  const nums = Object.fromEntries(Object.entries(NUMBERS).map(([k, [v, min, max, step, unit]]) =>
-    [k, { s: v, a: { min, max, step, mode: "box", ...(unit ? { unit_of_measurement: unit } : {}) } }]));
+  const nums = Object.fromEntries(Object.keys(NUMBERS).map((k) => [k, num(k)]));
   const nextBoost = new Date(Math.ceil(now / 1800000) * 1800000);
   return {
     ...nums,
@@ -134,9 +139,9 @@ export const SCENARIOS = [
     states: { firmware: null, checkUpdate: null, cancelUpdate: null, autoUpdate: null, updateInterval: null, updateStatus: null,
       latitude: null, longitude: null, timezone: null, timezoneName: null, clock: null, planHistory: null, uptime: null, chipTemp: null,
       fillEnabled: null, fillAlarmAfter: null, fillRunning: null, fillTooLong: null, fillAck: null, fillAcked: null } },
-  // Calibrated probes (1.18.0): the offset under the reading, the pad's at 0 says nothing.
-  { id: "probe-offsets", name: "Sondes étalonnées", note: "Décalage +0,5 °C sur le bassin, −1,2 °C dehors, 0 au local technique", tab: "settings",
-    states: { poolOffset: "0.5", outdoorOffset: "-1.2" } },
+  // Calibrated probes (1.18.0): a slider under each reading, its line says what the probe itself reads.
+  { id: "probe-offsets", name: "Sondes étalonnées", note: "Curseurs de décalage : +0,5 °C sur le bassin, −1,2 °C dehors, 0 au local technique", tab: "settings",
+    states: { poolOffset: num("poolOffset", 0.5), outdoorOffset: num("outdoorOffset", -1.2) } },
   { id: "no-stats", name: "Pas encore de statistiques", note: "Le recorder n'a rien compilé : graphiques vides", recorder: "empty" },
   { id: "no-meter", name: "Sans compteur d'eau", note: "Pas d'entité de volume : pas de section remplissage",
     states: { flow: null, volume: null, fillEnabled: null, fillAlarmAfter: null, fillRunning: null, fillTooLong: null, fillAck: null, fillAcked: null } },

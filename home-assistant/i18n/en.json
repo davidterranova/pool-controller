@@ -351,7 +351,11 @@
         "button": "Re-read",
         "ok": "Probes re-read"
       },
-      "probe_offset": "Offset {offset} °C (calibration)"
+      "probe_offset": {
+        "label": "Offset",
+        "aria": "{probe}: offset, in °C",
+        "raw": "The probe reads {raw}"
+      }
     },
     "sect": {
       "pulses": "Pulses · immediate",

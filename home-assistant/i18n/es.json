@@ -351,7 +351,11 @@
         "button": "Volver a leer",
         "ok": "Sondas releídas"
       },
-      "probe_offset": "Compensación {offset} °C (calibración)"
+      "probe_offset": {
+        "label": "Compensación",
+        "aria": "{probe}: compensación, en °C",
+        "raw": "La sonda mide {raw}"
+      }
     },
     "sect": {
       "pulses": "Pulsos · inmediato",

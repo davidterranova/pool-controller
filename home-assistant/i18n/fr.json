@@ -351,7 +351,11 @@
         "button": "Relire",
         "ok": "Sondes relues"
       },
-      "probe_offset": "Décalage {offset} °C (étalonnage)"
+      "probe_offset": {
+        "label": "Décalage",
+        "aria": "{probe} : décalage, en °C",
+        "raw": "La sonde lit {raw}"
+      }
     },
     "sect": {
       "pulses": "Impulsions · immédiat",
