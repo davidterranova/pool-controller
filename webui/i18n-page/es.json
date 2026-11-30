@@ -65,8 +65,7 @@
       "title": "Sol y hora local"
     },
     "probes": {
-      "title": "Función de cada sonda",
-      "offsets_title": "Calibración"
+      "title": "Función y compensación de cada sonda"
     },
     "wifi": {
       "connection": "Conexión",
@@ -268,13 +267,11 @@
         "other": "Se encontraron {count} sondas"
       },
       "found_none": "No se encontró ninguna sonda",
-      "offset_hint": "Mueve el control deslizante hasta que la lectura coincida con un termómetro de referencia: hacia la derecha si la sonda mide de menos. La compensación sigue con la sonda, aunque cambie de función.",
-      "offset_none": "Primero asigna una función a una sonda: su compensación se ajusta aquí.",
+      "offset_hint": "Para calibrar una sonda, mueve su control deslizante hasta que su lectura coincida con la de un termómetro de referencia: hacia la derecha si la sonda mide de menos. La compensación se queda con la sonda, aunque cambie de función.",
       "offset_aria": "Compensación de la sonda {role}, en °C",
       "offset_down": "Reducir la compensación en {step} °C",
       "offset_up": "Aumentar la compensación en {step} °C",
-      "offset_raw": "Sonda {raw}",
-      "offset_shown": "Sonda {raw}; se muestra {shown}",
+      "offset_shows": "El controlador muestra {shown}",
       "offset_set": "Compensación de la sonda {role}: {offset} °C",
       "pad": "Cuarto técnico"
     },

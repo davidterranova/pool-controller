@@ -113,14 +113,10 @@
         <!-- Sondes, then Position below (setup.js, device-settings.yaml): the wizard's steps 4 and 3, at hand -->
         <div class="stack" id="probeStack" hidden>
           <h2 class="heading" data-icon="thermometer-lines"><span data-i18n="card.sec.probes">Probes</span></h2>
+          <!-- Each detected probe: its reading, its role and, once it has one, its offset (setup.js, probesHTML) -->
           <div class="card">
-            <h2 data-icon="thermometer"><span data-i18n="page.probes.title">Each probe's role</span></h2>
+            <h2 data-icon="thermometer"><span data-i18n="page.probes.title">Each probe's role and offset</span></h2>
             <div class="body" id="probeBody"></div>
-          </div>
-          <!-- Calibration (setup.js): each role's offset, once the role has a probe -->
-          <div class="card" id="offsetCard" hidden>
-            <h2 data-icon="tune-vertical"><span data-i18n="page.probes.offsets_title">Calibration</span></h2>
-            <div class="body" id="offsetBody"></div>
           </div>
         </div>
         <!-- Compteur d'eau (setup.js, fill-meter.yaml): the meter on the fill line, its test and its alarm -->
