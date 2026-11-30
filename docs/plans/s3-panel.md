@@ -220,6 +220,12 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
 - **Wi-Fi power save off** for every build (main, 1.17.1, #95): pings from 50–330 ms down to 4–23 ms.
 - **The three probes read apart side by side**, within what DS18B20 clones allow: a per-probe offset is under « Later ».
 
+**2026-11-30: the panel's layout follows the design note's mock**
+- S4 had drawn a light theme with the mode card across the top. The panel now draws the mock of the 2026-11-21 design note (`pool-local-panel.html`, « The touch panel »): dark, the bar with the panel's name and the time, the mode card full height on the left (« Pump », the mode in large type, its line, Change; an amber edge while a speed is forced), the tiles in two columns with Fill this month across, and the sheet's hint in amber.
+- Where the mock left a gap: the badges take the bar's place of the panel's name; without Fill Meter, the three probes' tiles go across, one per row; Status keeps its rows and QR code, with Back at the bottom right like Apply.
+- The mode card's line names the plan (« Plan: Medium until 16:00 ») as the card does, not the mock's « Schedule »; the sheet's hint speaks in Auto too (« The plan and freeze protection decide the speed. ») and for Off for a while.
+- Durations keep their number and unit together (non-breaking spaces), so « 1 h 12 min » never splits across lines.
+
 ## Open questions (each settled in its WP, then moved to Decisions)
 
 - One manifest with both builds, or one per target (S12), with S1's finding (c).
@@ -319,9 +325,9 @@ Names are English and never renamed once published. Every global's NVS key is th
 **The panel's screens**
 - **Home:**
   - A status bar: the time, Wi-Fi, and badges for freeze protection, the fill alarm and no Wi-Fi, taken from the firmware's codes.
-  - The mode card:
-    - in Auto, the speed now and the next change (« Medium until 16:00 »);
-    - in manual, the speed and the time left (« High · 1 h 12 min left · Auto at 15:32 », or « no time limit »).
+  - The mode card, full height on the left (the 2026-11-30 Decisions entry): « Pump » and the mode in large type, then
+    - in Auto, the plan's speed now and the next change (« Plan: Medium until 16:00 »);
+    - in manual, an amber edge and the time left (« Manual · 1 h 12 min left · back to Auto at 15:32 », or « Manual, no time limit. Ends on Auto or a restart. »).
   - **Change** opens the sheet.
   - Five tiles: Water, Equipment pad, Outdoor, Fill today, Fill this month. The fill tiles are hidden while Fill Meter is off. A tile with no reading shows « — », as in phase 1.
   - Tapping the status bar opens Status.
