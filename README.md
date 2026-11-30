@@ -475,8 +475,8 @@ included, on the step it was on. Its texts are bundled into the firmware
   7 days (hours filtered, pool min/max).
 - **Controller settings** (« Réglages contrôleur », `#reglages-controleur`): a Wi-Fi section (see
   below: the connection and its statistics, and a way to join a network;
-  only when the device has those entities), Position, « Probes » (« Sondes »: each probe's role, then « Calibration »
-  (« Étalonnage »), a slider per role, with − / +, for its probe's offset, what the probe reads and what is shown), « Water meter » (« Compteur d'eau »)
+  only when the device has those entities), Position, « Probes » (« Sondes »: each probe, what it reads and its role; under a probe that has one, a slider with − / + for
+  its offset, and what the controller shows), « Water meter » (« Compteur d'eau »)
   (the fill meter on or off, its pulse test, its last pulse and « Alarm after » (« Alarme après »); the setup wizard asks the same in its « Probes » (« Sondes ») step), a Firmware
   one (the version it runs, ESPHome's, and its updates: « Check » (« Vérifier »),
   « Install » (« Installer »), as in the card's « Controller settings » (« Réglages contrôleur »)), « Access » (« Accès »), Home

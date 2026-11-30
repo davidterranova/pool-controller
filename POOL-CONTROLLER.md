@@ -388,8 +388,8 @@ network) and kept in its NVS, which a firmware update never touches.
   probes kept, calibrating a new one makes a probe that has no role forget
   its offset, and the log names it. A role with no probe has nothing to
   calibrate. Set it with a slider on the controller's
-  page, « Controller settings » › « Probes » › « Calibration » (« Réglages
-  contrôleur » › « Sondes » › « Étalonnage », with − / + by a tenth), in the
+  page, in « Controller settings » › « Probes » (« Réglages contrôleur » ›
+  « Sondes »), under each probe that has a role, with − / + by a tenth; in the
   card's « Settings » › « Probes » (« Réglages » › « Sondes ») under each
   reading, or on Home Assistant's device page.
 - **Factory Reset** — forgets the page and OTA passwords, the page's login

@@ -65,8 +65,7 @@
       "title": "Soleil et heure locale"
     },
     "probes": {
-      "title": "Rôle de chaque sonde",
-      "offsets_title": "Étalonnage"
+      "title": "Rôle et décalage de chaque sonde"
     },
     "wifi": {
       "connection": "Connexion",
@@ -284,13 +283,11 @@
         "other": "{count} sondes trouvées"
       },
       "found_none": "Aucune sonde trouvée",
-      "offset_hint": "Déplacez le curseur jusqu'à ce que la mesure corresponde à un thermomètre de référence : vers la droite si la sonde lit trop bas. Le décalage reste attaché à la sonde, même si elle change de rôle.",
-      "offset_none": "Attribuez d'abord un rôle à une sonde : son décalage se règle ici.",
+      "offset_hint": "Pour étalonner une sonde, déplacez son curseur jusqu'à ce que sa mesure corresponde à celle d'un thermomètre de référence : vers la droite si la sonde mesure trop bas. Le décalage reste attaché à la sonde, même quand elle change de rôle.",
       "offset_aria": "Décalage de la sonde {role}, en °C",
       "offset_down": "Diminuer le décalage de {step} °C",
       "offset_up": "Augmenter le décalage de {step} °C",
-      "offset_raw": "Sonde {raw}",
-      "offset_shown": "Sonde {raw}, affiché {shown}",
+      "offset_shows": "Le contrôleur affiche {shown}",
       "offset_set": "Décalage de la sonde {role} : {offset} °C",
       "pad": "Local technique"
     },

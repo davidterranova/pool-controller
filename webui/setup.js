@@ -6,7 +6,7 @@
  *     Wi-Fi → position and time zone → probes → Home Assistant, one step per missing item, opened at
  *     the first one. A step is done when Setup State no longer lists its item, so a page reopened
  *     after joining the home network, or after a factory reset, resumes where it should.
- *   - The Réglages contrôleur tab gains Position and Sondes (the same forms, and Étalonnage: a slider per role for its probe's offset), Compteur d'eau, and Accès (the passwords,
+ *   - The Réglages contrôleur tab gains Position and Sondes (the same forms, and under each probe that has a role, a slider for its offset), Compteur d'eau, and Accès (the passwords,
  *     logging out this browser or every one), Home Assistant and Réinitialiser.
  *   - A new Page Password ends every login session (docs/plans/page-login.md), this page's too: the page logs in
  *     again with it at once (login.js), in the wizard as in Accès.
@@ -245,19 +245,27 @@ export function mountSetup({ hass, E, login, ui }) {
 
   /* ------------------------------------------------------------ probes */
 
-  function probesHTML() {
+  /**
+   * Each detected probe: its reading, its role and, with `calibrate` (« Probes » in Controller settings, not the
+   * wizard), the offset slider of a probe that has a role (offsetHTML).
+   */
+  function probesHTML(calibrate = false) {
     if (scanning()) return `<div class="scan"><span class="ic">${icon("magnify-scan")}</span>${t("setup.probes.scanning")}</div>`;
     const list = probes(), roleOf = (address) => ROLES.find((r) => roleAddress(r.key) === address);
+    let sliders = 0;
     const rows = list.map(({ address }) => {
       const r = roleOf(address), a = esc(address);
+      const off = calibrate && r && st(E[r.offset]) ? offsetHTML(r) : "";
+      if (off) sliders++;
       return `<div class="probe${r ? " has" : ""}"><span class="ic">${icon("thermometer")}</span>
         <span><span class="t num" data-ptemp="${a}"></span><span class="trend" data-ptrend="${a}"></span><small class="mono">${a}</small></span>
         <select data-probe="${a}" aria-label="${t("setup.probes.role_of", { address: a })}"><option value="">${t("setup.probes.unused")}</option>
-          ${ROLES.map((x) => `<option value="${x.key}"${r === x ? " selected" : ""}>${t(x.label)}</option>`).join("")}</select></div>`;
+          ${ROLES.map((x) => `<option value="${x.key}"${r === x ? " selected" : ""}>${t(x.label)}</option>`).join("")}</select>${off}</div>`;
     }).join("");
     return (list.length ? `<div class="probes">${rows}</div>` : `<p class="hint">${t("setup.probes.none")}</p>`)
-      + `<p class="hint">${t("setup.probes.hint", { pool: `<b>${t("card.read.pool")}</b>` })}</p>
-      <div class="rowbtns">${lineBtn("rescan", "magnify", t("setup.probes.rescan"))}</div>`;
+      + `<p class="hint">${t("setup.probes.hint", { pool: `<b>${t("card.read.pool")}</b>` })}</p>`
+      + (sliders ? `<p class="hint">${t("setup.probes.offset_hint")}</p>` : "")
+      + `<div class="rowbtns">${lineBtn("rescan", "magnify", t("setup.probes.rescan"))}</div>`;
   }
   function recordReadings() {
     const textNow = s(E.detectedProbes) || "";
@@ -288,29 +296,24 @@ export function mountSetup({ hass, E, login, ui }) {
   /** Per role, until when the slider is the user's: pushed states don't move it under the finger, nor before the echo. */
   const offsetEditing = {};
   /**
-   * Each role's offset: a slider, and − / + by a tenth (a slider's tenth is hard to hit on a phone). The controller keeps
-   * it by probe, so a probe keeps its offset when it changes roles. Values and live lines are patched (patchOffsets),
-   * never drawn here: a state pushed while the slider moves doesn't redraw it.
+   * The offset of the probe that has role r, under that probe's row: a slider, and − / + by a tenth (a slider's tenth
+   * is hard to hit on a phone). The slider sets the role's Probe Offset; the controller keeps it by probe, so a probe
+   * keeps its offset when it changes roles. Values and lines are patched (patchOffsets), never drawn here: a state
+   * pushed while the slider moves doesn't redraw it.
    */
-  function offsetsHTML() {
-    const { min, max, step } = PROBE_OFFSET;
-    const rows = calibrated().map((r) => {
-      const aria = t("setup.probes.offset_aria", { role: t(r.label) });
-      return `<div class="erow offset" data-orole="${r.key}"><span class="ic">${icon(r.icon)}</span>
-        <span class="name"><span>${t(r.short || r.label)}</span><small data-poff="${r.key}"></small></span>
-        <span class="ctl"><button type="button" class="btn nudge" data-act="offset-step" data-dir="-1" aria-label="${t("setup.probes.offset_down", { step: offsetTxt(step).replace("+", "") })}">\u2212</button>
-        <input type="range" data-off="${r.key}" min="${min}" max="${max}" step="${step}" value="0" aria-label="${aria}">
-        <button type="button" class="btn nudge" data-act="offset-step" data-dir="1" aria-label="${t("setup.probes.offset_up", { step: offsetTxt(step).replace("+", "") })}">+</button>
-        <span class="v num" data-oval="${r.key}"></span></span></div>`;
-    }).join("");
-    return rows ? `${rows}<p class="hint">${t("setup.probes.offset_hint")}</p>` : `<p class="hint">${t("setup.probes.offset_none")}</p>`;
+  function offsetHTML(r) {
+    const { min, max, step } = PROBE_OFFSET, by = offsetTxt(step).replace("+", "");
+    return `<div class="poff erow offset" data-orole="${r.key}">
+        <span class="name"><span>${t("card.row.probe_offset.label")}</span></span>
+        <span class="ctl"><button type="button" class="btn nudge" data-act="offset-step" data-dir="-1" aria-label="${t("setup.probes.offset_down", { step: by })}">\u2212</button>
+        <input type="range" data-off="${r.key}" min="${min}" max="${max}" step="${step}" value="0" aria-label="${t("setup.probes.offset_aria", { role: t(r.label) })}">
+        <button type="button" class="btn nudge" data-act="offset-step" data-dir="1" aria-label="${t("setup.probes.offset_up", { step: by })}">+</button>
+        <span class="v num" data-oval="${r.key}"></span></span><small class="pshow" data-poff="${r.key}"></small></div>`;
   }
-  /** What each role's probe reads (Detected Probes, raw) and, with an offset, what the controller shows. */
+  /** With an offset, what the controller shows for the probe of role r (its raw reading is on the probe's row). */
   function offsetLine(r, off) {
     const raw = probes().find((p) => p.address === roleAddress(r.key))?.celsius;
-    const deg = (v) => `${fmt1(v)} °C`;
-    if (!Number.isFinite(raw)) return t("setup.probes.no_answer");
-    return off ? t("setup.probes.offset_shown", { raw: deg(raw), shown: deg(raw + off) }) : t("setup.probes.offset_raw", { raw: deg(raw) });
+    return off && Number.isFinite(raw) ? t("setup.probes.offset_shows", { shown: `${fmt1(raw + off)} °C` }) : "";
   }
   /** The sliders, their values and lines from the controller's states, but for a slider being moved. */
   function patchOffsets() {
@@ -639,9 +642,7 @@ export function mountSetup({ hass, E, login, ui }) {
     const sections = [["posStack", E.latitude], ["probeStack", E.detectedProbes], ["fillStack", E.fillEnabled], ["accStack", E.pagePassword], ["haStack", E.apiKey], ["restartStack", E.restart], ["resetStack", E.factoryReset]];
     for (const [id, entity] of sections) $(id).hidden = !st(entity);
     if (st(E.latitude)) paint($("posBody"), `${posForm(true)}<p class="posnote">${t("setup.pos.from_ha")}</p>`);
-    if (st(E.detectedProbes)) paint($("probeBody"), probesHTML());
-    $("offsetCard").hidden = !st(E.poolOffset); // a firmware from before the offsets (1.18.0)
-    if (st(E.poolOffset)) paint($("offsetBody"), offsetsHTML());
+    if (st(E.detectedProbes)) paint($("probeBody"), probesHTML(true));
     if (hasFill()) { paint($("fillBody"), fillBody()); paint($("fillAlarm"), fillAlarm()); }
     if (st(E.pagePassword)) paint($("accBody"), accBody());
     if (st(E.apiKey)) paint($("haBody"), haBody());
