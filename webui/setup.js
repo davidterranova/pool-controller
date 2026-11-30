@@ -6,7 +6,7 @@
  *     Wi-Fi → position and time zone → probes → Home Assistant, one step per missing item, opened at
  *     the first one. A step is done when Setup State no longer lists its item, so a page reopened
  *     after joining the home network, or after a factory reset, resumes where it should.
- *   - The Réglages contrôleur tab gains Position and Sondes (the same forms, and Étalonnage: each role's offset), Compteur d'eau, and Accès (the passwords,
+ *   - The Réglages contrôleur tab gains Position and Sondes (the same forms, and Étalonnage: a slider per role for its probe's offset), Compteur d'eau, and Accès (the passwords,
  *     logging out this browser or every one), Home Assistant and Réinitialiser.
  *   - A new Page Password ends every login session (docs/plans/page-login.md), this page's too: the page logs in
  *     again with it at once (login.js), in the wizard as in Accès.
@@ -24,7 +24,7 @@
 import {
   SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, shortAddress, probeTrend,
   passwordProblem, validApiKey, parseDegrees, degreesInput, WAITING_FOR, sunTimes,
-  FILL_DETECT, FILL_ALARM, fillStatus, parseAlarmMinutes, lastPulse, PROBE_OFFSET, parseOffset,
+  FILL_DETECT, FILL_ALARM, fillStatus, parseAlarmMinutes, lastPulse, PROBE_OFFSET, nudgeOffset,
 } from "./setup-model.js";
 import { TIMEZONES, posixOf, validPosix, validZoneName, browserZone, clockIn } from "./timezones.js";
 import { t, fmt, andList, onLang } from "./page-i18n.js";
@@ -106,9 +106,7 @@ export function mountSetup({ hass, E, login, ui }) {
   /** Sets a host's HTML only when it changed, so forms keep what's typed and selects stay open. */
   function paint(host, html) {
     if (host._html === html) return false;
-    // only what was typed: a value the page wrote is written again in the new language (« 0,5 », not « 0.5 »)
-    const typed = relabel ? [...host.querySelectorAll("form [name]")].filter((el) => el.value !== el.defaultValue)
-      .map((el) => [el.form?.dataset.form, el.name, el.value]) : [];
+    const typed = relabel ? [...host.querySelectorAll("form [name]")].map((el) => [el.form?.dataset.form, el.name, el.value]) : [];
     host.innerHTML = html;
     host._html = html;
     for (const [form, name, value] of typed) {
@@ -285,46 +283,78 @@ export function mountSetup({ hass, E, login, ui }) {
   const offsetTxt = (v) => fmt().number(v, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero", useGrouping: false });
   /** The roles that have a probe, on a firmware with their offset: only those can be calibrated. */
   const calibrated = () => ROLES.filter((r) => st(E[r.offset]) && roleAddress(r.key));
+  /** Per role, until when the slider is the user's: pushed states don't move it under the finger, nor before the echo. */
+  const offsetEditing = {};
   /**
-   * Each role's offset, typed in a box (a slider is too coarse for a tenth over ±5 °C); its live line is patched. Each
-   * input has its own name: a change of language puts back what was typed by form and name (paint).
+   * Each role's offset: a slider, and − / + by a tenth (a slider's tenth is hard to hit on a phone). The controller keeps
+   * it by probe, so a probe keeps its offset when it changes roles. Values and live lines are patched (patchOffsets),
+   * never drawn here: a state pushed while the slider moves doesn't redraw it.
    */
   function offsetsHTML() {
+    const { min, max, step } = PROBE_OFFSET;
     const rows = calibrated().map((r) => {
-      const v = n(E[r.offset]);
-      return `<form data-form="offset" data-role="${r.key}" autocomplete="off"><div class="erow"><span class="ic">${icon(r.icon)}</span>
+      const aria = t("setup.probes.offset_aria", { role: t(r.label) });
+      return `<div class="erow offset" data-orole="${r.key}"><span class="ic">${icon(r.icon)}</span>
         <span class="name"><span>${t(r.short || r.label)}</span><small data-poff="${r.key}"></small></span>
-        <span class="ctl num-in"><input name="off_${r.key}" value="${Number.isFinite(v) ? offsetTxt(v) : ""}" aria-label="${t("setup.probes.offset_aria", { role: t(r.label) })}"><span>°C</span>
-        <button class="btn">OK</button></span></div></form>`;
+        <span class="ctl"><button type="button" class="btn nudge" data-act="offset-step" data-dir="-1" aria-label="${t("setup.probes.offset_down", { step: offsetTxt(step).replace("+", "") })}">\u2212</button>
+        <input type="range" data-off="${r.key}" min="${min}" max="${max}" step="${step}" value="0" aria-label="${aria}">
+        <button type="button" class="btn nudge" data-act="offset-step" data-dir="1" aria-label="${t("setup.probes.offset_up", { step: offsetTxt(step).replace("+", "") })}">+</button>
+        <span class="v num" data-oval="${r.key}"></span></span></div>`;
     }).join("");
-    return rows ? `${rows}<p class="hint">${t("setup.probes.offset_hint", { example: offsetTxt(0.5) })}</p>` : `<p class="hint">${t("setup.probes.offset_none")}</p>`;
+    return rows ? `${rows}<p class="hint">${t("setup.probes.offset_hint")}</p>` : `<p class="hint">${t("setup.probes.offset_none")}</p>`;
   }
-  /** Under each role: what its probe reads (Detected Probes, raw) and, with an offset, what the controller shows. */
+  /** What each role's probe reads (Detected Probes, raw) and, with an offset, what the controller shows. */
+  function offsetLine(r, off) {
+    const raw = probes().find((p) => p.address === roleAddress(r.key))?.celsius;
+    const deg = (v) => `${fmt1(v)} °C`;
+    if (!Number.isFinite(raw)) return t("setup.probes.no_answer");
+    return off ? t("setup.probes.offset_shown", { raw: deg(raw), shown: deg(raw + off) }) : t("setup.probes.offset_raw", { raw: deg(raw) });
+  }
+  /** The sliders, their values and lines from the controller's states, but for a slider being moved. */
   function patchOffsets() {
-    const list = probes();
+    const now = Date.now();
     for (const r of calibrated()) {
-      const raw = list.find((p) => p.address === roleAddress(r.key))?.celsius, off = n(E[r.offset]);
-      const deg = (v) => `${fmt1(v)} °C`;
-      const line = !Number.isFinite(raw) ? t("setup.probes.no_answer")
-        : off ? t("setup.probes.offset_shown", { raw: deg(raw), shown: deg(raw + off) }) : t("setup.probes.offset_raw", { raw: deg(raw) });
-      document.querySelectorAll(`[data-poff="${r.key}"]`).forEach((el) => { if (el.textContent !== line) el.textContent = line; });
+      const input = document.querySelector(`input[data-off="${r.key}"]`);
+      if (!input) continue;
+      const editing = now < (offsetEditing[r.key] || 0);
+      const off = editing ? Number(input.value) : n(E[r.offset]);
+      if (!editing && Number.isFinite(off) && Number(input.value) !== off) input.value = off;
+      input.closest(".erow").classList.toggle("dirty", editing);
+      const val = Number.isFinite(off) ? `${offsetTxt(off)} °C` : "—", line = offsetLine(r, off || 0);
+      const out = document.querySelector(`[data-oval="${r.key}"]`), sub = document.querySelector(`[data-poff="${r.key}"]`);
+      if (out && out.textContent !== val) out.textContent = val;
+      if (sub && sub.textContent !== line) sub.textContent = line;
     }
   }
-  async function saveOffset(form) {
-    const role = ROLES.find((r) => r.key === form.dataset.role);
+  /** A slider moved: its value and line follow it; the controller gets it once let go (saveOffset). */
+  function previewOffset(input) {
+    offsetEditing[input.dataset.off] = Date.now() + 60000;
+    patchOffsets();
+  }
+  async function saveOffset(input) {
+    const role = ROLES.find((r) => r.key === input.dataset.off);
     if (!role) return;
-    const v = parseOffset(form.querySelector("input").value);
-    if (v === null) {
-      toast(t("setup.probes.offset_bad", { min: fmt().number(PROBE_OFFSET.min), max: fmt().number(PROBE_OFFSET.max) }), true);
-      return;
-    }
+    const v = Math.round(Number(input.value) * 10) / 10 || 0;
+    offsetEditing[role.key] = Date.now() + 4000; // until the controller's echo
+    patchOffsets();
     try {
       await hass.setNumber(E[role.offset], v);
     } catch (e) {
+      offsetEditing[role.key] = 0;
+      patchOffsets();
       refused(e);
       return;
     }
     toast(t("setup.probes.offset_set", { role: t(role.label), offset: offsetTxt(v) }));
+  }
+  /** − / +: a tenth of a degree, within the range, saved at once. */
+  function stepOffset(btn) {
+    const input = btn.closest(".erow")?.querySelector("input[data-off]");
+    if (!input) return;
+    const v = nudgeOffset(input.value, Number(btn.dataset.dir));
+    if (v === Number(input.value)) return;
+    input.value = v;
+    saveOffset(input);
   }
 
   /** One role per probe: the role that had this probe goes back to none, then the new one takes it. */
@@ -785,6 +815,7 @@ export function mountSetup({ hass, E, login, ui }) {
     if (!b || b.disabled) return;
     const inWizard = !!b.closest("#wizard"); // now: an await below may repaint the button away
     switch (b.dataset.act) {
+      case "offset-step": return stepOffset(b);
       case "wz-next": return wzNext();
       case "wz-back": return go(wz.step - 1);
       case "wz-goto": return go(Number(b.dataset.step));
@@ -849,10 +880,6 @@ export function mountSetup({ hass, E, login, ui }) {
       await saveFillAlarm(form);
       return render();
     }
-    if (kind === "offset") {
-      await saveOffset(form);
-      return render();
-    }
     if (kind === "pw") {
       const page = form.dataset.kind === "page";
       if (await savePassword(form)) toast(t(page ? "setup.pw.page_changed" : "setup.pw.ota_changed"));
@@ -865,6 +892,8 @@ export function mountSetup({ hass, E, login, ui }) {
     render();
   }
   async function onChange(ev) {
+    const off = ev.target.closest?.("input[data-off]");
+    if (off) return saveOffset(off);
     const sel = ev.target.closest?.("select[data-probe]");
     if (!sel) return;
     await setRole(sel.dataset.probe, sel.value);
@@ -874,6 +903,8 @@ export function mountSetup({ hass, E, login, ui }) {
   document.addEventListener("submit", onSubmit);
   document.addEventListener("change", onChange);
   document.addEventListener("input", (ev) => {
+    const off = ev.target.closest?.("input[data-off]");
+    if (off) return previewOffset(off);
     const form = ev.target.closest?.('form[data-form="pos"]');
     if (form) posHints(form);
   });

@@ -268,12 +268,13 @@
         "other": "{count} probes found"
       },
       "found_none": "No probe found",
-      "offset_hint": "The offset is added to the probe's reading, to match a reference thermometer: {example} if the probe reads half a degree low. It goes back to 0 when the role gets another probe.",
+      "offset_hint": "Move the slider until the reading matches a reference thermometer: to the right if the probe reads low. The offset stays with the probe, even when it gets another role.",
       "offset_none": "Give a probe a role first: its offset is set here.",
       "offset_aria": "{role} probe offset, in °C",
+      "offset_down": "Lower the offset by {step} °C",
+      "offset_up": "Raise the offset by {step} °C",
       "offset_raw": "Probe {raw}",
       "offset_shown": "Probe {raw}, shown {shown}",
-      "offset_bad": "The offset must be between {min} and {max} °C.",
       "offset_set": "{role} probe offset: {offset} °C",
       "pad": "Equipment pad"
     },

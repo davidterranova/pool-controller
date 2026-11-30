@@ -142,18 +142,14 @@ export function parseAlarmMinutes(text) {
   return Math.round(v / FILL_ALARM.step) * FILL_ALARM.step;
 }
 
-/** Pool/Pad/Outdoor Probe Offset's range and step (device-settings.yaml), in °C. */
+/** Pool/Pad/Outdoor Probe Offset's range and step (device-settings.yaml), in °C: the page's sliders. */
 export const PROBE_OFFSET = { min: -5, max: 5, step: 0.1 };
 
-/**
- * A typed probe offset -> °C to the tenth, or null when it isn't a number in PROBE_OFFSET's range. Takes « 0,5 »,
- * « +0.5 », « -1 », « −1,2 » (a typographic minus, as some languages write it) and a trailing « °C ».
- */
-export function parseOffset(text) {
-  const t = String(text ?? "").replace(/\s/g, "").replace(/°c?$/i, "").replace("\u2212", "-").replace(",", ".");
-  if (!/^[+-]?\d+(\.\d*)?$|^[+-]?\.\d+$/.test(t)) return null;
-  const v = Math.round(Number(t) * 10) / 10;
-  return v < PROBE_OFFSET.min || v > PROBE_OFFSET.max ? null : v === 0 ? 0 : v;
+/** A probe offset moved by `steps` tenths (− / +), kept to the tenth and within PROBE_OFFSET's range; never « −0 ». */
+export function nudgeOffset(value, steps) {
+  const { min, max, step } = PROBE_OFFSET;
+  const v = Math.round(((Number(value) || 0) + steps * step) * 10) / 10;
+  return Math.min(max, Math.max(min, v)) || 0;
 }
 
 /**
