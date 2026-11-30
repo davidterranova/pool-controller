@@ -9,8 +9,8 @@
 //   PANEL_THEME      dark or light (Panel Theme; default: dark)
 //   PANEL_SLEEP_S    Panel Sleep After, in seconds, set past the number's 15 s minimum so a flow sleeps quickly
 //   PANEL_LEFT_S     seconds left on the scenario's override, so a flow sees it expire
-// Once drawn, it logs every label on the screen (`[preview] label: …`), then `[preview] ready`: shoot.py takes the
-// screenshot then, and its check reads the labels.
+// Once drawn, it logs every label on the screen (`[preview] label: …`), an error for two labels that overlap, then
+// `[preview] ready`: shoot.py takes the screenshot then, and its check reads the labels.
 //
 // Commands, one per line on the program's stdin (shoot.py's flows): `dump` (the labels again, then `dumped`),
 // `auto` (the Auto button: pressed, released), `lang <code>` (Panel Language), `theme <code>` (Panel Theme).
@@ -22,6 +22,7 @@
 #include <cstring>
 #include <fcntl.h>
 #include <string>
+#include <vector>
 #include <unistd.h>
 
 #include "esphome/core/log.h"
@@ -95,8 +96,31 @@ inline void dump_labels(lv_obj_t *obj) {
 }
 
 /// The screen's labels, then `ready` (or `then`).
+/// Logs an error (which fails the check) for two labels of one container whose drawn text overlaps: a text too long
+/// for its place wraps onto the next one (« Moyenne » at 32 px in the mode card did).
+inline void check_overlaps(lv_obj_t *obj) {
+  std::vector<lv_obj_t *> labels;
+  for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
+    lv_obj_t *child = lv_obj_get_child(obj, (int32_t) i);
+    if (lv_obj_is_hidden(child))
+      continue;
+    if (lv_obj_check_type(child, &lv_label_class) && lv_label_get_text(child)[0] != '\0')
+      labels.push_back(child);
+    check_overlaps(child);
+  }
+  for (size_t a = 0; a < labels.size(); a++)
+    for (size_t b = a + 1; b < labels.size(); b++) {
+      lv_area_t x, y;
+      lv_obj_get_coords(labels[a], &x);
+      lv_obj_get_coords(labels[b], &y);
+      if (x.x1 <= y.x2 && y.x1 <= x.x2 && x.y1 <= y.y2 && y.y1 <= x.y2)
+        ESP_LOGE(TAG, "labels overlap: « %s » and « %s »", lv_label_get_text(labels[a]), lv_label_get_text(labels[b]));
+    }
+}
+
 inline void dump(const char *then = "ready") {
   dump_labels(lv_screen_active());
+  check_overlaps(lv_screen_active());
   ESP_LOGI(TAG, "%s", then);
 }
 
