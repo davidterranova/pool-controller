@@ -160,6 +160,15 @@
         "one": "{count} ligne",
         "other": "{count} lignes"
       }
+    },
+    "ctl": {
+      "tabs": "Sections des réglages du contrôleur",
+      "tab": {
+        "general": "Général",
+        "probes": "Sondes",
+        "security": "Sécurité",
+        "system": "Système"
+      }
     }
   },
   "login": {

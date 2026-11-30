@@ -160,6 +160,15 @@
         "one": "{count} line",
         "other": "{count} lines"
       }
+    },
+    "ctl": {
+      "tabs": "Controller settings sections",
+      "tab": {
+        "general": "General",
+        "probes": "Probes",
+        "security": "Security",
+        "system": "System"
+      }
     }
   },
   "login": {
