@@ -95,7 +95,8 @@
  *
  * « Réglages » and « Réglages contrôleur »: between them, every control the controller has, as on its own page, so
  * the pop-up needs no dashboard behind it. « Réglages », read in this order: today's plan with « Recalculer », the
- * probes with « Relire » (a tap on one opens Home Assistant's more-info, its history), « Filtration et hors gel »
+ * probes with « Relire » (a tap on one opens Home Assistant's more-info, its history; under each, a slider for its
+ * probe's offset), « Filtration et hors gel »
  * (the same rows as `variant: settings`), then the last 7 days of filtration against the plan (Daily History, each day's plan from Daily Plan History).
  * « Réglages contrôleur »: « Position », the controller's latitude, longitude and time zone, and « Utiliser la
  * position et le fuseau de Home Assistant », which writes hass.config's, rounded to 0.01°, the zone as its IANA name
@@ -204,6 +205,10 @@ const DEFAULT_ENTITIES = {
   padMin: "sensor.pool_controller_equipment_pad_min_today",
   padMax: "sensor.pool_controller_equipment_pad_max_today",
   padHistory: "sensor.pool_controller_daily_equipment_pad_history",
+  // Each probe's calibration (1.18.0), °C added to its readings: a slider under its reading in « Réglages » › Sondes
+  poolOffset: "number.pool_controller_pool_probe_offset",
+  padOffset: "number.pool_controller_pad_probe_offset",
+  outdoorOffset: "number.pool_controller_outdoor_probe_offset",
   autoUpdate: "switch.pool_controller_auto_update",
   updateInterval: "select.pool_controller_update_check_interval",
   updateStatus: "sensor.pool_controller_update_status",
@@ -316,13 +321,17 @@ const PLAN_ROWS = [
 ];
 /**
  * Panel, tab « Réglages » › Sondes: the probes, as the device page's Capteurs internes › Capteurs. `more`: a tap opens
- * Home Assistant's more-info for that sensor, with its history.
+ * Home Assistant's more-info for that sensor, with its history. `offset`: under a probe, the slider of its Probe Offset
+ * (°C added to its readings, kept by the controller with the probe whatever its role), shown while the probe reads.
  */
 const PROBE_ROWS = [
   { key: "water", icon: "thermometer-water", val: degC("water"), more: true,
     sub: (c) => c._t(c._commanded() === "Off" ? "card.row.water.off" : "card.row.water.on") },
+  { key: "poolOffset", offset: "water", icon: "thermometer-plus" },
   { key: "pad", icon: "home-thermometer-outline", val: degC("pad"), more: true },
+  { key: "padOffset", offset: "pad", icon: "thermometer-plus" },
   { key: "outdoor", icon: "weather-partly-cloudy", val: degC("outdoor"), more: true },
+  { key: "outdoorOffset", offset: "outdoor", icon: "thermometer-plus" },
   { key: "updateTemps", icon: "thermometer", button: true },
 ];
 
@@ -2121,7 +2130,7 @@ class PiscineCard extends HTMLElement {
   _numTxt(key, v) {
     if (!isSet(v) || !Number.isFinite(+v)) return "—";
     const step = String(this._attr(key, "step") ?? 1), dec = step.includes(".") ? step.split(".")[1].length : 0;
-    const sign = key === "offset" && +v > 0 ? "+" : ""; // the duration adjustment goes both ways: +1 h, −1 h
+    const sign = (key === "offset" || key.endsWith("Offset")) && +v > 0 ? "+" : ""; // both ways: +1 h, −1 h; +0.5 °C, −0.5 °C
     return `${sign}${fmtN(+v, dec)} ${this._attr(key, "unit_of_measurement") || ""}`.trim();
   }
   _wireSettings() {
@@ -2144,8 +2153,24 @@ class PiscineCard extends HTMLElement {
    * The settings rows (SETTINGS) into #rows, with the pending banner's « Appliquer »: the variant and the panel's tab.
    * The panel's « Réglages » has a second host, #rows2, for the rows after « Appliquer » (its wide layout's right column).
    */
+  /** A number's slider row (r: {def, row, input, out, editing}): it wins over pushed states while it is moved, then until the controller's echo. */
+  _wireSlider(r, label) {
+    r.input.setAttribute("aria-label", label);
+    r.input.addEventListener("input", () => { r.editing = Date.now() + 60000; r.out.textContent = this._numTxt(r.def.key, r.input.value); r.row.classList.add("dirty"); });
+    r.input.addEventListener("change", () => {
+      r.editing = Date.now() + 4000;
+      this._hass.callService("number", "set_value", { entity_id: this._e[r.def.key], value: +r.input.value })
+        .catch((err) => { r.editing = 0; this._refused(err); })
+        .finally(() => { r.row.classList.remove("dirty"); this._update(); });
+    });
+  }
+  /** A slider row's range and value from its entity (e), but while it is the user's. */
+  _sliderState(r, e, now = Date.now()) {
+    const a = e.attributes;
+    r.input.min = a.min; r.input.max = a.max; r.input.step = a.step;
+    if (now > r.editing) { r.input.value = e.state; r.out.textContent = this._numTxt(r.def.key, e.state); r.row.classList.remove("dirty"); }
+  }
   _wireSettingRows() {
-    const refused = (err) => this._refused(err);
     const apply = (btn) => this._press(btn, "apply", this._t("card.applied"));
     this._$("applyNow").addEventListener("click", (ev) => apply(ev.currentTarget));
     const first = this._$("rows"), rest = this._$("rows2") || first;
@@ -2166,17 +2191,7 @@ class PiscineCard extends HTMLElement {
       if (def.sub) row.querySelector("small").textContent = this._t(`card.row.${def.key}.sub`);
       const r = { def, row, input: row.querySelector("input"), out: row.querySelector(".v"), btn: row.querySelector("button"), editing: 0, icon: null };
       if (r.btn) { r.btn.textContent = this._t(def.button); r.btn.addEventListener("click", () => apply(r.btn)); }
-      else {
-        r.input.setAttribute("aria-label", label);
-        // the slider wins over pushed states while it is moved, then until the controller's echo
-        r.input.addEventListener("input", () => { r.editing = Date.now() + 60000; r.out.textContent = this._numTxt(def.key, r.input.value); row.classList.add("dirty"); });
-        r.input.addEventListener("change", () => {
-          r.editing = Date.now() + 4000;
-          this._hass.callService("number", "set_value", { entity_id: this._e[def.key], value: +r.input.value })
-            .catch((err) => { r.editing = 0; refused(err); })
-            .finally(() => { row.classList.remove("dirty"); this._update(); });
-        });
-      }
+      else this._wireSlider(r, label);
       host.appendChild(row);
       this._setRows.push(r);
       if (sect) sect.rows.push(r);
@@ -2193,9 +2208,7 @@ class PiscineCard extends HTMLElement {
       const ic = e.attributes.icon || r.def.icon;
       if (r.icon !== ic) { r.row.querySelector(".ic").innerHTML = this._icon(ic); r.icon = ic; }
       if (r.btn) { r.btn.disabled = !pending; continue; }
-      const a = e.attributes;
-      r.input.min = a.min; r.input.max = a.max; r.input.step = a.step;
-      if (now > r.editing) { r.input.value = e.state; r.out.textContent = this._numTxt(r.def.key, e.state); r.row.classList.remove("dirty"); }
+      this._sliderState(r, e, now);
     }
     for (const sc of this._sects) sc.el.hidden = sc.rows.every((r) => r.row.hidden);
   }
@@ -2207,6 +2220,7 @@ class PiscineCard extends HTMLElement {
       let sect = null;
       for (const def of defs) {
         if (def.sect) { sect = document.createElement("div"); sect.className = "esect"; sect.textContent = this._t(def.sect); host.appendChild(sect); continue; }
+        if (def.offset) { this._paneRows.push(this._offsetRow(host, def, sect)); continue; }
         const row = document.createElement("div"); row.className = def.more ? "erow more" : "erow";
         row.innerHTML = `<span class="ic"></span><span class="name"><span></span><small></small></span>`
           + (def.button ? `<button class="btn"></button>` : `<span class="val num"></span>`)
@@ -2233,6 +2247,16 @@ class PiscineCard extends HTMLElement {
       if (b && !b.disabled) this._posFromHa(b);
     });
   }
+  /** Sondes: a probe's offset, as a settings slider under its reading; its line says what the probe itself reads. */
+  _offsetRow(host, def, sect) {
+    const row = document.createElement("div"); row.className = "erow offset";
+    row.innerHTML = `<span class="ic"></span><span class="name"><span></span><small></small></span><span class="ctl"><input type="range"><span class="v num"></span></span>`;
+    row.querySelector(".name span").textContent = this._t("card.row.probe_offset.label");
+    const r = { def, row, sect, input: row.querySelector("input"), out: row.querySelector(".v"), sub: row.querySelector("small"), editing: 0, icon: null };
+    this._wireSlider(r, this._t("card.row.probe_offset.aria", { probe: this._t(`card.row.${def.offset}.label`) }));
+    host.appendChild(row);
+    return r;
+  }
   /** « Réglages contrôleur » › Redémarrer: asks first (7 s to answer), then presses the controller's Restart. */
   _wireRestart() {
     const btn = this._$("restartBtn"), cf = this._$("restartCf");
@@ -2246,12 +2270,21 @@ class PiscineCard extends HTMLElement {
     this._$("restartYes").addEventListener("click", () => { ask(false); this._press(btn, "restart", this._t("card.restart.ok")); });
   }
   _renderSetPane() {
+    const now = Date.now();
     for (const r of this._paneRows) {
       const e = this._st(r.def.key);
-      r.row.hidden = !e;
+      // an offset only while its probe reads: a role with no probe has none to calibrate
+      r.row.hidden = !e || (r.def.offset && !Number.isFinite(this._n(r.def.offset)));
       if (r.row.hidden) continue;
       const ic = (e && e.attributes.icon) || r.def.icon;
       if (r.icon !== ic) { r.row.querySelector(".ic").innerHTML = this._icon(ic); r.icon = ic; }
+      if (r.def.offset) {
+        this._sliderState(r, e, now);
+        // the reading already includes the offset the controller has: the probe itself reads that minus it
+        const sub = Number.isFinite(+e.state) ? this._t("card.row.probe_offset.raw", { raw: `${fmt1(this._n(r.def.offset) - +e.state)} °C` }) : "";
+        if (r.subText !== sub) { r.subText = sub; r.sub.textContent = sub; r.sub.hidden = !sub; }
+        continue;
+      }
       const sub = r.def.sub ? r.def.sub(this) : "";
       if (r.subText !== sub) { r.subText = sub; r.sub.textContent = sub; r.sub.hidden = !sub; }
       if (r.btn) { r.btn.disabled = !this._online(); continue; }

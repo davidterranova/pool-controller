@@ -393,6 +393,9 @@ S = {
     "pad_probe": "Pad Probe",
     "outdoor_probe": "Outdoor Probe",
     "rescan": "Rescan Probes",
+    "pool_offset": "Pool Probe Offset",
+    "pad_offset": "Pad Probe Offset",
+    "outdoor_offset": "Outdoor Probe Offset",
     "factory_reset": "Factory Reset",
     "restart": "Restart",
     "logout_all": "Logout All Devices",
@@ -443,6 +446,9 @@ PROBES = {
     "5e0000004242c028": "spare",
 }
 ROLES = {"pool_probe": "pool_temp", "pad_probe": "pad_temp", "outdoor_probe": "outdoor_temp"}
+# Each role's Probe Offset (Pool/Pad/Outdoor Probe Offset): °C added to the readings of the probe it has, kept by
+# probe as on the device (a probe keeps its offset whatever its role); Detected Probes stays raw.
+OFFSETS = {"pool_probe": "pool_offset", "pad_probe": "pad_offset", "outdoor_probe": "outdoor_offset"}
 NO_PROBE = "none"
 
 # What the simulated device "sees" around it: (ssid, rssi dBm, bssid). Joining
@@ -599,6 +605,7 @@ class SettingsSim:
         self.api_key_set = not fresh
         self.key_generated = False  # Generate API Key's: nobody holds it, so Home Assistant never connects
         self.bus = list(PROBES)
+        self.offsets: dict[str, float] = {}  # by probe address
         if fresh:
             self.latitude = self.longitude = None
             self.timezone = self.timezone_name = ""
@@ -633,6 +640,19 @@ class SettingsSim:
                 self.roles[other] = None
                 self.log(f"'{S[other]}' set to none (its probe went to '{name}')")
         self.roles[role] = address
+
+    def offset(self, role: str) -> float:
+        """The offset of the probe this role has: 0 for none."""
+        return self.offsets.get(self.roles[role] or "", 0.0)
+
+    def set_offset(self, name: str, value: float):
+        role = next(r for r, key in OFFSETS.items() if S[key] == name)
+        address = self.roles[role]
+        if not address:
+            self.log(f"'{name}': that role has no probe")
+            return
+        self.offsets[address] = round(value, 1) or 0.0
+        self.log(f"'{name}' ({address}): {self.offsets[address]:+.1f} °C")
 
     def set_position(self, name: str, value: float):
         value = round(value, 2)
@@ -676,6 +696,7 @@ class SettingsSim:
             S["timezone_name"]: self.timezone_name,
             S["detected"]: self.detected(temps),
             **{S[role]: address or NO_PROBE for role, address in self.roles.items()},
+            **{S[OFFSETS[role]]: self.offset(role) for role in ROLES},
         }
 
 
@@ -1184,8 +1205,10 @@ class PoolSim:
     def reading(self, key: str) -> float | None:
         """A temperature sensor's value (pool_temp, ...): what the probe its role holds measures, so a
         probe given the wrong role reads the wrong place; unknown while the role has none, as on the device."""
-        address = self.settings.roles[next(role for role, sensor in ROLES.items() if sensor == key)]
-        return self.temps.get(PROBES.get(address)) if address else None
+        role = next(role for role, sensor in ROLES.items() if sensor == key)
+        address = self.settings.roles[role]
+        measured = self.temps.get(PROBES.get(address)) if address else None
+        return None if measured is None else measured + self.settings.offset(role)
 
     def waiting_for(self) -> str | None:
         """Schedule Waiting For: why today's plan isn't computed, None once it is."""
@@ -1918,6 +1941,8 @@ class MockServer:
                 if name in (S["latitude"], S["longitude"]):
                     self.sim.settings.set_position(name, value)
                     self.sim.computed_day = None  # recomputed with it, as plan_settings_changed
+                elif name in (S[key] for key in OFFSETS.values()):
+                    self.sim.settings.set_offset(name, value)
                 else:
                     self.sim.set_number(name, value)
             elif domain == "fan" and action in ("turn_on", "turn_off", "toggle"):

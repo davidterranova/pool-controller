@@ -350,6 +350,11 @@
         "label": "Volver a leer las sondas de temperatura",
         "button": "Volver a leer",
         "ok": "Sondas releídas"
+      },
+      "probe_offset": {
+        "label": "Compensación",
+        "aria": "{probe}: compensación, en °C",
+        "raw": "La sonda mide {raw}"
       }
     },
     "sect": {

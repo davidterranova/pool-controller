@@ -23,7 +23,7 @@ tooling, and building the firmware yourself.
 | `pool-controller.yaml` | The ESPHome device config — this *is* the firmware source. |
 | `pool-controller-s3.yaml`, `local-panel.yaml` | The ESP32-S3 build with a touch panel, in progress on `feat/s3-panel` ([plan](docs/plans/s3-panel.md)): `pool-controller.yaml` included as a package, under the S3's board, pins and panel (see [The ESP32-S3 build](#the-esp32-s3-build)). `local-panel.yaml` is the panel: its screens, sleep and wake, and entities. |
 | `wifi-setup.yaml` | Package included by `pool-controller.yaml`: fallback hotspot, joining a network from the page, Wi-Fi statistics, clock from the browser (see below). |
-| `device-settings.yaml`, `device_settings.h` | Package included by `pool-controller.yaml`: the controller's settings, set at run time and kept on the device (page and OTA passwords, API key, position, timezone, probe roles, Setup State, Factory Reset). Nothing personal is compiled in. |
+| `device-settings.yaml`, `device_settings.h`, `probe_offsets.h` | Package included by `pool-controller.yaml`: the controller's settings, set at run time and kept on the device (page and OTA passwords, API key, position, timezone, probe roles and offsets, Setup State, Factory Reset). Nothing personal is compiled in. |
 | `fill-meter.yaml`, `fill_meter.h` | Package included by `pool-controller.yaml`: the fill-line water meter as an option (Fill Meter on/off, its pulse test, the long-fill alarm and its acknowledgement). `fill_meter.h` is pure logic, tested on the host (`make firmware-test`). |
 | `local-panel.yaml`, `panel_ui.h`, `panel_i18n.h`, `i18n-panel/` | The ESP32-S3 build's touch panel ([docs/plans/s3-panel.md](docs/plans/s3-panel.md), in progress): its fonts, screens and entities (`local-panel.yaml`), its pure helpers, tested on the host (`panel_ui.h`), and its texts in English, French and Spanish (`i18n-panel/`), compiled into `panel_i18n.h` by `make panel-i18n`: generated, never edited. See [Working on the panel without hardware](#working-on-the-panel-without-hardware). |
 | `Makefile` | Validate / build / flash / OTA / status tooling. |
@@ -475,7 +475,8 @@ included, on the step it was on. Its texts are bundled into the firmware
   7 days (hours filtered, pool min/max).
 - **Controller settings** (« Réglages contrôleur », `#reglages-controleur`): a Wi-Fi section (see
   below: the connection and its statistics, and a way to join a network;
-  only when the device has those entities), Position, « Probes » (« Sondes »), « Water meter » (« Compteur d'eau »)
+  only when the device has those entities), Position, « Probes » (« Sondes »: each probe's role, then « Calibration »
+  (« Étalonnage »), a slider per role, with − / +, for its probe's offset, what the probe reads and what is shown), « Water meter » (« Compteur d'eau »)
   (the fill meter on or off, its pulse test, its last pulse and « Alarm after » (« Alarme après »); the setup wizard asks the same in its « Probes » (« Sondes ») step), a Firmware
   one (the version it runs, ESPHome's, and its updates: « Check » (« Vérifier »),
   « Install » (« Installer »), as in the card's « Controller settings » (« Réglages contrôleur »)), « Access » (« Accès »), Home
