@@ -226,6 +226,13 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
 - The mode card's line names the plan (« Plan: Medium until 16:00 ») as the card does, not the mock's « Schedule »; the sheet's hint speaks in Auto too (« The plan and freeze protection decide the speed. ») and for Off for a while.
 - Durations keep their number and unit together (non-breaking spaces), so « 1 h 12 min » never splits across lines.
 
+**2026-11-30: a Panel Theme select, dark or light**
+- The owner asked for both: the mock's dark theme stays the default, and a light one reads better in daylight. « Panel Theme » (`dark`, `light`, codes) is a config select, so Home Assistant shows it on the device's page; the controller's page shows it in « Screen » (« Écran ») as « Dark » / « Light ».
+- The colours live in one place, panel_ui.h's `PALETTES`. `panel_apply_theme` sets them on the styles and widgets at boot and on a change; local-panel.yaml's literal colours are the dark ones, for the first frame.
+- It recolours ESPHome's button theme styles by the names ESPHome generates (`_lv_theme_style_button_main_*`): an ESPHome that renames them fails the build, never silently.
+- The badges keep their colours, and the QR code its white frame, in both themes.
+- The transfer leaves it, like Panel Language: a setting of the panel itself.
+
 ## Open questions (each settled in its WP, then moved to Decisions)
 
 - One manifest with both builds, or one per target (S12), with S1's finding (c).
@@ -318,6 +325,7 @@ Names are English and never renamed once published. Every global's NVS key is th
 | Name | Type | Category | Build | Notes |
 |---|---|---|---|---|
 | Panel Language | select | config | S3 | options `en`, `fr`, `es` (codes); restored global `panel_lang`, default `en`; a change relabels the panel at once |
+| Panel Theme | select | config | S3 | options `dark`, `light` (codes); restored global `panel_theme`, default `dark`; a change recolours the panel at once |
 | Panel Sleep After | number (s, 15–600, step 15, box) | config | S3 | restored global `panel_sleep_s`, default 60 |
 | Panel Ignored Touches | sensor | diagnostic | S3 | touches ignored while asleep since boot; a burst (S3 sets the threshold) also logs a warning |
 | History Import | text (max 255) | config | every build | kept off the page, like Fill Water Import; its state is a code (below) |

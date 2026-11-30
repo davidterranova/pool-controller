@@ -248,7 +248,7 @@ you set `local: true` back).
   fill already past Fill Alarm After, so the banner and « Acknowledge » (« Acquitter ») can be
   tried (the fill stops 3 min after it, and the alarm clears 5 min later).
 - **The touch panel** of the ESP32-S3 build: `MOCK_PANEL=1 make mock-webui`
-  (`--panel`) adds Panel Language, Panel Sleep After and Panel Ignored Touches,
+  (`--panel`) adds Panel Language, Panel Theme, Panel Sleep After and Panel Ignored Touches,
   so « Controller settings » (« Réglages contrôleur ») shows « Screen » (« Écran »).
   They come from `local-panel.yaml`. `make mock-ui-check` checks the
   layout with them too, and `pool-controller-s3.yaml` (the mock follows
