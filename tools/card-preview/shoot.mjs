@@ -9,7 +9,7 @@
 //
 // Screenshots: each scenario's tile and panel (on its own tab) at 390 px and 760 px, light and dark, reduced motion,
 // at a fixed time (FIXED, Europe/Paris), so two runs draw the same, in each language (<scenario>-<width>-<theme>-<lang>.png).
-// The check loads every scenario on each of the panel's tabs, at both widths, in each language, and fails on a page
+// The check loads every scenario on each of the panel's tabs (and with the shared sections alone, `variant: controller`), at both widths, in each language, and fails on a page
 // error, a console error, or « undefined », « NaN », « [object Object] » or a dictionary key (a text the dictionaries
 // lack) in what the card shows.
 import { createServer } from "node:http";
@@ -23,7 +23,7 @@ const { chromium } = require("playwright-core");
 
 const FIXED = new Date("2026-07-14T16:20:00+02:00"); // a summer afternoon, in the plan's second block
 const WIDTHS = [390, 760];
-const TABS = ["pump", "settings", "controller"];
+const TABS = ["pump", "settings", "controller", "sections"]; // sections: each `variant: controller` alone, not the panel
 const OUT = path.join(ROOT, "tools", "card-preview", "shots");
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".yaml": "text/plain", ".css": "text/css", ".json": "application/json" };
 
