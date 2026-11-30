@@ -1,7 +1,8 @@
 """The panel preview's screenshots and check (make panel-shots, make panel-preview-check).
 
 Shots: runs the preview's program (preview.yaml, built for the host) once per language, screen and scenario under
-Xvfb, waits for its `[preview] ready` line, and saves the screen as shots/<lang>-<screen>-<state>.png (480×320).
+Xvfb, waits for its `[preview] ready` line, and saves the screen as shots/<lang>-<screen>-<state>.png (480×320),
+in the dark theme; English again in the light one, as shots/en-<screen>-<state>-light.png.
 With --check it fails when a run shows a dictionary key instead of its text, « nan » / « inf », a text the panel
 couldn't find (`no text for …`, panel_ui.h's on_missing), logs an error, never gets ready, or exits early.
 
@@ -9,7 +10,7 @@ Flows (--check, or --flows alone): the panel used as a person would, by taps on 
 preview's commands (preview.h: the Auto button, a language, a dump of the labels), each step checked against the
 log: Apply writes the timeout then the override, Cancel and sleep discard the sheet, a touch on a sleeping screen
 only wakes it, the screen sleeps after Panel Sleep After, the Auto button sets Auto and wakes it, the override
-expires back to Auto, Panel Language relabels at once. docs/plans/s3-panel.md, A4.
+expires back to Auto, Panel Language relabels at once, Panel Theme recolours at once. docs/plans/s3-panel.md, A4.
 
 Runs in tools/panel-preview/Dockerfile's image, from the repo's root:
   python3 tools/panel-preview/shoot.py PROGRAM [--check] [--lang fr,es] [--only auto,off] [--screen home,sheet]
@@ -129,8 +130,8 @@ class Program:
         return "\n".join(self.since(0))
 
 
-def run_one(program, lang, screen, scenario, out, display):
-    p = Program(program, display, PANEL_LANG=lang, PANEL_SCENARIO=scenario, PANEL_SCREEN=screen)
+def run_one(program, lang, screen, scenario, out, display, theme="dark"):
+    p = Program(program, display, PANEL_LANG=lang, PANEL_SCENARIO=scenario, PANEL_SCREEN=screen, PANEL_THEME=theme)
     ready = p.wait_for(r"\[preview[^\]]*\]: ready", timeout=READY_TIMEOUT_S)
     problems = []
     if ready:
@@ -233,6 +234,11 @@ FLOWS = [
         ("send", "lang es"), ("expect", r"Panel Language: es"),
         ("label", r"^Cambiar$"),
     ]),
+    ("Panel Theme recolours at once", "auto", {}, [
+        ("send", "theme light"), ("expect", r"Panel Theme: light"), ("expect", r"Theme applied: light"),
+        ("label", r"^Change$"),
+        ("send", "theme dark"), ("expect", r"Theme applied: dark"),
+    ]),
     ("Status opens from the status bar, Back returns", "auto", {}, [
         ("tap", "bar"), ("wait", 0.3),
         ("label", r"^Status$"), ("label", r"^Pool-Net$"), ("label", r"^Up to date$"),
@@ -327,12 +333,15 @@ def main():
     failed = total = 0
     try:
         if not args.flows:
-            for lang in langs:
+            # Every language in the dark theme, and English in the light one too (a theme changes no text).
+            runs = [(lang, "dark") for lang in langs] + [(lang, "light") for lang in langs if lang == "en"]
+            for lang, theme in runs:
                 for screen in screens:
                     for name in only or names:
                         total += 1
-                        shot = out / f"{lang}-{screen}-{name}.png"
-                        problems, log = run_one(args.program, lang, screen, name, shot, display)
+                        suffix = "" if theme == "dark" else f"-{theme}"
+                        shot = out / f"{lang}-{screen}-{name}{suffix}.png"
+                        problems, log = run_one(args.program, lang, screen, name, shot, display, theme)
                         status = "ok" if not problems else "FAIL"
                         print(f"{status:4} {shot.relative_to(out.parent) if shot.exists() else shot.name}", flush=True)
                         if problems:

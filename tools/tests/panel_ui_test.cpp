@@ -63,6 +63,22 @@ static void test_texts() {
   EXPECT(current_lang == EN);
 }
 
+// Panel Theme: its codes, dark for anything else, and two palettes that differ where it shows.
+static void test_theme() {
+  EXPECT(theme_from_code("light") == LIGHT);
+  EXPECT(theme_from_code("dark") == DARK);
+  EXPECT(theme_from_code("sepia") == DARK);
+  EXPECT(theme_from_code("") == DARK);
+  EXPECT_EQ(theme_code(LIGHT), "light");
+  EXPECT_EQ(theme_code((Theme) 9), "dark");
+  set_theme(LIGHT);
+  EXPECT(palette().bg == PALETTES[LIGHT].bg);
+  set_theme((Theme) 9);
+  EXPECT(current_theme == DARK);
+  for (auto field : {&Palette::bg, &Palette::card, &Palette::text, &Palette::accent})
+    EXPECT(PALETTES[DARK].*field != PALETTES[LIGHT].*field);
+}
+
 static std::string missed;
 static void test_tr_prefix() {
   on_missing = [](const char *key) { missed = key; };
@@ -303,6 +319,7 @@ int main() {
   test_freeze();
   test_status_texts();
   test_texts();
+  test_theme();
   test_tr_prefix();
   test_fill();
   test_formats();

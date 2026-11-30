@@ -32,6 +32,51 @@ namespace panel_ui {
 
 using panel_i18n::Lang;
 
+// ------------------------------------------------------------------ theme
+
+/// The panel's colours, as Panel Theme (the `panel_theme` global) picks them: dark (the design note's mock: a dark
+/// glass reads best in the box's shade and lights the room least at night) or light (for a screen in daylight).
+/// local-panel.yaml's panel_apply_theme sets them on its styles and widgets, and panel_refresh draws what changes
+/// with the state (the Wi-Fi symbol, « For ») from them.
+enum Theme : uint8_t { DARK = 0, LIGHT = 1, THEME_COUNT };
+
+struct Palette {
+  uint32_t bg;         // the screens
+  uint32_t bar;        // the status bar
+  uint32_t card;       // a card, a tile, a button
+  uint32_t button;     // a button on a card, a pressed button
+  uint32_t text;
+  uint32_t dim;        // names, units, the mode line
+  uint32_t accent;     // Change, Apply, a chosen option, the Wi-Fi symbol
+  uint32_t on_accent;  // text on the accent
+  uint32_t amber;      // manual: the mode card's edge, the sheet's hint
+  uint32_t off;        // no Wi-Fi, « For » in Auto
+};
+
+inline constexpr Palette PALETTES[THEME_COUNT] = {
+    {0x12181B, 0x0B1012, 0x1E272B, 0x2B373C, 0xEEF4F5, 0x8DA2A6, 0x4FC3D0, 0x04191C, 0xFFB23E, 0x46555A},
+    {0xE9EEF0, 0xFFFFFF, 0xFFFFFF, 0xD5DEE1, 0x15222A, 0x56686E, 0x0B7F8C, 0xFFFFFF, 0xB36200, 0xA9B6BA},
+};
+
+/// Panel Theme's options: codes, never shown (the page and the panel's users see « Dark » / « Light »).
+inline constexpr const char *THEME_CODES[THEME_COUNT] = {"dark", "light"};
+
+inline Theme current_theme = DARK;
+
+inline const char *theme_code(Theme theme) { return THEME_CODES[theme < THEME_COUNT ? theme : DARK]; }
+
+/// The theme of a code; dark for anything else.
+inline Theme theme_from_code(std::string_view code) {
+  for (int i = 0; i < THEME_COUNT; i++)
+    if (code == THEME_CODES[i])
+      return (Theme) i;
+  return DARK;
+}
+
+inline void set_theme(Theme theme) { current_theme = theme < THEME_COUNT ? theme : DARK; }
+
+inline const Palette &palette() { return PALETTES[current_theme]; }
+
 // ------------------------------------------------------------------ texts
 
 /// Never defined, never called at run time: Key's lookup calls it for a key that isn't in panel_i18n.h, which is

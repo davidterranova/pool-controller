@@ -55,6 +55,7 @@ esphome:
             if (sleep_s > 0)
               id(panel_sleep_s) = sleep_s;
             id(panel_language).make_call().set_option(preview::lang()).perform();
+            id(panel_theme_select).make_call().set_option(preview::theme()).perform();
     # Once LVGL has drawn: the screen asked for, its labels for the check, then « ready » for the screenshot.
     - priority: -200
       then:
@@ -249,6 +250,8 @@ interval:
             id(auto_button).publish_state(false);
           } else if (c.rfind("lang ", 0) == 0) {
             id(panel_language).make_call().set_option(c.substr(5)).perform();
+          } else if (c.rfind("theme ", 0) == 0) {
+            id(panel_theme_select).make_call().set_option(c.substr(6)).perform();
           } else {
             ESP_LOGE("preview", "no command %s", c.c_str());
           }

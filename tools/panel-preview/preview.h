@@ -6,13 +6,14 @@
 //   PANEL_SCENARIO   a name of SCENARIOS (default: the first)
 //   PANEL_LANG       en, fr or es (default: en)
 //   PANEL_SCREEN     home, sheet or status (default: home)
+//   PANEL_THEME      dark or light (Panel Theme; default: dark)
 //   PANEL_SLEEP_S    Panel Sleep After, in seconds, set past the number's 15 s minimum so a flow sleeps quickly
 //   PANEL_LEFT_S     seconds left on the scenario's override, so a flow sees it expire
 // Once drawn, it logs every label on the screen (`[preview] label: …`), then `[preview] ready`: shoot.py takes the
 // screenshot then, and its check reads the labels.
 //
 // Commands, one per line on the program's stdin (shoot.py's flows): `dump` (the labels again, then `dumped`),
-// `auto` (the Auto button: pressed, released), `lang <code>` (Panel Language).
+// `auto` (the Auto button: pressed, released), `lang <code>` (Panel Language), `theme <code>` (Panel Theme).
 //
 // shoot.py reads the scenario names from SCENARIOS below: one list.
 
@@ -79,6 +80,7 @@ inline const Scenario &scenario() {
 
 inline std::string lang() { return env("PANEL_LANG", "en"); }
 inline std::string screen() { return env("PANEL_SCREEN", "home"); }
+inline std::string theme() { return env("PANEL_THEME", "dark"); }
 inline int env_int(const char *name) { return std::atoi(env(name, "-1")); }
 
 /// Logs the text of every label under `obj`, in drawing order.
