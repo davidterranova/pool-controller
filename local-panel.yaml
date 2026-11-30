@@ -335,8 +335,8 @@ lvgl:
                     - label: {id: panel_badge_fill, styles: panel_badge, bg_color: 0xD9480F, hidden: true, text: ""}
                     - label: {id: panel_badge_wifi, styles: panel_badge, bg_color: 0x6B7785, hidden: true, text: ""}
                     - label: {id: panel_clock, styles: panel_bar_text, text: ""}
-                    # LVGL's symbol font: its Wi-Fi sign, no text.
-                    - label: {id: panel_wifi_icon, text_font: montserrat_14, text: ""}
+                    # LVGL's symbol font: its Wi-Fi sign (LV_SYMBOL_WIFI, U+F1EB), written as an escape so no editor drops it.
+                    - label: {id: panel_wifi_icon, text_font: montserrat_14, text: "\uF1EB"}
         # The mode card: what the pump does, and Change. Its edge turns amber while a speed is forced.
         - obj:
             id: panel_mode_card
