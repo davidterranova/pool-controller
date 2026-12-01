@@ -75,8 +75,6 @@ export const WAITING_FOR = {
 
 /** fill_meter.h's pulse test: this many litres within this many minutes. */
 export const FILL_DETECT = { litres: 3, minutes: 5 };
-/** Fill Alarm After's range and step (minutes; 0 = no alarm). */
-export const FILL_ALARM = { min: 0, max: 1440, step: 5 };
 
 /**
  * Fill Meter Status (off, untested, listening, detected, not_detected) -> how the page says it: {code (its words are
@@ -88,27 +86,4 @@ export function fillStatus(status) {
   return cls ? { code: String(status).trim(), cls } : null;
 }
 
-/**
- * « Alarme après » as typed ("60", " 1 440 ", "90 min") -> whole minutes within FILL_ALARM, rounded to its step; null
- * when it isn't a number or is out of range.
- */
-export function parseAlarmMinutes(text) {
-  const t = String(text ?? "").replace(/\s|min$/gi, "");
-  if (!/^\d+$/.test(t)) return null;
-  const v = Number(t);
-  if (v < FILL_ALARM.min || v > FILL_ALARM.max) return null;
-  return Math.round(v / FILL_ALARM.step) * FILL_ALARM.step;
-}
 
-/**
- * Fill Meter Last Pulse ("YYYY-MM-DD HH:MM", "--") -> {when: today | yesterday | date | never, at (a Date)}: the page
- * says « aujourd'hui à 14:02 », « le 12/07 à 09:15 », « jamais » (setup.fill.pulse.<when>), with the year when not this one.
- */
-export function lastPulse(text, now = new Date()) {
-  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(String(text ?? "").trim());
-  if (!m) return { when: "never" };
-  const at = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]), y = new Date(now);
-  y.setDate(y.getDate() - 1);
-  const when = at.toDateString() === now.toDateString() ? "today" : at.toDateString() === y.toDateString() ? "yesterday" : "date";
-  return { when, at, otherYear: at.getFullYear() !== now.getFullYear() };
-}

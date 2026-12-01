@@ -433,7 +433,26 @@
       "req": "Install of {version} requested",
       "req_ovr": "Install of {version} requested: the controller will start it once the forced speed ends",
       "req_fill": "Install of {version} requested: the controller will start it once the fill ends",
-      "cancelled": "Install request cancelled"
+      "cancelled": "Install request cancelled",
+      "steps": {
+        "requested": "Requested",
+        "download": "Download",
+        "reboot": "Restart",
+        "installed": "Installed"
+      },
+      "inst": {
+        "done": "{version} installed: the controller restarted on it.",
+        "wait_fill": "Waiting for the running fill to end.",
+        "wait_override": "Waiting for the forced speed to end.",
+        "rebooting": "Restarting on {version}…",
+        "verifying": "Checking the firmware, then restarting…",
+        "downloading": "Downloading {version}",
+        "connecting": "Connecting to the release server…",
+        "failed": "Failed: the controller keeps {version}.",
+        "its_version": "its version",
+        "new_version": "the new version"
+      },
+      "updated": "Firmware updated: {version}"
     },
     "pos": {
       "lat": "Latitude (°)",
@@ -656,7 +675,17 @@
       "aria": "Confirm the factory reset",
       "confirm": "Erase the access, the Wi-Fi and the key? Home Assistant loses the controller until it is set up again.",
       "yes": "Reset",
-      "ok": "Controller reset: it restarts on its own hotspot"
+      "ok": "Controller reset: it restarts on its own hotspot",
+      "wiped": "Erased:",
+      "wiped_pw": "the page and OTA passwords;",
+      "wiped_wifi": "the saved Wi-Fi network;",
+      "wiped_key": "the encryption key: Home Assistant loses the link.",
+      "kept": "Kept:",
+      "kept_probes": "the probes' roles, the position and the time zone: the filtration plan and freeze protection carry on;",
+      "kept_settings": "the settings (filtration, freeze protection, water meter, updates) and the history the controller keeps (last 7 days, filling);",
+      "kept_fw": "the firmware.",
+      "kept_fw_v": "the firmware ({version}).",
+      "after": "The controller restarts on its hotspot “{ssid}”, open: connect a phone to it and open http://192.168.4.1. The setup only asks again for what was erased: a password, the Wi-Fi, then Home Assistant."
     }
   }
 }

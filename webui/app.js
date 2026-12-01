@@ -3,9 +3,9 @@
  * « Contrôle » runs that card's panel (unchanged, fed by esphome-hass.js; its long-fill banner too) and its water
  * variant, gone with its heading while Fill Meter is off (fill-meter.yaml), as are the flow and volume rows;
  * « Réglages » today's plan, the device's sensors, the settings (the card's settings variant) and the
- * last 7 days; « Réglages contrôleur » its Wi-Fi (wifi-setup.yaml: connection, statistics, joining a
- * network), its firmware, what setup.js adds (its position, probes, fill meter, passwords, Home Assistant key and
- * factory reset), and its live log, plus the setup wizard shown instead of the page while the
+ * last 7 days; « Réglages contrôleur » the card's own sections (its controller variant: firmware, position, probes,
+ * water meter, passwords, restart, factory reset), its Wi-Fi (wifi-setup.yaml: connection, statistics, joining a
+ * network), the Home Assistant key (setup.js) and its live log, plus the setup wizard shown instead of the page while the
  * controller isn't set up (device-settings.yaml), and the login screen while it asks for its password (login.js).
  * The device keeps no history of its
  * sensors, so the only charts are of what it records itself: the pool's min/max and filtration of the
@@ -48,13 +48,6 @@ function h(html) {
   const t = document.createElement("template");
   t.innerHTML = html.trim();
   return t.content.firstElementChild;
-}
-function duration(sec) {
-  if (!Number.isFinite(sec)) return "—";
-  const d = Math.floor(sec / 86400), hr = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
-  if (d) return t("page.uptime.d", { d, h: hr, m: pad2(m) });
-  if (hr) return `${hr} h ${pad2(m)} min`;
-  return `${m} min ${pad2(Math.floor(sec % 60))} s`;
 }
 /** ms -> "HH:MM" today, else "DD/MM HH:MM", in the page's language and formats. */
 function clock(ms) {
@@ -508,200 +501,59 @@ const orDash = (id) => () => s(id) || "—";
   });
 }
 
-/* ---- Firmware: the version it runs (Firmware Version: the commit `make` compiled, or a release's tag), ESPHome's, its
-   updates (updates.yaml), then how long it has run and its chip's temperature. Updates: the Firmware update entity
-   behind the controller's own gate, « Vérifier » (Check for Update), « Installer », « Annuler la demande » while an
-   install waits (Cancel Update), Auto Update (scheduled checks only) and Update Check Interval. Whether a newer firmware exists is the controller's to say: the page asks GitHub
-   nothing (a firmware without updates.yaml just has no « Mise à jour » row). */
-{
-  const Card = customElements.get("piscine-card"), host = $("fwRows");
-  const version = () => Card.parseVersion(s(E.fwVersion)), esphome = () => Card.parseEsphome(s(E.esphomeVersion));
-  const hasUpdates = () => !!st(E.fwUpdate);
-  valueRow(host, { id: E.fwVersion, label: "page.fw.version", iconName: "tag-outline", value: () => version()?.label || "—", sub: () => version()?.sub || "" });
-  valueRow(host, { id: E.esphomeVersion, name: "ESPHome", iconName: "chip", value: () => esphome()?.version || "—", sub: () => esphome()?.built || "" });
-
-  /** A row whose sub-line is drawn only when it changes: a link rebuilt every second would lose its hover. */
-  const statusRow = (buttons) => {
-    const row = h(`<div class="erow"><span class="ic">${icon("cloud-sync-outline")}</span><span class="name"><span></span><small></small></span>
-      ${buttons.map((b) => `<button class="btn${b.fill ? " fill" : ""}"></button>`).join("")}</div>`);
-    host.appendChild(row);
-    let drawn = "";
-    const small = row.querySelector("small"), btns = [...row.querySelectorAll("button")];
-    return {
-      row, buttons: btns,
-      draw(r) {
-        const key = [r.text, r.cls, r.href, r.link, pageLang()].join("|");
-        if (key === drawn) return;
-        drawn = key;
-        row.querySelector(".name span").textContent = t("card.fw.update");
-        btns.forEach((b, i) => { b.textContent = t(buttons[i].text); });
-        small.className = r.cls || ""; small.textContent = r.text;
-        if (r.href) small.append(" ", h(`<a href="${esc(r.href)}" target="_blank" rel="noopener">${esc(r.link)}</a>`));
-      },
-    };
-  };
-
-  /* -- updates.yaml: the controller checks the releases and installs through its gate */
-  {
-    const { row, buttons: [check, install, cancel], draw } = statusRow(
-      [{ text: "card.fw.check" }, { text: "card.fw.install", fill: true }, { text: "card.fw.cancel_request" }]);
-    const fw = () => st(E.fwUpdate)?.attributes || {};
-    // An older firmware (before 1.11.0) says Update Status and the interval's options in French: read as their codes.
-    const LEGACY_UPDATE = { "non vérifié": "unchecked", "vérification": "checking", "à jour": "up_to_date", "disponible": "available", // i18n-ignore: an old firmware's words
-      "installation": "installing", "en attente (mode manuel)": "pending:override", "en attente (remplissage)": "pending:fill",
-      "erreur (vérification)": "error:check", "erreur (installation)": "error:install" }; // i18n-ignore: an old firmware's words
-    const LEGACY_INTERVAL = { "À la demande": "on_request", "6 h": "6h", "24 h": "24h", "7 j": "7d" }; // i18n-ignore: an old firmware's options
-    /** Update Check Interval's option (a code, or an older firmware's French) in words. */
-    const intervalLabel = (o) => {
-      const c = LEGACY_INTERVAL[o] || o, m = /^(\d+)([hd])$/.exec(c);
-      return c === "on_request" ? t("card.fw.opt.on_request") : !m ? o : m[2] === "h" ? `${m[1]} h` : t("card.fw.opt.days", { count: +m[1] });
-    };
-    const status = () => { const v = s(E.updateStatus) || ""; return LEGACY_UPDATE[v] || v; };
-    let installed = null; // the installed version last seen: a change after a reboot is an update done
-    /** Update Status (the firmware's code) -> the sentence under « Mise à jour ». */
-    const sentence = () => {
-      const a = fw(), latest = a.latest_version || t("page.fw.new_version"), now = a.installed_version || "—";
-      const st_ = status(), every = LEGACY_INTERVAL[s(E.updateInterval)] || s(E.updateInterval);
-      if (!hass.connected && (st_ === "installing" || a.in_progress)) return { text: t("page.fw.rebooting"), cls: "fw-up" };
-      if (st_ === "installing" || a.in_progress) return { text: t("page.fw.installing", { version: latest }), cls: "fw-up" };
-      if (st_.startsWith("pending:")) return { text: t(st_ === "pending:fill" ? "page.fw.pending_fill" : "page.fw.pending_override", { version: latest }), cls: "fw-up" };
-      if (st_ === "checking") return { text: t("page.fw.checking") };
-      // Also every check until a first release is published: the controller only knows it got no answer.
-      if (st_ === "error:check") return { text: t("page.fw.error_check"), cls: "fw-err" };
-      if (st_ === "error:install") return { text: t("page.fw.error_install", { version: latest, installed: now }), cls: "fw-err" };
-      if (st(E.fwUpdate).state === "on") return { text: t("page.fw.available", { version: latest, installed: now }), cls: "fw-up", href: a.release_url, link: t("card.fw.notes") };
-      if (st(E.fwUpdate).state === "off") return { text: t("page.fw.up_to_date", { installed: now }), cls: "fw-ok" };
-      return { text: every && every !== "on_request" ? t("page.fw.not_checked_every", { every: intervalLabel(every) }) : t("page.fw.not_checked") };
-    };
-    check.addEventListener("click", () => {
-      check.classList.add("busy");
-      run(hass.press(E.checkUpdate)).finally(() => check.classList.remove("busy"));
-    });
-    install.addEventListener("click", () => {
-      const a = fw();
-      if (!confirm(t("page.fw.confirm_install", { version: a.latest_version }))) return;
-      install.classList.add("busy");
-      run(hass.install(E.fwUpdate), "page.fw.install_requested").finally(() => install.classList.remove("busy"));
-    });
-    cancel.addEventListener("click", () => {
-      cancel.classList.add("busy");
-      run(hass.press(E.cancelUpdate), "card.fw.cancelled").finally(() => cancel.classList.remove("busy"));
-    });
-    updaters.push(() => {
-      row.hidden = !hasUpdates();
-      if (row.hidden) return;
-      const a = fw(), st_ = status();
-      const busy = st_ === "installing" || st_.startsWith("pending:") || a.in_progress;
-      check.disabled = !hass.connected || busy || st_ === "checking" || !st(E.checkUpdate);
-      install.hidden = st(E.fwUpdate).state !== "on" || busy;
-      install.disabled = !hass.connected;
-      // Only while the install waits at the gate: the controller ignores it otherwise.
-      cancel.hidden = !st_.startsWith("pending:") || !st(E.cancelUpdate);
-      cancel.disabled = !hass.connected;
-      draw(sentence());
-      if (a.installed_version && installed && a.installed_version !== installed) toast(t("page.fw.updated", { version: a.installed_version }));
-      if (a.installed_version) installed = a.installed_version;
-    });
-
-    /* -- An install, step by step, under « Mise à jour »: requested (and what it waits for), the download (Update
-       Progress: written to flash as it arrives), the reboot, then installed. The page reloads onto the new firmware
-       (esphome-hass.js), so the version it waits for is kept in sessionStorage to say « Installée » after it. */
-    const STEPS = ["requested", "download", "reboot", "installed"]; // their words: page.fw.steps.*
-    const inst = h(`<div class="fw-inst" hidden aria-live="polite">
-      <ol class="fw-steps">${STEPS.map(() => "<li><i></i><span></span></li>").join("")}</ol>
-      <div class="prog"><i></i></div>
-      <p class="fw-line"><span></span><b class="num"></b></p></div>`);
-    row.after(inst);
-    const [bar, [line, pct]] = [inst.querySelector(".prog"), inst.querySelectorAll(".fw-line > *")];
-    const KEY = "pool-fw-install";
-    const saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) || null; } catch { return null; } };
-    const save = (v) => { try { v ? sessionStorage.setItem(KEY, JSON.stringify(v)) : sessionStorage.removeItem(KEY); } catch { /* private mode */ } };
-    const DONE_MS = 60_000; // « Installée » stays this long after the reboot
-    let watched = false, drawnInst = "";
-    /** Where the install is: { step, state ("on" | "err" | "done"), pct (number, or null for an unknown amount), text }. */
-    const phase = () => {
-      const a = fw(), st_ = status(), p = n(E.updateProgress), latest = a.latest_version || t("page.fw.new_version");
-      const job = saved();
-      if (job?.to && a.installed_version === job.to && !a.in_progress) {
-        if (Date.now() - job.at > DONE_MS) return save(null), null;
-        return { step: 3, state: "done", pct: 100, text: t("page.fw.inst.done", { version: job.to }) };
-      }
-      if (st_.startsWith("pending:")) return { step: 0, state: "on", text: t(st_ === "pending:fill" ? "page.fw.inst.wait_fill" : "page.fw.inst.wait_override") };
-      if (a.in_progress && !hass.connected) return { step: 2, state: "on", pct: null, text: t("page.fw.inst.rebooting", { version: latest }) };
-      if (a.in_progress && p >= 100) return { step: 2, state: "on", pct: null, text: t("page.fw.inst.verifying") };
-      if (a.in_progress && Number.isFinite(p)) return { step: 1, state: "on", pct: p, text: t("page.fw.inst.downloading", { version: latest }) };
-      if (a.in_progress || st_ === "installing") return { step: 1, state: "on", pct: null, text: t("page.fw.inst.connecting") };
-      if (st_ === "error:install" && watched) return { step: 1, state: "err", text: t("page.fw.inst.failed", { version: a.installed_version || t("page.fw.inst.its_version") }) };
-      return null;
-    };
-    updaters.push(() => {
-      const ph = hasUpdates() ? phase() : null;
-      if (ph && ph.state === "on") {
-        watched = true;
-        if (saved()?.to !== fw().latest_version) save({ to: fw().latest_version, at: Date.now() });
-      }
-      if (ph?.state === "on" && ph.step === 2) save({ ...saved(), at: Date.now() }); // « Installée » counts from the reboot
-      const key = JSON.stringify(ph && [ph.step, ph.state, ph.pct == null ? null : Math.floor(ph.pct), ph.text, pageLang()]);
-      if (key === drawnInst) return;
-      drawnInst = key;
-      inst.hidden = !ph;
-      if (!ph) return;
-      inst.querySelectorAll(".fw-steps li").forEach((li, i) => {
-        li.className = i < ph.step ? "done" : i === ph.step ? ph.state : "";
-        li.querySelector("span").textContent = t(`page.fw.steps.${STEPS[i]}`);
-      });
-      bar.hidden = ph.step === 0 || ph.state === "err";
-      bar.classList.toggle("ind", ph.pct === null);
-      bar.classList.toggle("ok", ph.state === "done");
-      bar.firstElementChild.style.width = ph.pct == null ? "" : `${Math.max(2, Math.min(100, ph.pct))}%`;
-      inst.classList.toggle("err", ph.state === "err");
-      line.textContent = ph.text;
-      pct.textContent = ph.step === 1 && ph.pct != null ? `${Math.floor(ph.pct)} %` : "";
-    });
-
-    /** A segmented control on a switch or a select: [label, value] pairs, the entity's state picks one. Keys. */
-    const segRow = ({ id, label, sub, iconName, options, set }) => {
-      const r = h(`<div class="erow"><span class="ic">${icon(iconName)}</span><span class="name"><span></span><small></small></span>
-        <span class="ctl"><span class="seg" role="radiogroup"></span></span></div>`);
-      const seg = r.querySelector(".seg");
-      host.appendChild(r);
-      let drawn = "";
-      updaters.push(() => {
-        r.hidden = !st(id);
-        if (r.hidden) return;
-        const opts = options(), key = JSON.stringify([opts, s(id), pageLang()]);
-        if (key === drawn) return;
-        drawn = key;
-        r.querySelector(".name span").textContent = t(label);
-        r.querySelector("small").textContent = t(sub);
-        seg.setAttribute("aria-label", t(label));
-        seg.innerHTML = "";
-        for (const [text, value] of opts) {
-          const b = h(`<button role="radio" aria-checked="${s(id) === value}"></button>`);
-          b.textContent = text;
-          b.addEventListener("click", () => s(id) !== value && run(set(value)));
-          seg.appendChild(b);
-        }
-      });
-    };
-    segRow({ id: E.autoUpdate, label: "page.fw.auto", iconName: "timer-check", sub: "page.fw.auto_sub",
-      options: () => [[t("page.no"), "off"], [t("page.yes"), "on"]],
-      set: (v) => hass.callService("switch", v === "on" ? "turn_on" : "turn_off", { entity_id: E.autoUpdate }) });
-    segRow({ id: E.updateInterval, label: "page.fw.interval", iconName: "timer-outline", sub: "page.fw.interval_sub",
-      options: () => (st(E.updateInterval)?.attributes.options || []).map((o) => [intervalLabel(o), o]),
-      set: (v) => hass.select(E.updateInterval, v) });
+/* ---- Réglages contrôleur's sections: piscine-card's controller variant, one element per section, the same rows and
+   controls as Home Assistant's card (docs/plans/shared-controller-settings.md). Firmware (its updates, step by step),
+   Position, the probes, the water meter, the passwords, Restart and Reset; the page's headings name them, and hide with
+   a section the firmware has nothing for. Home Assistant's key, Wi-Fi and the log stay this page's own. */
+/** The card's entity keys -> the controller's ids: E, whose keys are the card's but the update entity's. */
+const CARD_E = { ...E, firmware: E.fwUpdate };
+const sections = [];
+/** One section in `host`, `stack` hidden with it; `extra`, page-only rows under it (its « extra » slot). */
+function ctlSection(section, host, stack, extra = null) {
+  const el = document.createElement("piscine-card");
+  el.setConfig({ variant: "controller", section, icons: ICONS, entities: CARD_E });
+  if (extra) {
+    extra.slot = "extra";
+    el.appendChild(extra);
   }
-
-  /* -- the controller's health: how long it has run (the event stream's pings, every second, with or without the Uptime
-     sensor) and since when, and Chip Temperature (the ESP32's own sensor; some chips never give a reading) */
-  const upSec = () => (hass.uptime === null ? NaN : hass.uptime + (Date.now() - hass.uptimeAt) / 1000);
-  valueRow(host, { label: "card.fw.uptime", iconName: "clock-outline", value: () => duration(upSec()),
-    sub: () => (Number.isFinite(upSec()) ? t("card.fw.restarted", { when: clock(hass.uptimeAt - hass.uptime * 1000) }) : "") });
-  const chipC = () => n(E.chipTemp);
-  valueRow(host, { id: E.chipTemp, label: "card.fw.chip_temp", iconName: "thermometer-lines",
-    value: () => (Number.isFinite(chipC()) ? `${fmt1(chipC())} °C` : "—"),
-    sub: () => t(Number.isFinite(chipC()) ? "card.fw.chip_temp_sub" : "card.fw.chip_temp_none") });
+  $(host).replaceWith(el);
+  sections.push(() => {
+    if (!st(E.online)) return; // the card draws once the controller has said something
+    el.hass = hass;
+    $(stack).hidden = el.style.display === "none";
+  });
+  return el;
 }
+ctlSection("firmware", "fwHost", "fwStack");
+ctlSection("position", "posHost", "posStack");
+ctlSection("probes", "probeHost", "probeStack");
+ctlSection("meter", "fillHost", "fillStack");
+/** Under the passwords: « Se déconnecter », this browser only (the card has « every device »), once a password is set. */
+const logoutRow = h(`<div class="erow" hidden><span class="ic"></span><span class="name"><span></span><small></small></span>
+  <button type="button" class="btn fill"></button></div>`);
+logoutRow.querySelector("button").addEventListener("click", async (ev) => {
+  const b = ev.currentTarget;
+  b.classList.add("busy");
+  try {
+    await login.logOut();
+  } catch (e) {
+    toast(refusedMsg(e), true);
+  } finally {
+    b.classList.remove("busy");
+  }
+});
+updaters.push(() => {
+  logoutRow.hidden = !st(E.setupState) || String(s(E.setupState)).split(",").includes("page_password");
+  if (logoutRow.hidden) return;
+  logoutRow.querySelector(".ic").innerHTML = icon("logout");
+  logoutRow.querySelector(".name span").textContent = t("page.acc.logout");
+  logoutRow.querySelector("small").textContent = t("page.acc.logout_sub");
+  logoutRow.querySelector("button").textContent = t("page.acc.logout_btn");
+});
+ctlSection("access", "accHost", "accStack", logoutRow);
+ctlSection("restart", "restartHost", "restartStack");
+ctlSection("reset", "resetHost", "resetStack");
+updaters.push(() => sections.forEach((u) => u()));
 
 /* ---- Alerts above both tabs: on the hotspot, and a clock that was never set */
 {
@@ -752,11 +604,13 @@ const login = mountLogin({
   onLogout: () => hass.disconnect(),
 });
 hass.addEventListener("login-required", () => login.show());
+// A new Page Password from « Accès » ends every session, this page's too: it logs in again with it at once. Should that
+// fail, the login screen says why; the password was set all the same.
+hass.textWriter = (id, value) => (id === E.pagePassword ? login.changePassword(() => hass.setText(id, value), value) : hass.setText(id, value));
 for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => login.shown || session.input(), { capture: true, passive: true });
 document.addEventListener("visibilitychange", () => document.hidden || login.shown || session.input());
 
-/* ---- Setup: the wizard while the controller isn't set up, and the Réglages contrôleur tab's Position, Sondes,
-   Accès, Home Assistant and Réinitialiser sections (setup.js) */
+/* ---- Setup: the wizard while the controller isn't set up, and Réglages contrôleur › Home Assistant (setup.js) */
 updaters.push(mountSetup({ hass, E, login, ui: { icon, esc, toast, fmt1, bars } }));
 
 /* ---- Capteurs internes */

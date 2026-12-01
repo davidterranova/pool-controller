@@ -11,11 +11,6 @@
     },
     "refused": "Rechazado por el controlador ({error})",
     "press": "Pulsar",
-    "yes": "Sí",
-    "no": "No",
-    "uptime": {
-      "d": "{d} d {h} h {m} min"
-    },
     "pw": {
       "label": "Contraseña",
       "show": "Mostrar",
@@ -61,12 +56,6 @@
       "forced_nolimit": "Velocidad forzada sin límite",
       "forced_30": "Desde hace más de 30 min"
     },
-    "pos": {
-      "title": "Sol y hora local"
-    },
-    "probes": {
-      "title": "Función y compensación de cada sonda"
-    },
     "wifi": {
       "connection": "Conexión",
       "join_title": "Conectarse a una red",
@@ -106,45 +95,6 @@
       "pw_short": "Contraseña: al menos 8 caracteres o vacía para una red abierta.",
       "confirm_switch": "El controlador va a dejar « {from} » por « {to} ». Esta página perderá la conexión: vuelve a encontrarlo en {url}. ¿Continuar?"
     },
-    "fw": {
-      "version": "Versión",
-      "new_version": "la nueva versión",
-      "rebooting": "El controlador se está reiniciando con la nueva versión…",
-      "installing": "Instalando {version}… El controlador se reiniciará después (aprox. 1 min).",
-      "pending_fill": "{version} se instalará cuando termine el llenado en curso.",
-      "pending_override": "{version} se instalará cuando termine la velocidad forzada.",
-      "checking": "Comprobando la última versión…",
-      "error_check": "La comprobación falló: no hay red o todavía no se ha publicado ninguna versión.",
-      "error_install": "No se pudo instalar {version}; el controlador conserva {installed}.",
-      "available": "{version} disponible (instalada: {installed}).",
-      "up_to_date": "Al día: {installed} es la última versión.",
-      "not_checked_every": "Aún no se ha comprobado: el controlador comprueba cada {every}.",
-      "not_checked": "Aún no se ha comprobado.",
-      "confirm_install": "¿Instalar {version}? El controlador la descarga, la instala y se reinicia (aprox. 1 min); después, la bomba retoma su plan. Durante una velocidad forzada o un llenado, espera a que terminen.",
-      "install_requested": "Instalación solicitada",
-      "updated": "Firmware actualizado: {version}",
-      "auto": "Instalar automáticamente",
-      "auto_sub": "Una versión encontrada por la comprobación periódica se instala sola tras una velocidad forzada o un llenado en curso. Una encontrada con «Comprobar» espera a «Instalar».",
-      "interval": "Comprobar actualizaciones",
-      "interval_sub": "El controlador consulta a GitHub la última versión publicada.",
-      "steps": {
-        "requested": "Solicitada",
-        "download": "Descarga",
-        "reboot": "Reinicio",
-        "installed": "Instalada"
-      },
-      "inst": {
-        "done": "{version} instalada: el controlador se reinició con ella.",
-        "wait_fill": "Esperando a que termine el llenado en curso.",
-        "wait_override": "Esperando a que termine la velocidad forzada.",
-        "rebooting": "Reiniciando con {version}…",
-        "verifying": "Comprobando el firmware y luego reiniciando…",
-        "downloading": "Descargando {version}",
-        "connecting": "Conectando al servidor de versiones…",
-        "failed": "Error: el controlador conserva {version}.",
-        "its_version": "su versión"
-      }
-    },
     "log": {
       "heading": "Registro",
       "title": "Mensajes del controlador",
@@ -169,6 +119,11 @@
         "security": "Seguridad",
         "system": "Sistema"
       }
+    },
+    "acc": {
+      "logout": "Cerrar la sesión en este navegador",
+      "logout_sub": "Esta página vuelve a pedir la contraseña aquí; los demás dispositivos siguen conectados.",
+      "logout_btn": "Cerrar sesión"
     }
   },
   "login": {
@@ -182,9 +137,7 @@
     "locked": "Demasiados intentos: inténtalo de nuevo dentro de {wait}."
   },
   "setup": {
-    "save": "Guardar",
     "set": "definida",
-    "unset": "no definida",
     "step": {
       "page_password": {
         "name": "Contraseña",
@@ -255,10 +208,7 @@
       "bad_posix": "Zona horaria: cadena POSIX no válida.",
       "bad_name": "Nombre de la zona horaria: Zona/Ciudad, como Asia/Kolkata.",
       "tz_refused": "El controlador rechazó esta zona horaria: su cadena POSIX no pasa su analizador.",
-      "not_confirmed": "El controlador no confirmó la posición.",
-      "from_ha": "O desde Home Assistant: tarjeta de piscina › Ajustes del controlador › Posición.",
-      "same": "No ha cambiado nada",
-      "saved": "Posición guardada: se ha recalculado el plan de hoy"
+      "not_confirmed": "El controlador no confirmó la posición."
     },
     "probes": {
       "scanning": "Buscando sondas en el bus 1-Wire…",
@@ -275,14 +225,7 @@
         "one": "Se encontró {count} sonda",
         "other": "Se encontraron {count} sondas"
       },
-      "found_none": "No se encontró ninguna sonda",
-      "offset_hint": "Para calibrar una sonda, mueve su control deslizante hasta que su lectura coincida con la de un termómetro de referencia: hacia la derecha si la sonda mide de menos. La compensación se queda con la sonda, aunque cambie de función.",
-      "offset_aria": "Compensación de la sonda {role}, en °C",
-      "offset_down": "Reducir la compensación en {step} °C",
-      "offset_up": "Aumentar la compensación en {step} °C",
-      "offset_shows": "El controlador muestra {shown}",
-      "offset_set": "Compensación de la sonda {role}: {offset} °C",
-      "pad": "Cuarto técnico"
+      "found_none": "No se encontró ninguna sonda"
     },
     "fill": {
       "heading": "Contador de agua",
@@ -309,30 +252,10 @@
           "sub": "Menos de {litres} L en {minutes} min: comprueba el cableado y vuelve a ejecutar la prueba."
         }
       },
-      "pulse": {
-        "never": "nunca",
-        "today": "hoy a las {time}",
-        "yesterday": "ayer a las {time}",
-        "date": "el {date} a las {time}"
-      },
       "on_toast": "Contador de agua activado",
       "off_toast": "Contador de agua desactivado: no se cuenta nada",
       "listening_toast": "Escuchando: abre el grifo de llenado ({litres} L en {minutes} min)",
-      "detect": "Detectar el contador",
       "listening": "Escuchando…",
-      "test": "Probar",
-      "switch_aria": "Contador de agua en la tubería de llenado",
-      "switch": "Contador en la tubería de llenado",
-      "on_sub": "Cuenta el agua añadida (Control › Llenado) y avisa si un llenado dura demasiado.",
-      "off_sub": "No se cuenta nada: ni Llenado ni alarma. Para una piscina sin contador en su tubería de llenado.",
-      "last_pulse": "Último impulso",
-      "last_pulse_sub": "El último litro contabilizado",
-      "alarm": "Alarma tras",
-      "alarm_sub": "Un llenado más largo activa la alarma: aquí, y Home Assistant avisa cada 15 min hasta «Confirmar». 0 = nunca.",
-      "alarm_aria": "Alarma tras, en minutos",
-      "alarm_bad": "Alarma tras: un número de minutos, de {min} a {max}",
-      "alarm_set": "Alarma tras {min} min de llenado",
-      "alarm_none": "Sin alarma de llenado",
       "wz_none": "Sin contador de agua",
       "wz_none_sub": "No se cuenta nada. Para añadir uno: Ajustes del controlador › Contador de agua.",
       "wz_detected": "Contador detectado",
@@ -344,7 +267,6 @@
       "have_not": "Sin contador"
     },
     "ha": {
-      "title": "Clave de cifrado",
       "step1": "En Home Assistant: <b>Ajustes › Dispositivos y servicios</b>. El controlador aparece solo, «Descubierto»: ESPHome, Pool Controller (si no: «Añadir integración» › ESPHome › pool-controller.local).",
       "step2": "<b>Añadir</b> y confirmar. Home Assistant genera la clave y la envía al controlador: nada que copiar ni que guardar.",
       "waiting": "Esperando a Home Assistant",
@@ -383,51 +305,7 @@
       "key_unset": "no definida"
     },
     "acc": {
-      "heading": "Acceso",
-      "title": "Contraseñas",
-      "change": "Cambiar",
-      "page": "Contraseña de la página",
-      "page_sub": "Esta página la solicita para abrirse; después, cada navegador permanece conectado hasta pasar 6 h sin usarlo. También protege el punto de acceso, que permanece abierto.",
-      "ota": "Contraseña OTA",
-      "ota_sub": "Para enviar un firmware desde un ordenador (make ota). Se genera al azar en el primer inicio hasta que elijas una; las actualizaciones desde esta página y Home Assistant no la necesitan.",
-      "write_only": "Solo escritura: el controlador nunca las muestra, solo indica si están establecidas.",
-      "sessions": "Sesiones",
-      "logout_hint": "«Cerrar sesión»: esta página volverá a pedir la contraseña aquí.",
-      "logout_all_hint": "«Cerrar sesión en todos los dispositivos»: cada uno tendrá que volver a introducirla, incluido este. Para un teléfono perdido o prestado.",
-      "logout": "Cerrar sesión",
-      "logout_all": "Cerrar sesión en todos los dispositivos"
-    },
-    "restart": {
-      "heading": "Reiniciar",
-      "title": "Reiniciar el controlador",
-      "row": "Reiniciar ahora",
-      "row_sub": "Se conserva todo. La bomba se detiene durante el reinicio (unos 30 s) y luego el controlador vuelve a Auto: una velocidad forzada termina.",
-      "ask": "Reiniciar…",
-      "aria": "Confirmar el reinicio",
-      "confirm": "¿Reiniciar el controlador ahora? Esta página se vuelve a conectar sola.",
-      "yes": "Reiniciar",
-      "toast": "El controlador se está reiniciando (unos 30 s)"
-    },
-    "reset": {
-      "heading": "Restablecer",
-      "title": "Ajustes de fábrica",
-      "row": "Restablecer el controlador",
-      "row_sub": "Borra el acceso, la red Wi‑Fi y la clave; conserva las sondas, la ubicación y la zona horaria y, por tanto, el plan y el antiheladas.",
-      "ask": "Restablecer…",
-      "aria": "Confirmar el restablecimiento",
-      "confirm": "¿Borrar el acceso y reiniciar?",
-      "wiped": "Se borran:",
-      "wiped_pw": "las contraseñas de la página y de OTA;",
-      "wiped_wifi": "la red Wi‑Fi guardada;",
-      "wiped_key": "la clave de cifrado: Home Assistant pierde la conexión.",
-      "kept": "Se conservan:",
-      "kept_probes": "las funciones de las sondas, la ubicación y la zona horaria: el plan de filtración y el antiheladas continúan;",
-      "kept_settings": "los ajustes (filtración, antiheladas, contador de agua, actualizaciones) y el historial guardado aquí (últimos 7 días, llenado);",
-      "kept_fw": "el firmware.",
-      "kept_fw_v": "el firmware ({version}).",
-      "after": "El controlador se reinicia en su punto de acceso «{ssid}», abierto: conecta un teléfono a él y abre http://192.168.4.1. La configuración solo vuelve a pedir lo que se borró: una contraseña, la red Wi‑Fi y luego Home Assistant.",
-      "yes": "Borrar y reiniciar",
-      "toast": "Restableciendo: el controlador borra sus accesos y se reinicia…"
+      "page": "Contraseña de la página"
     },
     "wz1": {
       "after_reset": "Este controlador se ha restablecido. Ha conservado las funciones de sus sondas, su ubicación y su zona horaria: el plan de filtración y el antiheladas continúan. Vuelve a necesitar {needs}.",
