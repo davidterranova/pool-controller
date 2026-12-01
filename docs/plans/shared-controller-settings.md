@@ -171,7 +171,9 @@ entities: {…}          # the page's ids (E in esphome-hass.js, with firmware: 
   - « Continue » enabled only when each step is done;
   - same result on a real controller after a factory reset.
 
-  2026-12-01: on the fresh mock, headless, in fr and es at 390 px and en at 1280 px (S4). On a real controller: to do.
+  2026-12-01: on the fresh mock, headless, in fr and es at 390 px and en at 1280 px (S4). On a real controller: not
+  run, by the owner's choice (2026-12-01): a factory reset erases the Wi-Fi and the key, so it needs someone at the
+  hotspot and Home Assistant adding the controller again; the mock's run stands for it.
 - [x] **Checks green** locally and in CI (2026-12-01: each, locally on S2, S3 and S4, and CI on #105, #106, #107):
   - `make i18n-check` (strict, so no unused page keys);
   - `make webui-test`;
@@ -184,7 +186,8 @@ entities: {…}          # the page's ids (E in esphome-hass.js, with firmware: 
   - the page on the controller (`make ota`): each section, and the wizard after a factory reset;
   - the card in Home Assistant.
 
-  Date of each check recorded here.
+  Date of each check recorded here. Decided 2026-12-01: after the release (1.20.0), as the card reaches Home
+  Assistant only through one (HACS) and Auto Update brings the firmware; the dates go in a follow-up PR.
 
 ## Status
 
