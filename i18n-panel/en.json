@@ -6,7 +6,8 @@
       "quantity": "{value} {unit}",
       "min": "{m} min",
       "h": "{h} h",
-      "h_min": "{h} h {m} min"
+      "h_min": "{h} h {m} min",
+      "s": "{s} s"
     },
     "unit": {
       "celsius": "°C",
@@ -47,6 +48,13 @@
       },
       "title": "Pump mode",
       "for": "For"
+    },
+    "pin": {
+      "title": "Enter PIN",
+      "prompt": "Enter the PIN to change the pump mode.",
+      "wrong": "Wrong PIN. Try again.",
+      "locked": "Too many wrong PINs. Try again in {left}.",
+      "delete": "Delete"
     },
     "status": {
       "title": "Status",

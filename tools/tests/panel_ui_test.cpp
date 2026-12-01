@@ -1,8 +1,10 @@
 // Host tests for panel_ui.h (the touch panel's texts, formats, the pump-mode sheet, the override's time left and the
-// ignored-touch counter): `make firmware-test` compiles and runs them in the ESPHome image.
+// ignored-touch counter, the screen PIN's format, pad and lockout): `make firmware-test` compiles and runs them in the ESPHome image.
 #include "../../panel_ui.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -275,6 +277,171 @@ static void test_touch_guard() {
   EXPECT(roll.ignored(MIN));
 }
 
+static void test_valid_pin() {
+  EXPECT(valid_pin("0000"));
+  EXPECT(valid_pin("1234"));
+  EXPECT(valid_pin("9876"));
+  EXPECT(!valid_pin(""));  // off is "", but it is no PIN
+  EXPECT(!valid_pin("123"));
+  EXPECT(!valid_pin("12345"));
+  EXPECT(!valid_pin("12a4"));
+  EXPECT(!valid_pin("12 4"));
+  EXPECT(!valid_pin("-123"));
+  EXPECT(!valid_pin("١٢٣٤"));  // Arabic-Indic digits: not ASCII
+  EXPECT(!valid_pin(std::string_view("12\0" "4", 4)));  // a NUL inside is no digit
+}
+
+static void test_pin_lock_seconds() {
+  using G = PinGuard;
+  for (uint32_t n = 0; n < 5; n++)
+    EXPECT(G::lock_seconds(n) == 0);
+  EXPECT(G::lock_seconds(5) == 30);
+  EXPECT(G::lock_seconds(6) == 60);
+  EXPECT(G::lock_seconds(7) == 120);
+  EXPECT(G::lock_seconds(8) == 240);
+  EXPECT(G::lock_seconds(9) == 480);
+  EXPECT(G::lock_seconds(10) == 900);  // 960 s, capped at 15 min
+  EXPECT(G::lock_seconds(11) == 900);
+  EXPECT(G::lock_seconds(100) == 900);
+  EXPECT(G::lock_seconds(UINT32_MAX) == 900);
+}
+
+static void test_pin_guard() {
+  const uint32_t S = 1000;
+  using R = PinGuard::Result;
+  PinGuard g;
+  EXPECT(!g.unlocked());
+  EXPECT(g.needs_pin("1234"));
+  EXPECT(!g.needs_pin(""));      // no PIN: nothing to ask
+  EXPECT(!g.needs_pin("12ab"));  // a corrupt value is no PIN either
+  // four wrong PINs: no lock, each is just wrong
+  for (int i = 0; i < 4; i++)
+    EXPECT(g.submit("0000", "1234", 10 * S + i) == R::WRONG);
+  EXPECT(g.left_s(10 * S) == 0);
+  EXPECT(g.wrong_in_a_row() == 4);
+  // the fifth locks for 30 s
+  EXPECT(g.submit("0000", "1234", 20 * S) == R::LOCKED);
+  EXPECT(g.left_s(20 * S) == 30);
+  EXPECT(g.left_s(20 * S + 1) == 30);  // rounded up: never « 0 s » while it runs
+  EXPECT(g.left_s(49 * S) == 1);
+  // during the lock even the right PIN is refused, and doesn't count
+  EXPECT(g.submit("1234", "1234", 25 * S) == R::REFUSED);
+  EXPECT(g.submit("0000", "1234", 25 * S) == R::REFUSED);
+  EXPECT(!g.unlocked());
+  EXPECT(g.wrong_in_a_row() == 5);
+  EXPECT(!g.lock_ended(49 * S));
+  // it runs out at 30 s: reported once
+  EXPECT(g.left_s(50 * S) == 0);
+  EXPECT(g.lock_ended(50 * S));
+  EXPECT(!g.lock_ended(50 * S));
+  // one more wrong PIN doubles it, and so on up to 15 min
+  EXPECT(g.submit("0000", "1234", 60 * S) == R::LOCKED);
+  EXPECT(g.left_s(60 * S) == 60);
+  EXPECT(g.submit("0000", "1234", 120 * S) == R::LOCKED);  // after it ran out, with no report in between
+  EXPECT(g.left_s(120 * S) == 120);
+  EXPECT(g.submit("0000", "1234", 240 * S) == R::LOCKED);
+  EXPECT(g.left_s(240 * S) == 240);
+  EXPECT(g.submit("0000", "1234", 480 * S) == R::LOCKED);
+  EXPECT(g.left_s(480 * S) == 480);
+  EXPECT(g.submit("0000", "1234", 960 * S) == R::LOCKED);
+  EXPECT(g.left_s(960 * S) == 900);  // capped at 15 min
+  EXPECT(g.submit("0000", "1234", 1860 * S) == R::LOCKED);
+  EXPECT(g.left_s(1860 * S) == 900);
+  // the right PIN, once the lock has run out, unlocks and resets the count
+  EXPECT(g.submit("1234", "1234", 2760 * S) == R::OPENED);
+  EXPECT(g.unlocked());
+  EXPECT(!g.needs_pin("1234"));
+  EXPECT(g.wrong_in_a_row() == 0);
+  EXPECT(g.left_s(2760 * S) == 0);
+  // sleep relocks; the count restarted from zero: four wrong PINs and a right one before any lock
+  g.relock();
+  EXPECT(!g.unlocked());
+  EXPECT(g.needs_pin("1234"));
+  for (int i = 0; i < 4; i++)
+    EXPECT(g.submit("1111", "1234", 3000 * S) == R::WRONG);
+  EXPECT(g.submit("1234", "1234", 3000 * S) == R::OPENED);
+  EXPECT(g.wrong_in_a_row() == 0);
+}
+
+static void test_pin_guard_sleep_keeps_the_count() {
+  const uint32_t S = 1000;
+  using R = PinGuard::Result;
+  PinGuard g;
+  for (int i = 0; i < 4; i++)
+    g.submit("0000", "1234", i * S);
+  g.relock();  // the screen sleeps: no way to start over
+  EXPECT(g.wrong_in_a_row() == 4);
+  EXPECT(g.submit("0000", "1234", 100 * S) == R::LOCKED);
+  g.relock();  // asleep during the lock: it keeps running
+  EXPECT(g.left_s(110 * S) == 20);
+  EXPECT(g.submit("1234", "1234", 110 * S) == R::REFUSED);
+}
+
+static void test_pin_guard_rollover() {
+  // millis() rolls over in the middle of a lock
+  PinGuard g;
+  for (int i = 0; i < 4; i++)
+    g.submit("0000", "1234", 0xFFFFFFFFu - 40000u);
+  EXPECT(g.submit("0000", "1234", 0xFFFFFFFFu - 10000u) == PinGuard::Result::LOCKED);  // 10 s before the rollover
+  EXPECT(g.left_s(0xFFFFFFFFu - 10000u) == 30);
+  EXPECT(g.left_s(5000u) == 15);  // 15 s past it: 25 s elapsed
+  EXPECT(g.left_s(20000u) == 0);
+  EXPECT(g.lock_ended(20000u));
+}
+
+static void test_pin_pad() {
+  PinPad pad;
+  EXPECT(!pad.is_open());
+  EXPECT(!pad.push('1'));  // closed: nothing is typed
+  pad.open();
+  EXPECT(pad.is_open() && pad.count() == 0 && pad.message() == PinMessage::PROMPT);
+  EXPECT(pad.push('1') && pad.push('2'));
+  EXPECT(pad.count() == 2 && pad.digits() == "12");
+  pad.pop();
+  EXPECT(pad.digits() == "1");
+  EXPECT(!pad.push('x'));  // not a digit
+  EXPECT(!pad.push(' '));
+  EXPECT(pad.push('3') && pad.push('4') && pad.push('5'));
+  EXPECT(pad.full() && pad.digits() == "1345");
+  EXPECT(!pad.push('6'));  // a fifth is ignored
+  EXPECT(pad.digits() == "1345");
+  // a wrong PIN: the digits go, the message says so; typing again clears it
+  pad.reject(PinMessage::WRONG);
+  EXPECT(pad.count() == 0 && pad.message() == PinMessage::WRONG);
+  pad.pop();  // delete on an empty pad is harmless
+  EXPECT(pad.message() == PinMessage::WRONG);
+  EXPECT(pad.push('9'));
+  EXPECT(pad.message() == PinMessage::PROMPT);
+  // Cancel, sleep: closed and empty
+  pad.close();
+  EXPECT(!pad.is_open() && pad.count() == 0);
+  pad.open();
+  EXPECT(pad.count() == 0);  // a half-typed PIN never comes back
+}
+
+static void test_pin_texts() {
+  EXPECT_EQ(pin_message(PinMessage::PROMPT, 0, EN), T("panel.pin.prompt", EN));
+  EXPECT_EQ(pin_message(PinMessage::WRONG, 0, FR), T("panel.pin.wrong", FR));
+  EXPECT_EQ(pin_message(PinMessage::LOCKED, 30, EN), "Too many wrong PINs. Try again in 30 s.");
+  EXPECT_EQ(pin_message(PinMessage::LOCKED, 59, EN), "Too many wrong PINs. Try again in 59 s.");
+  EXPECT_EQ(pin_message(PinMessage::LOCKED, 61, FR), "Trop de codes incorrects. Réessayez dans 2" + NBSP + "min.");
+  EXPECT_EQ(pin_message(PinMessage::LOCKED, 900, ES), "Demasiados PIN incorrectos. Vuelva a intentarlo en 15" + NBSP + "min.");
+  EXPECT_EQ(lock_left_text(1, EN), "1 s");
+  EXPECT_EQ(lock_left_text(60, EN), "1" + NBSP + "min");
+}
+
+static void test_shake() {
+  EXPECT(shake_offset(0) == 0);
+  EXPECT(shake_offset(1000) == 0);
+  EXPECT(shake_offset(-5) == 0);
+  EXPECT(shake_offset(2000) == 0);
+  int peak = 0;
+  for (int i = 0; i <= 1000; i++)
+    peak = std::max(peak, std::abs(shake_offset(i)));
+  EXPECT(peak > 5 && peak <= 14);            // it moves, and stays within the dots' row
+  EXPECT(std::abs(shake_offset(990)) <= 1);  // and dies out
+}
+
 static void test_uptime() {
   EXPECT_EQ(uptime_text(90, EN), "2\u00a0min");
   EXPECT_EQ(uptime_text(3 * 3600 + 60, EN), "3\u00a0h\u00a01\u00a0min");
@@ -327,6 +494,14 @@ int main() {
   test_modes();
   test_sheet();
   test_touch_guard();
+  test_valid_pin();
+  test_pin_lock_seconds();
+  test_pin_guard();
+  test_pin_guard_sleep_keeps_the_count();
+  test_pin_guard_rollover();
+  test_pin_pad();
+  test_pin_texts();
+  test_shake();
   if (failures != 0) {
     std::printf("panel_ui_test: %d failure(s)\n", failures);
     return 1;

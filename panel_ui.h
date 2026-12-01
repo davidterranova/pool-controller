@@ -1,7 +1,7 @@
 #pragma once
 // Pure helpers for the touch panel (local-panel.yaml, docs/plans/s3-panel.md): its texts, the pump-mode sheet, the
-// time an override has left, the number, clock and duration formats of each language, and the counter of touches
-// ignored while the screen sleeps. No ESPHome header on purpose: tools/tests/panel_ui_test.cpp compiles this file
+// time an override has left, the number, clock and duration formats of each language, the counter of touches
+// ignored while the screen sleeps, and the screen PIN (its format, its pad and its lockout). No ESPHome header on purpose: tools/tests/panel_ui_test.cpp compiles this file
 // on the host (`make firmware-test`), and the preview (tools/panel-preview/) runs it as the board does.
 //
 // Texts. Every text the panel draws comes from panel_i18n.h, generated from i18n-panel/{en,fr,es}.json and the
@@ -512,6 +512,195 @@ class TouchGuard {
   bool in_burst_ = false;
 };
 
+// ------------------------------------------------------------------ the screen PIN
+
+/// A PIN is exactly four ASCII digits. Panel PIN (local-panel.yaml) takes this or "" (off): nothing else.
+inline bool valid_pin(std::string_view pin) {
+  if (pin.size() != 4)
+    return false;
+  for (char c : pin)
+    if (c < '0' || c > '9')
+      return false;
+  return true;
+}
+
+/// What a wrong PIN costs, and what the pad lets through (docs/plans/s3-panel.md, S15). The PIN locks changes only:
+/// « Change » asks for it, once per wake (the panel stays unlocked until it sleeps); the readings, Status and the
+/// Auto button never ask.
+///
+/// Five wrong PINs in a row lock the pad for 30 s; each further wrong PIN doubles the lock, up to 15 min. Only a
+/// right PIN resets the count: not the lock running out (the next wrong PIN locks again, longer), not sleep (which
+/// only relocks), not a change of the PIN. The count lives in RAM, so a restart resets it: whoever can cut the
+/// power at the box can reach the wiring, so the PIN keeps out a passer-by, not an attacker.
+class PinGuard {
+ public:
+  static constexpr uint8_t FREE_TRIES = 5;  // wrong PINs in a row before the first lock
+  static constexpr uint32_t FIRST_LOCK_S = 30;
+  static constexpr uint32_t MAX_LOCK_S = 15u * 60u;
+
+  /// The lock a wrong PIN number `wrong` (1 = the first of the row) earns, in seconds; 0 below FREE_TRIES.
+  static constexpr uint32_t lock_seconds(uint32_t wrong) {
+    if (wrong < FREE_TRIES)
+      return 0;
+    uint32_t doublings = wrong - FREE_TRIES;
+    if (doublings > 10)  // 30 << 10 is already past the cap: no overflow, whatever the count
+      return MAX_LOCK_S;
+    uint32_t s = FIRST_LOCK_S << doublings;
+    return s > MAX_LOCK_S ? MAX_LOCK_S : s;
+  }
+
+  enum class Result : uint8_t {
+    OPENED,   // the right PIN: unlocked until sleep
+    WRONG,    // a wrong PIN, no lock yet
+    LOCKED,   // a wrong PIN that starts a lock (left_s() says how long)
+    REFUSED,  // not looked at: a lock is running
+  };
+
+  /// What the pad does with a typed PIN at `now_ms` (millis()) against the one set. A lock that is running refuses
+  /// it without comparing: typing the right PIN during a lock gains nothing.
+  Result submit(std::string_view typed, std::string_view pin, uint32_t now_ms) {
+    if (left_s(now_ms) > 0)
+      return Result::REFUSED;
+    if (typed == pin) {
+      unlocked_ = true;
+      wrong_ = 0;
+      locked_ = false;
+      return Result::OPENED;
+    }
+    if (wrong_ < UINT32_MAX)
+      wrong_++;
+    uint32_t lock_s = lock_seconds(wrong_);
+    if (lock_s == 0)
+      return Result::WRONG;
+    locked_ = true;
+    lock_start_ms_ = now_ms;
+    lock_ms_ = lock_s * 1000u;
+    return Result::LOCKED;
+  }
+
+  /// Seconds of lock left at `now_ms`, rounded up (a lock never reads « 0 s » while it runs); 0 when none runs.
+  /// Unsigned arithmetic, so millis()'s rollover is harmless.
+  uint32_t left_s(uint32_t now_ms) const {
+    if (!locked_)
+      return 0;
+    uint32_t elapsed = now_ms - lock_start_ms_;
+    return elapsed >= lock_ms_ ? 0 : (lock_ms_ - elapsed + 999u) / 1000u;
+  }
+
+  /// True once, when the lock that was running has run out as of `now_ms`: the caller logs it.
+  bool lock_ended(uint32_t now_ms) {
+    if (!locked_ || left_s(now_ms) > 0)
+      return false;
+    locked_ = false;
+    return true;
+  }
+
+  bool unlocked() const { return unlocked_; }
+  /// Sleep: the panel asks again. The wrong PINs so far, and a lock that is running, stay.
+  void relock() { unlocked_ = false; }
+  uint32_t wrong_in_a_row() const { return wrong_; }
+
+  /// Whether « Change » asks for the PIN: one is set (`pin` is Panel PIN's value) and the panel is locked. A stored
+  /// value that isn't a PIN (a corrupt flash) is no PIN: the panel behaves as with none.
+  bool needs_pin(std::string_view pin) const { return valid_pin(pin) && !unlocked_; }
+
+ private:
+  bool unlocked_ = false;
+  bool locked_ = false;  // a lock is running, or has run out and lock_ended() hasn't reported it yet
+  uint32_t wrong_ = 0;
+  uint32_t lock_start_ms_ = 0;
+  uint32_t lock_ms_ = 0;
+};
+
+/// What the pad's message line says.
+enum class PinMessage : uint8_t {
+  PROMPT,  // nothing wrong: « Enter the PIN to change the pump mode »
+  WRONG,   // the last PIN was wrong
+  LOCKED,  // a lock is running: how long is left
+};
+
+/// The PIN being typed. Four digits are submitted at once, so there is no « OK ». Cancel, sleep and a submitted PIN
+/// clear it.
+class PinPad {
+ public:
+  static constexpr size_t LENGTH = 4;
+
+  /// Opens empty, on the prompt.
+  void open() {
+    open_ = true;
+    clear();
+  }
+  /// Closes (Cancel, sleep, the Auto button, a right PIN): nothing typed survives.
+  void close() {
+    open_ = false;
+    clear();
+  }
+  bool is_open() const { return open_; }
+
+  /// A digit pressed; ignored when closed, when four are typed, or for anything but 0–9. Typing clears the message.
+  bool push(char digit) {
+    if (!open_ || digits_.size() >= LENGTH || digit < '0' || digit > '9')
+      return false;
+    digits_.push_back(digit);
+    message_ = PinMessage::PROMPT;
+    return true;
+  }
+  /// Delete: the last digit.
+  void pop() {
+    if (open_ && !digits_.empty())
+      digits_.pop_back();
+  }
+  void clear() {
+    digits_.clear();
+    message_ = PinMessage::PROMPT;
+  }
+  /// After a PIN that was wrong or refused: the digits go, the message says why.
+  void reject(PinMessage why) {
+    digits_.clear();
+    message_ = why;
+  }
+
+  const std::string &digits() const { return digits_; }
+  size_t count() const { return digits_.size(); }
+  bool full() const { return digits_.size() == LENGTH; }
+  PinMessage message() const { return message_; }
+
+ private:
+  bool open_ = false;
+  std::string digits_;
+  PinMessage message_ = PinMessage::PROMPT;
+};
+
+/// How long a lock has left, as the pad says it: seconds under a minute (the first lock runs 30 s), then
+/// duration()'s whole minutes.
+inline std::string lock_left_text(uint32_t seconds, Lang lang) {
+  if (seconds < 60)
+    return fill(T("panel.fmt.s", lang), {{"s", std::to_string(seconds)}});
+  return duration(seconds, lang);
+}
+
+/// The pad's message line.
+inline std::string pin_message(PinMessage message, uint32_t lock_left_s, Lang lang) {
+  switch (message) {
+    case PinMessage::WRONG:
+      return T("panel.pin.wrong", lang);
+    case PinMessage::LOCKED:
+      return fill(T("panel.pin.locked", lang), {{"left", lock_left_text(lock_left_s, lang)}});
+    case PinMessage::PROMPT:
+      break;
+  }
+  return T("panel.pin.prompt", lang);
+}
+
+/// The dots' sideways shake after a wrong PIN, in pixels, `permille` (0–1000) of the way through it: three swings
+/// dying out, then still. local-panel.yaml's animation runs permille linearly and draws this.
+inline int shake_offset(int permille) {
+  if (permille <= 0 || permille >= 1000)
+    return 0;
+  float t = (float) permille / 1000.0f;
+  return (int) std::lround(14.0f * (1.0f - t) * std::sin(t * 6.0f * 3.14159265f));
+}
+
 // ------------------------------------------------------------------ the panel's own
 
 /// What the pump-mode sheet stages between Change and Apply (local-panel.yaml). Here, not a global: ESPHome
@@ -519,5 +708,8 @@ class TouchGuard {
 inline Sheet sheet;
 /// Touches on a sleeping screen, and their bursts (Panel Ignored Touches).
 inline TouchGuard touch_guard;
+/// The PIN being typed and the lockout. Never restored: a restart relocks the panel and forgets the wrong PINs.
+inline PinPad pin_pad;
+inline PinGuard pin_guard;
 
 }  // namespace panel_ui

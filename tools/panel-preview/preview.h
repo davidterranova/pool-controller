@@ -5,7 +5,8 @@
 // A run of the preview's program draws one scenario in one language, on one screen, from the environment:
 //   PANEL_SCENARIO   a name of SCENARIOS (default: the first)
 //   PANEL_LANG       en, fr or es (default: en)
-//   PANEL_SCREEN     home, sheet or status (default: home)
+//   PANEL_SCREEN     home, sheet, status or one of the PIN pad's (pin, pin-typing, pin-wrong, pin-locked; default: home)
+//   PANEL_PIN        the screen PIN set (four digits; default: none, and 1234 for the pad's screens)
 //   PANEL_THEME      dark or light (Panel Theme; default: dark)
 //   PANEL_BRIGHTNESS Panel Brightness at start, in % (10–100); 100 without it
 //   PANEL_SLEEP_S    Panel Sleep After, in seconds, set past the number's 15 s minimum so a flow sleeps quickly
@@ -16,6 +17,8 @@
 // Commands, one per line on the program's stdin (shoot.py's flows): `dump` (the labels again, then `dumped`),
 // `auto` (the Auto button: pressed, released), `lang <code>` (Panel Language), `theme <code>` (Panel Theme),
 // `brightness <%>` (Panel Brightness).
+// `pin <four digits | off>` (Panel PIN, as the page writes it), `pinset` (logs Panel PIN Set's state), `reset` (what
+// Factory Reset adds on the panel).
 //
 // shoot.py reads the scenario names from SCENARIOS below: one list.
 
@@ -85,6 +88,26 @@ inline std::string lang() { return env("PANEL_LANG", "en"); }
 inline std::string screen() { return env("PANEL_SCREEN", "home"); }
 inline std::string theme() { return env("PANEL_THEME", "dark"); }
 inline int env_int(const char *name) { return std::atoi(env(name, "-1")); }
+
+/// The screen PIN the run starts with: PANEL_PIN, else 1234 on the pad's screens, else none.
+inline std::string pin() {
+  const char *v = env("PANEL_PIN", "");
+  if (*v == '\0' && screen().rfind("pin", 0) == 0)
+    return "1234";
+  return v;
+}
+
+/// The digits typed on a pad screen: none (pin), half a PIN (pin-typing), a wrong one (pin-wrong), five wrong ones in
+/// a row, which lock the pad (pin-locked).
+inline std::vector<int> pad_typing(const std::string &screen) {
+  if (screen == "pin-typing")
+    return {1, 2};
+  if (screen == "pin-wrong")
+    return {0, 0, 0, 0};
+  if (screen == "pin-locked")
+    return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  return {};
+}
 
 /// Logs the text of every label under `obj`, in drawing order.
 inline void dump_labels(lv_obj_t *obj) {

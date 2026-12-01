@@ -133,6 +133,11 @@
  *   type: custom:piscine-card
  *   variant: controller  # one section of « Réglages contrôleur », without its heading (the host's)
  *   section: firmware    # firmware | position | screen | probes | meter | access | restart | reset
+ * Access also holds the touch panel's screen PIN (1.x, S3 build only: the Panel PIN entity; docs/plans/s3-panel.md, S15):
+ * a row with whether one is set (Panel PIN Set), « Set » or « Change », « Turn off » (confirmed), and a form taking four
+ * digits twice (pinProblem()), masked and sent once: the PIN is write-only, as the passwords. The reset dialog lists it
+ * among what is erased, on a controller that has the entity.
+ *
  *   mode: wizard         # optional: the setup wizard's (Position without Save nor Home Assistant's row, Access as
  *                        # the page password's form only, Probes without offsets); default settings
  *   title: …             # optional: a heading, for a dashboard
@@ -165,7 +170,7 @@ import en from "./i18n/en.json" with { type: "json" };
 import fr from "./i18n/fr.json" with { type: "json" };
 import es from "./i18n/es.json" with { type: "json" };
 import {
-  posixOf, validPosix, validZoneName, browserZone, clockIn, passwordProblem, parseDegrees, degreesInput, sunTimes,
+  posixOf, validPosix, validZoneName, browserZone, clockIn, passwordProblem, pinProblem, parseDegrees, degreesInput, sunTimes,
   TIMEZONES, PROBE_OFFSET, nudgeOffset, parseAlarmMinutes, probeTrend,
 } from "./settings-model.js";
 const DICTS = { en, fr, es };
@@ -286,6 +291,8 @@ const DEFAULT_ENTITIES = {
   panelSleep: "number.pool_controller_panel_sleep_after",
   panelBrightness: "number.pool_controller_panel_brightness",
   panelIgnored: "sensor.pool_controller_panel_ignored_touches",
+  panelPin: "text.pool_controller_panel_pin", // write-only: its state is empty, panelPinSet says whether one is set
+  panelPinSet: "binary_sensor.pool_controller_panel_pin_set",
   sForce: "script.piscine_forcer_vitesse",
   sAuto: "script.piscine_retour_auto",
 };
@@ -831,13 +838,18 @@ a.btn { display:inline-flex; align-items:center; text-decoration:none; }
 .erow.probe .mono { white-space:nowrap; overflow-wrap:normal; }
 .erow.probe .ctl.role { flex:0 1 auto; }
 .erow .ctl.num-in { display:flex; align-items:center; gap:8px; flex:none; margin-left:auto; }
+.erow .ctl.pinbtns { display:flex; align-items:center; gap:8px; flex:none; margin-left:auto; }
 .erow .ctl.num-in input { width:72px; height:36px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg);
   font:inherit; text-align:right; padding:0 10px; }
 /* a narrow column: the minutes box on its own line under its label, as the sliders */
 @container (max-width: 520px) { .erow .ctl.num-in { flex:1 1 100%; margin-left:54px; justify-content:flex-end; } }
+/* the screen PIN's buttons stay beside its text, as the passwords' « Change »: stacked when there are two */
+@container (max-width: 520px) { .erow .ctl.pinbtns { flex-direction:column; align-items:stretch; gap:6px; } }
+/* Accès's buttons share one width, so « Set » lines up with the passwords' « Change » on both edges */
+#accRows .erow .btn { min-width:96px; }
 /* « Réglages contrôleur »'s forms, the controller page's: Position, and a password under its row */
 .cform { display:flex; flex-direction:column; gap:10px; margin:4px 0 6px; }
-.erow + .cform.pwform { margin-left:54px; } /* under its password's row (not in the wizard) */
+.erow + .cform.pwform, .erow + .cform.pinform { margin-left:54px; } /* under its password's (or PIN's) row (not in the wizard) */
 .cform .two { display:flex; flex-wrap:wrap; gap:10px; }
 .cform .two > .fld { flex:1 1 140px; }
 .cform .two[hidden] { display:none; }
@@ -857,9 +869,10 @@ a.btn { display:inline-flex; align-items:center; text-decoration:none; }
 /* a probe's offset: − / + beside its slider, a tenth each */
 .erow.offset .ctl { flex-basis:310px; }
 .btn.nudge { width:32px; height:32px; padding:0; font-size:18px; line-height:1; }
-@container (max-width: 420px) { .erow + .cform.pwform { margin-left:0; } }
+@container (max-width: 420px) { .erow + .cform.pwform, .erow + .cform.pinform { margin-left:0; } }
 .tag { display:inline-block; margin-left:6px; font-size:11px; font-weight:500; padding:1px 7px; border-radius:9px; background:var(--good-soft, var(--raised)); color:var(--good); vertical-align:1px; }
 .tag.bad { background:var(--danger-soft, var(--raised)); color:var(--danger); }
+.tag.off { background:var(--raised); color:var(--muted); }
 @container (max-width: 520px) { .subtabs { width:100%; } .subtabs button { flex:1 1 auto; padding:0 8px; } }
 .sp-col { display:flex; flex-direction:column; gap:22px; min-width:0; container-type:inline-size; }
 .sp-h { display:flex; align-items:center; gap:10px; margin:0 0 2px; font-size:15px; font-weight:500; }
@@ -1039,7 +1052,7 @@ const CTL_SECTIONS = {
             <button class="btn danger" id="resetBtn">${t("card.reset.button")}</button></div>
           <div class="dangerbox" id="resetCf" role="alertdialog" aria-label="${t("card.reset.aria")}" hidden>
             <b>${t("card.reset.confirm")}</b>
-            <p>${t("card.reset.wiped")}</p><ul><li>${t("card.reset.wiped_pw")}</li><li>${t("card.reset.wiped_wifi")}</li><li>${t("card.reset.wiped_key")}</li></ul>
+            <p>${t("card.reset.wiped")}</p><ul><li>${t("card.reset.wiped_pw")}</li><li id="resetPin" hidden>${t("card.reset.wiped_pin")}</li><li>${t("card.reset.wiped_wifi")}</li><li>${t("card.reset.wiped_key")}</li></ul>
             <p>${t("card.reset.kept")}</p><ul><li>${t("card.reset.kept_probes")}</li><li>${t("card.reset.kept_settings")}</li><li id="resetFw"></li></ul>
             <p>${t("card.reset.after", { ssid: "pool-controller" })}</p>
             <div class="fbtns"><button class="btn tonal" id="resetNo">${t("common.cancel")}</button><button class="btn danger" id="resetYes">${t("card.reset.yes")}</button></div>
@@ -1253,7 +1266,8 @@ class PiscineCard extends HTMLElement {
     this._sub = "general";     // « Réglages contrôleur »'s sub-tab: general, probes, security, system
     this._roleOff = {};        // « Réglages contrôleur » › Sondes: each role's offset slider, under its probe's row
     this._readings = new Map(); // address -> its last Detected Probes readings, for its trend (while the card is open)
-    this._acc = null;          // « Réglages contrôleur » › Sécurité: the password being changed (page, ota)
+    this._acc = null;          // « Réglages contrôleur » › Sécurité: the password (page, ota) or the screen PIN (pin) being changed
+    this._pinOff = false;      // the screen PIN's « Désactiver » is asking to be confirmed
     this._daysDrawn = "";
   }
 
@@ -2864,7 +2878,11 @@ class PiscineCard extends HTMLElement {
       const b = ev.target.closest("button[data-act]");
       if (!b || b.disabled) return;
       const act = b.dataset.act;
-      if (act === "pw-page" || act === "pw-ota") { this._acc = act.slice(3); this._update(); this._pwForm?.elements.pw.focus(); }
+      if (act === "pw-page" || act === "pw-ota") { this._acc = act.slice(3); this._pinOff = false; this._update(); this._pwForm?.elements.pw.focus(); }
+      else if (act === "pin-open") { this._acc = "pin"; this._pinOff = false; this._update(); this._pwForm?.elements.pin.focus(); }
+      else if (act === "pin-off") { this._pinOff = true; this._acc = null; this._update(); sec.querySelector('[data-act="pin-off-no"]')?.focus(); }
+      else if (act === "pin-off-no") { this._pinOff = false; this._update(); }
+      else if (act === "pin-off-yes") this._turnOffPin(b);
       else if (act === "pw-cancel") { this._acc = null; this._update(); }
       else if (act === "eye") {
         const input = b.parentNode.querySelector("input"), show = input.type === "password";
@@ -2876,11 +2894,20 @@ class PiscineCard extends HTMLElement {
     sec.addEventListener("input", (ev) => {
       const f = ev.target.closest("form.pwform");
       if (f) this._emit("change", { section: "access", valid: !passwordProblem(f.elements.pw.value, f.elements.pw2.value) });
+      const pin = ev.target.closest("form.pinform input");
+      if (pin) pin.value = pin.value.replace(/[^0-9]/g, ""); // digits only, whatever the keyboard
     });
     sec.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       if (this._wz) { this._emit("submit", { section: "access" }); return; }
       const f = ev.target, btn = f.querySelector('[data-act="pw-save"]'), page = f.dataset.kind === "page";
+      if (f.dataset.kind === "pin") {
+        btn.classList.add("busy");
+        if ((await this._savePin(f)) === "saved") this._toast(this._t("card.acc.saved_pin"));
+        btn.classList.remove("busy");
+        this._update();
+        return;
+      }
       btn.classList.add("busy");
       const r = await this._savePw(f);
       btn.classList.remove("busy");
@@ -2900,6 +2927,55 @@ class PiscineCard extends HTMLElement {
         + `<div class="fbtns"><button type="button" class="btn tonal" data-act="pw-cancel">${t("common.cancel")}</button>`
         + `<button class="btn" data-act="pw-save">${t("card.acc.save")}</button></div>`);
     return f;
+  }
+  /** The screen PIN's form: four digits twice, masked (never shown nor kept); Cancel and Save. */
+  _pinFormEl() {
+    const t = this._t, f = document.createElement("form");
+    const input = (name, label) => `<label class="fld"><span>${label}</span><input name="${name}" type="password" inputmode="numeric" pattern="[0-9]*"`
+      + ` maxlength="4" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`;
+    f.className = "cform pinform"; f.dataset.kind = "pin"; f.autocomplete = "off"; f.noValidate = true;
+    f.innerHTML = input("pin", t("card.acc.pin_new")) + input("pin2", t("card.acc.pin_confirm"))
+      + `<p class="posnote">${t("card.acc.pin_hint")}</p>`
+      + `<div class="fbtns"><button type="button" class="btn tonal" data-act="pw-cancel">${t("common.cancel")}</button>`
+      + `<button class="btn" data-act="pw-save">${t("card.acc.save")}</button></div>`;
+    return f;
+  }
+  /** Sends the screen PIN once and clears its form; Panel PIN Set confirms it. "saved" or null (it said why). */
+  async _savePin(f) {
+    const t = this._t, pin = f.elements.pin.value, pin2 = f.elements.pin2.value, problem = pinProblem(pin, pin2);
+    if (problem) {
+      this._toast(t(`card.acc.pin_${problem}`), true);
+      f.elements[problem === "differ" ? "pin2" : "pin"].focus();
+      return null;
+    }
+    f.reset(); // sent once, never kept nor shown again
+    try {
+      await this._hass.callService("text", "set_value", { entity_id: this._e.panelPin, value: pin });
+    } catch (err) {
+      this._refused(err);
+      return null;
+    }
+    if (this._st("panelPinSet") && !(await this._until(() => this._st("panelPinSet")?.state === "on"))) {
+      this._toast(t("card.acc.pin_not_confirmed"), true);
+      return null;
+    }
+    this._acc = null;
+    this._emit("saved", { section: "access" });
+    return "saved";
+  }
+  /** « Désactiver » confirmed: an empty Panel PIN turns the screen's PIN off. */
+  async _turnOffPin(btn) {
+    btn.classList.add("busy");
+    try {
+      await this._hass.callService("text", "set_value", { entity_id: this._e.panelPin, value: "" });
+      if (this._st("panelPinSet") && !(await this._until(() => this._st("panelPinSet")?.state === "off"))) this._toast(this._t("card.acc.pin_not_confirmed"), true);
+      else this._toast(this._t("card.acc.pin_off_ok"));
+    } catch (err) {
+      this._refused(err);
+    }
+    this._pinOff = false;
+    btn.classList.remove("busy");
+    this._update();
   }
   /**
    * Sends a password once and clears its form; for the page's, Setup State confirms it. "saved", "same" (the wizard's
@@ -2950,7 +3026,7 @@ class PiscineCard extends HTMLElement {
     return {
       general: has("latitude", "longitude", "timezone", "firmware", "uptime", "chipTemp", ...SCREEN_KEYS),
       probes: has("poolProbe", "padProbe", "outdoorProbe", "fillEnabled"),
-      security: has("pagePassword", "otaPassword", "setupState", "logoutAll"),
+      security: has("pagePassword", "otaPassword", "setupState", "logoutAll", "panelPin"),
       system: has("wifiSsid", "wifiSignal", "ip", "restart", "factoryReset"),
     };
   }
@@ -3082,8 +3158,8 @@ class PiscineCard extends HTMLElement {
    * device out. The wizard: the page password's form only.
    */
   _renderAcc() {
-    const t = this._t, page = this._st("pagePassword"), ota = this._st("otaPassword"), acc = this._$("accRows");
-    this._$("accSec").hidden = this._wz ? !page : !page && !ota;
+    const t = this._t, page = this._st("pagePassword"), ota = this._st("otaPassword"), pin = this._st("panelPin"), acc = this._$("accRows");
+    this._$("accSec").hidden = this._wz ? !page : !page && !ota && !pin;
     if (this._$("accSec").hidden) return;
     if (this._wz) {
       if (!this._pwWz) acc.replaceChildren(this._pwWz = this._pwFormEl("page"));
@@ -3094,17 +3170,34 @@ class PiscineCard extends HTMLElement {
       + `<small>${sub}</small></span>${this._acc === kind ? "" : `<button class="btn" data-act="pw-${kind}"${online ? "" : " disabled"}>${t("card.acc.change")}</button>`}</div>`;
     let html = (page ? line("page", "lock", t("card.acc.page"), !missing.includes("page_password"), t("card.acc.page_sub")) : "")
       + (ota ? line("ota", "upload-lock", t("card.acc.ota"), true, t("card.acc.ota_sub")) : "")
+      + (pin ? this._pinRowHtml(online) : "")
       + `<p class="posnote">${t("card.acc.write_only")}</p>`;
     if (this._st("logoutAll")) html += `<div class="erow"><span class="ic">${this._icon("devices")}</span><span class="name"><span>${t("card.acc.logout_all")}</span>`
       + `<small>${t("card.acc.logout_all_sub")}</small></span><button class="btn" data-act="logout-all"${online ? "" : " disabled"}>${t("card.acc.logout_all_btn")}</button></div>`;
     if (html !== this._accDrawn) { this._accDrawn = html; acc.innerHTML = html; }
     // the open form: kept across redraws (what is typed stays), under its password's row
     if (this._pwForm && this._pwForm.dataset.kind !== this._acc) { this._pwForm.remove(); this._pwForm = null; }
-    if (this._acc && !this._pwForm) this._pwForm = this._pwFormEl(this._acc);
+    if (this._acc && !this._pwForm) this._pwForm = this._acc === "pin" ? this._pinFormEl() : this._pwFormEl(this._acc);
     const row = this._acc && acc.querySelector(`.erow[data-kind="${this._acc}"]`);
     if (row && row.nextElementSibling !== this._pwForm) row.after(this._pwForm);
     const save = this._pwForm?.querySelector('[data-act="pw-save"]');
     if (save) save.disabled = !online;
+  }
+  /**
+   * The screen's PIN, on a controller with a touch panel: whether one is set (Panel PIN Set; the PIN itself is
+   * write-only), « Définir » or « Changer », and « Désactiver » (asked to confirm) while one is set.
+   */
+  _pinRowHtml(online) {
+    const t = this._t, state = this._st("panelPinSet")?.state, known = isSet(state), set = state === "on";
+    const tag = known ? `<span class="tag${set ? "" : " off"}">${t(set ? "card.acc.set" : "card.acc.pin_off")}</span>` : "";
+    const btns = this._acc === "pin" || this._pinOff ? ""
+      : `<span class="ctl pinbtns"><button class="btn" data-act="pin-open"${online ? "" : " disabled"}>${t(set ? "card.acc.change" : "card.acc.pin_set_btn")}</button>`
+        + (set ? `<button class="btn tonal" data-act="pin-off"${online ? "" : " disabled"}>${t("card.acc.pin_off_btn")}</button>` : "") + "</span>";
+    return `<div class="erow" data-kind="pin"><span class="ic">${this._icon("dialpad")}</span><span class="name"><span>${t("card.acc.pin")}${tag}</span>`
+      + `<small>${t("card.acc.pin_sub")}</small></span>${btns}</div>`
+      + (this._pinOff ? `<div class="confirm" role="alertdialog" aria-label="${esc(t("card.acc.pin_off_aria"))}"><span>${t("card.acc.pin_off_confirm")}</span>`
+        + `<button class="no" data-act="pin-off-no">${t("common.cancel")}</button>`
+        + `<button class="yes" data-act="pin-off-yes"${online ? "" : " disabled"}>${t("card.acc.pin_off_btn")}</button></div>` : "");
   }
   /** Système › Wi-Fi as the controller sees it (read-only: joining another network is the controller's page's). */
   _renderWifi() {
@@ -3142,6 +3235,7 @@ class PiscineCard extends HTMLElement {
     if (!e) return;
     if (!this._rstIcon) { this._$("resetIc").innerHTML = this._icon("restore"); this._rstIcon = true; }
     this._$("resetBtn").disabled = this._$("resetYes").disabled = !this._online();
+    this._$("resetPin").hidden = !this._st("panelPin"); // the screen's PIN goes with the passwords, on a controller that has a panel
     const fw = this._fw().version?.label, kept = fw ? this._t("card.reset.kept_fw_v", { version: fw }) : this._t("card.reset.kept_fw");
     if (this._$("resetFw").textContent !== kept) this._$("resetFw").textContent = kept;
   }

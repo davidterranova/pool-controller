@@ -51,9 +51,11 @@ esphome:
             id(firmware_version_text).publish_state("v2.0.0");
             id(update_status).publish_state(s.update);
             id(setup_state).publish_state(s.setup);
+            // The screen PIN (PANEL_PIN; the pad's screens set 1234, for the shots): a restored global on the board.
+            id(panel_pin) = preview::pin();
+            // Panel Sleep After is restored (the host keeps it between runs): a run that asks for none gets the default.
             int sleep_s = preview::env_int("PANEL_SLEEP_S");
-            if (sleep_s > 0)
-              id(panel_sleep_s) = sleep_s;
+            id(panel_sleep_s) = sleep_s > 0 ? sleep_s : 60;
             // A restored global outlives a run on the host: each run starts at PANEL_BRIGHTNESS, else 100 %, before
             // local-panel.yaml's boot publishes it and lights the backlight.
             int bright = preview::env_int("PANEL_BRIGHTNESS");
@@ -68,6 +70,12 @@ esphome:
               id(panel_open_sheet).execute();
             else if (preview::screen() == "status")
               id(panel_show_status).execute();
+            else if (preview::screen().rfind("pin", 0) == 0) {
+              // « Change » with a PIN set opens the pad; then the screen's own typing (preview.h).
+              id(panel_change_pressed).execute();
+              for (int digit : preview::pad_typing(preview::screen()))
+                id(panel_pin_key).execute(digit);
+            }
         - delay: 1500ms
         - lambda: 'preview::dump();'
 
@@ -135,6 +143,12 @@ binary_sensor:
     id: fill_too_long_sensor
 
 # --- pool-controller.yaml's entities, stood in for (same ids) ------------------------------------------------------
+script:
+  # device-settings.yaml's: what a build forgets on Factory Reset (local-panel.yaml extends it).
+  - id: factory_reset_extras
+    then:
+      - logger.log: {level: DEBUG, tag: settings, format: "Factory reset: this build's own settings"}
+
 globals:
   - id: override_since_ms
     type: uint32_t
@@ -261,6 +275,15 @@ interval:
             id(panel_theme_select).make_call().set_option(c.substr(6)).perform();
           } else if (c.rfind("brightness ", 0) == 0) {
             id(panel_brightness_number).make_call().set_value(atof(c.substr(11).c_str())).perform();
+          } else if (c.rfind("pin ", 0) == 0) {
+            // As the page writes Panel PIN: four digits, or « off » for "".
+            std::string v = c.substr(4);
+            id(panel_pin_text).make_call().set_value(v == "off" ? "" : v).perform();
+          } else if (c == "pinset") {
+            ESP_LOGI("preview", "Panel PIN Set is %s", id(panel_pin_set).state ? "ON" : "OFF");
+          } else if (c == "reset") {
+            // The part of Factory Reset the panel adds (device-settings.yaml's button runs this script).
+            id(factory_reset_extras).execute();
           } else {
             ESP_LOGE("preview", "no command %s", c.c_str());
           }

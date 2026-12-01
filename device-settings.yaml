@@ -36,7 +36,7 @@
 # and publish nothing. Whether each is set shows in Setup State.
 #
 # Factory Reset forgets access (page and OTA passwords, the page's sessions,
-# the API key) and the saved Wi-Fi, keeps everything else (the probes' roles and offsets, the position, both
+# the API key; the S3's screen PIN, through factory_reset_extras) and the saved Wi-Fi, keeps everything else (the probes' roles and offsets, the position, both
 # timezone entities, the filtration and freeze settings, the history), then
 # reboots into setup mode. Not ESPHome's factory_reset platform: it erases all
 # of NVS, filtration history and settings included.
@@ -176,6 +176,14 @@ globals:
     restore_value: true
 
 script:
+  # What a build forgets on Factory Reset besides the above, run before its
+  # reboot: the S3 build's local-panel.yaml extends this script (`id: !extend`)
+  # to forget the screen PIN. An action appended to the button's own on_press
+  # would run after the reboot, never.
+  - id: factory_reset_extras
+    then:
+      - logger.log: {level: DEBUG, tag: settings, format: "Factory reset: this build's own settings"}
+
   # Every settings write ends here. Setup State is republished at once (the
   # setup wizard follows it, rather than its 10 s poll). Then the setting is
   # committed: a restored global is written to NVS by its own 1 s poll, and
@@ -643,6 +651,7 @@ button:
   # setup mode (see the header). The page asks for a confirmation first.
   - platform: template
     name: "Factory Reset"
+    id: factory_reset
     web_server: {sorting_group_id: grp_device, sorting_weight: 90}
     icon: mdi:restart-alert
     entity_category: config
@@ -656,6 +665,7 @@ button:
           id(ota_esphome).set_auth_password(id(ota_password));
           api::global_api_server->clear_noise_psk(true);
           pool_settings::forget_wifi();
+      - script.execute: factory_reset_extras
       # Let the globals' 1 s poll (and page_login's loop) write them, then
       # commit and reboot.
       - delay: 2s

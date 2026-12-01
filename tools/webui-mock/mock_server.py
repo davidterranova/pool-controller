@@ -32,7 +32,9 @@ pool-controller-s3.yaml includes pool-controller.yaml, which includes wifi-setup
 and the others. --extra loads one more package the same way, for designing against
 entities the firmware doesn't have yet.
 --panel adds the S3 build's touch panel (docs/plans/s3-panel.md): Panel Language,
-Panel Theme, Panel Brightness, Panel Sleep After and Panel Ignored Touches, from local-panel.yaml beside the config.
+Panel Theme, Panel Brightness, Panel Sleep After, Panel Ignored Touches and the screen PIN (Panel PIN, write-only: it takes four
+digits or nothing, and its state stays empty; Panel PIN Set says whether one is set), from local-panel.yaml beside
+the config.
 The page shows its « Screen » section (« Écran ») only with them.
 GET /log/history[?after=N] is the S3 build's last 24 h of logs (components/log_history, docs/plans/s3-panel.md S16):
 served when the config has a `log_history:` block (pool-controller-s3.yaml), or with --log-history on any config; it
@@ -442,8 +444,11 @@ P = {
     "brightness": "Panel Brightness",
     "theme": "Panel Theme",
     "ignored": "Panel Ignored Touches",
+    "pin": "Panel PIN",
+    "pin_set": "Panel PIN Set",
 }
-PANEL_DEFAULTS = {P["lang"]: "en", P["theme"]: "dark", P["sleep"]: 60.0, P["brightness"]: 100.0, P["ignored"]: 3.0}
+# No PIN by default; Panel PIN is write-only, so its state is "" whatever is set.
+PANEL_DEFAULTS = {P["lang"]: "en", P["theme"]: "dark", P["sleep"]: 60.0, P["brightness"]: 100.0, P["ignored"]: 3.0, P["pin"]: "", P["pin_set"]: False}
 SIMULATED = (set(N.values()) | set(W.values()) | set(S.values()) | set(U.values()) | set(F.values())
              | set(P.values()))
 
@@ -1196,7 +1201,7 @@ class PoolSim:
             elif e.domain == "select" and e.name not in self.selects:
                 options = e.get("options", [])
                 self.selects[e.name] = e.get("initial_option", PANEL_DEFAULTS.get(e.name, options[0] if options else ""))
-            elif e.name == P["ignored"]:
+            elif e.name in (P["ignored"], P["pin"], P["pin_set"]):
                 self.static.setdefault(e.name, PANEL_DEFAULTS[e.name])
             elif e.name not in SIMULATED and e.name not in self.static:
                 self.static[e.name] = {"sensor": 0.0, "binary_sensor": False, "fan": False,
@@ -1484,6 +1489,9 @@ class PoolSim:
         elif name == S["factory_reset"]:
             self.log("Factory reset: forgetting the page and OTA passwords, the API key and the saved Wi-Fi")
             self.settings.factory_reset()
+            if self.static.get(P["pin_set"]):
+                self.static[P["pin_set"]] = False
+                self.log("Factory reset: forgetting the Panel PIN")
             self.wifi.forget()
             self.started = time.time()  # the reboot
             self.log("Rebooted into setup mode, on the hotspot")
@@ -2093,6 +2101,13 @@ class MockServer:
                         settings.timezone_name = value
                     else:
                         self.log(f"Timezone name refused: {value!r}")
+                elif name == P["pin"]:
+                    # local-panel.yaml: four digits, or "" to turn the PIN off; its state stays empty
+                    if value == "" or re.fullmatch(r"[0-9]{4}", value):
+                        self.sim.static[P["pin_set"]] = value != ""
+                        self.log(f"'{name}' {'set' if value else 'turned off'}")  # never echo it
+                    else:
+                        self.log(f"'{name}' refused: a PIN is four digits, or empty to turn it off")
                 elif name == W["join_password"]:
                     self.log(f"'{name}' set")  # never echo it
                     self.sim.wifi.join_password = value

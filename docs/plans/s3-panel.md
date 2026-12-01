@@ -241,6 +241,15 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
   - 4 digits, or none: no PIN = off, the default. Set and turned off from « Security » › « Access » (« Sécurité » › « Accès ») on the page and in Home Assistant's card. Write-only like the passwords: a Panel PIN Set sensor says whether one is set.
   - Wrong PINs: 5 in a row lock the pad for 30 s, then each further wrong PIN doubles the lock, up to 15 min; a right one resets it. The count lives in RAM: a restart resets it. Someone who can cut the power at the box can also reach the wiring, so the PIN keeps out a passer-by, not an attacker.
   - Factory Reset forgets it, with the passwords: it is access.
+  - **Settled in S15 (2026-12-01), where the plan was silent:**
+    - The fourth digit submits: there is no « OK ». Cancel leaves the pad, still locked.
+    - A lock that runs out does not reset the count (the next wrong PIN locks again, twice as long); only a right PIN does. Sleep relocks but keeps the count and a running lock, so sleeping is no way to start over. A PIN typed during a lock is refused unread (the keys are disabled).
+    - Setting, changing or turning off the PIN relocks the panel and closes an open pad. A stored value that isn't four digits (a corrupt flash) is cleared at boot, with a warning: the PIN is off.
+    - The time left reads in seconds under a minute (« 29 s »), then whole minutes.
+    - Turning the PIN off needs no PIN: whoever reaches the page or Home Assistant has the access that matters (the page password), and the PIN keeps out a passer-by at the box.
+    - **Factory Reset's hook is a script, not an `on_press` append**: ESPHome appends an extension's actions after the button's own, and the last of those is `safe_reboot()`, so they would never run (checked in the merged config). device-settings.yaml's button now runs `factory_reset_extras` before its delay and reboot; the WROOM's script only logs at DEBUG, and local-panel.yaml extends it (`id: !extend`) to forget `panel_pin`. The WROOM config therefore differs from before by an id (`factory_reset`), that script and the line that runs it; its behaviour is unchanged (A2).
+    - The card and the page share the Access section, so the page needed no key of its own; the card's keys are `card.acc.pin*`, `card.reset.wiped_pin`.
+    - The pad's shots are of the `auto` scenario only (it shows nothing of the pump). The preview's Panel Sleep After is reset to 60 s each run unless PANEL_SLEEP_S sets it: it is a restored global that the host kept between runs.
 - **The last 24 hours of logs, in flash** (S16), settled with the owner: **the S3 build only.**
   - First asked as one hour in a 512 KB PSRAM ring, lost at a restart. **The owner chose flash on 2026-12-01**: the history then survives a restart, a crash, an OTA reboot and a power cut, and 24 h answers « what happened this morning? », which an hour didn't. No S3 is in the field yet (2.0.0 is not released), so changing its partition table is cheap now.
   - The S3 keeps the messages it logs (at the logger's level, INFO) for 24 h in a dedicated flash partition, `loghist`, 3.5 MB (about 28,000 lines of average length): a ring of 4 KB sectors holding whole records (header with a magic, seq, boot counter, uptime, UTC, level, length; the line; a CRC-32). The oldest lines go first, at 24 h (by UTC time) or when the partition is full. The controller's page shows them when it opens, before the live log.
@@ -566,7 +575,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S11 | 3 | Burn-in, swap and go-live on the pool | S9, S10 | — | todo | — |
 | S12 | release | Publish the S3 build: CI, manifests, install page | M3 | — | todo | — |
 | S14 | 1 (any time) | Panel Brightness | M1 | `feat/s3-panel-s14-brightness` | in progress | — |
-| S15 | 1 (any time) | Panel PIN: the PIN pad, its lockout, « Access » on the page and the card | M1 | — | todo | — |
+| S15 | 1 (any time) | Panel PIN: the PIN pad, its lockout, « Access » on the page and the card | M1 | `feat/s3-panel-s15-pin` | in progress | — |
 | S16 | 1 (any time) | The last 24 hours of logs on the S3, in flash, and the page that shows it | M1 | `feat/s3-panel-s16-log-history` | in progress | — |
 | S13 | release | Documentation pass and final PR | S1–S12 | — | todo | — |
 
@@ -829,15 +838,15 @@ S14, S15 and S16 need no new wiring: each is checked in the preview or the mock,
 - [x] **Docs:** POOL-CONTROLLER.md « Local web UI » (« Screen »), README's mock flag, the card's header comment, `local-panel.yaml`'s header. POOL-CONTROLLER.md has no « Local touch panel » section yet: S13 writes it, brightness included.
 
 #### S15: Panel PIN
-- [ ] `panel_ui.h`: `pin_guard` (the lockout: 5 wrong → 30 s, doubling up to 15 min, reset on a right PIN; unlocked until sleep), `valid_pin()`; tests in `tools/tests/panel_ui_test.cpp`.
-- [ ] `local-panel.yaml`: Panel PIN and Panel PIN Set (contract); « Change » opens a PIN pad (digits 0–9, delete, cancel, four dots) when a PIN is set and the panel is locked; a wrong PIN shakes the dots and says so, a lock says how long is left; sleep locks it again and discards a half-typed PIN. Logged (`panel`): each wrong PIN (never its digits), each lock, each unlock.
-- [ ] `device-settings.yaml`'s Factory Reset forgets `panel_pin` when the build has one (the S3's hardware block or `local-panel.yaml` extends it).
-- [ ] Translations: `panel.pin.*` in `i18n-panel/`; the glossary gains « PIN ». The preview's shots: the pad empty, typing, wrong, locked, in en/fr/es.
-- [ ] `make panel-preview-check`'s flows: Change with a PIN → pad → wrong ×5 → locked → right after the lock → sheet; sleep relocks; the Auto button works while locked.
-- [ ] Card and page, « Security » › « Access »: « Screen PIN » (« Code de l'écran », « PIN de la pantalla ») with its state tag, « Set » / « Change » and « Turn off » (confirmed); its form takes 4 digits twice (`pinProblem()` in `settings-model.js`, unit-tested). Shown only when the controller has Panel PIN. The reset dialog lists it among what Factory Reset forgets, on a controller with a panel.
-- [ ] Bench: A18's screen part.
+- [x] `panel_ui.h`: `pin_guard` (the lockout: 5 wrong → 30 s, doubling up to 15 min, reset on a right PIN; unlocked until sleep), `valid_pin()`; tests in `tools/tests/panel_ui_test.cpp`.
+- [x] `local-panel.yaml`: Panel PIN and Panel PIN Set (contract); « Change » opens a PIN pad (digits 0–9, delete, cancel, four dots) when a PIN is set and the panel is locked; a wrong PIN shakes the dots and says so, a lock says how long is left; sleep locks it again and discards a half-typed PIN. Logged (`panel`): each wrong PIN (never its digits), each lock, each unlock.
+- [x] `device-settings.yaml`'s Factory Reset forgets `panel_pin` when the build has one (the S3's hardware block or `local-panel.yaml` extends it).
+- [x] Translations: `panel.pin.*` in `i18n-panel/`; the glossary gains « PIN ». The preview's shots: the pad empty, typing, wrong, locked, in en/fr/es.
+- [x] `make panel-preview-check`'s flows: Change with a PIN → pad → wrong ×5 → locked → right after the lock → sheet; sleep relocks; the Auto button works while locked.
+- [x] Card and page, « Security » › « Access »: « Screen PIN » (« Code de l'écran », « PIN de la pantalla ») with its state tag, « Set » / « Change » and « Turn off » (confirmed); its form takes 4 digits twice (`pinProblem()` in `settings-model.js`, unit-tested). Shown only when the controller has Panel PIN. The reset dialog lists it among what Factory Reset forgets, on a controller with a panel.
+- [ ] Bench: A18's screen part (needs the screen: nothing of it is checked on the board yet; the preview's flows and shots, the host tests and the build stand in until then).
 - [ ] Done when A18 holds.
-- [ ] **Docs:** POOL-CONTROLLER.md « Local touch panel » and « Local web UI », the card's header comment, `local-panel.yaml`'s header.
+- [x] **Docs:** POOL-CONTROLLER.md « Local touch panel » and « Local web UI », the card's header comment, `local-panel.yaml`'s header.
 
 #### S16: the last 24 hours of logs, in flash
 - [x] `components/log_history/` (contract): the records, the RAM stage and the journal in a header with no ESPHome dependency, behind a small flash interface with an in-memory NOR fake, tested in `tools/tests/log_history_test.cpp` (added to `FIRMWARE_TESTS`): recovery of the head after a reboot, a torn last record (power cut mid-write), the ring wrapping over the oldest sector, the age filter, `after=`, a CRC-bad record skipped, erase-ahead, a partition that isn't a journal, a model check through restarts and cuts. The component: the logger listener (stage only), the flash writes in the loop, the HTTP task and the shutdown, `GET /log/history` streamed in chunks behind `page_login`.
