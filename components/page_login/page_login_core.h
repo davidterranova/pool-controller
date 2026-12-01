@@ -223,6 +223,8 @@ enum class Route : uint8_t {
   SESSION,    // GET /login/session
   LOGOUT,     // POST /logout
   EVENTS,     // GET /events: gated, and doesn't count as activity
+  HISTORY,    // GET /log/history (components/log_history): gated, and doesn't count as activity either:
+              // the page fetches it by itself, on load and on a reconnect, which is no one using it
   GATED,      // everything else
 };
 
@@ -238,6 +240,8 @@ inline Route classify(std::string_view method, std::string_view path) {
       return Route::SESSION;
     if (path == "/events")
       return Route::EVENTS;
+    if (path == "/log/history")
+      return Route::HISTORY;
   }
   if (method == "POST") {
     if (path == "/login")
