@@ -6,7 +6,8 @@
       "quantity": "{value} {unit}",
       "min": "{m} min",
       "h": "{h} h",
-      "h_min": "{h} h {m} min"
+      "h_min": "{h} h {m} min",
+      "s": "{s} s"
     },
     "unit": {
       "celsius": "°C",
@@ -46,6 +47,11 @@
       },
       "title": "Modo de la bomba",
       "for": "Durante"
+    },
+    "pin": {
+      "prompt": "Introduzca el PIN para cambiar el modo de la bomba.",
+      "wrong": "PIN incorrecto. Inténtelo de nuevo.",
+      "locked": "Demasiados PIN incorrectos. Vuelva a intentarlo en {left}."
     },
     "status": {
       "title": "Estado",

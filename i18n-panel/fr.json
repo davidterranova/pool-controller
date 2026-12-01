@@ -6,7 +6,8 @@
       "quantity": "{value} {unit}",
       "min": "{m} min",
       "h": "{h} h",
-      "h_min": "{h} h {m} min"
+      "h_min": "{h} h {m} min",
+      "s": "{s} s"
     },
     "unit": {
       "celsius": "°C",
@@ -46,6 +47,11 @@
       },
       "title": "Mode de la pompe",
       "for": "Pendant"
+    },
+    "pin": {
+      "prompt": "Saisissez le code pour changer le mode de la pompe.",
+      "wrong": "Code incorrect. Réessayez.",
+      "locked": "Trop de codes incorrects. Réessayez dans {left}."
     },
     "status": {
       "title": "État",
