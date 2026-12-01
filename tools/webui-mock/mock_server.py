@@ -34,11 +34,12 @@ entities the firmware doesn't have yet.
 --panel adds the S3 build's touch panel (docs/plans/s3-panel.md): Panel Language,
 Panel Theme, Panel Sleep After and Panel Ignored Touches, from local-panel.yaml beside the config.
 The page shows its « Screen » section (« Écran ») only with them.
-GET /log/history[?after=N] is the S3 build's last hour of logs (components/log_history, docs/plans/s3-panel.md S16):
+GET /log/history[?after=N] is the S3 build's last 24 h of logs (components/log_history, docs/plans/s3-panel.md S16):
 served when the config has a `log_history:` block (pool-controller-s3.yaml), or with --log-history on any config; it
-holds about a minute of lines from before the mock started, then every line the mock logs, for an hour, and starts
-afresh at a reboot (with a new seq base, as the device does). Without it, as on the WROOM (pool-controller.yaml),
-the route is a 404 and the page shows the live log only.
+holds two boots to start with (one that ran for an hour and a half, then the one that is running, a minute and a half
+old), then every line the mock logs, for 24 h; a reboot starts a new boot (the boot counter and seq go on, as they
+do from the device's flash). Without it, as on the WROOM (pool-controller.yaml), the route is a 404 and the page
+shows the live log only.
 --hotspot starts the simulated device on its fallback hotspot, with no clock.
 --no-release has no firmware published yet, so every update check fails (the
 manifest on GitHub Pages is a 404), as before a project's first release.
@@ -1768,8 +1769,9 @@ def entity_json(e: Entity, value, detail_all: bool, options: list | None = None)
     return out
 
 
-# components/log_history: the last hour, in memory (the device's 512 KB ring is not simulated), served as JSON lines.
-HISTORY_MAX_AGE_S = 3600
+# components/log_history: the last 24 h (the device keeps them in a flash partition, which is not simulated), served as
+# JSON lines.
+HISTORY_MAX_AGE_S = 24 * 3600
 MOCK_UP_AT_START_S = 90  # the simulated controller booted this long before the mock started, so it has lines to show
 ANSI_LEVEL = {"E": ("1;31", 1), "W": ("0;33", 2), "I": ("0;32", 3)}  # colour, the logger's level number
 
@@ -1790,6 +1792,23 @@ HISTORY_SEED = [
     (50.3, "W", "wifi:402", "RSSI -78 dBm: weak signal"),
 ] + [(52.0 + 6 * i, "I", "sensor:93", f"'Pool Temperature': Sending state {25.4 + 0.1 * (i % 3):.5f} °C with 1 decimals of accuracy")
      for i in range(7)]
+
+# The boot before it: it started two hours before the mock did, ran an hour and a half, and ended with a power cut (no
+# shutdown line). (seconds after that boot, level, tag, message); its first lines, before its clock was set, have no UTC.
+PREVIOUS_BOOT_AGE_S = 2 * 3600
+PREVIOUS_BOOT_SEED = [
+    (30.8, "I", "app:29", "Running through setup()..."),
+    (33.9, "I", "wifi:644", "  IP Address: 192.168.1.50"),
+    (39.5, "I", "time:104", "Synchronized time with 'pool.ntp.org'"),
+    (41.7, "I", "api:151", "Home Assistant connected"),
+    (600.0, "I", "pump:57", "Pump Planned Speed is Low"),
+    (1810.0, "W", "wifi:402", "RSSI -81 dBm: weak signal"),
+    (2400.0, "I", "pump:57", "Pump Planned Speed is Medium"),
+    (3333.0, "E", "ds18b20:87", "'Pool Return Temperature': CRC error, retrying"),
+    (3333.9, "I", "ds18b20:92", "'Pool Return Temperature': read ok on the second try"),
+    (4800.0, "I", "pump:57", "Pump Planned Speed is Low"),
+    (5400.0, "I", "api:151", "Home Assistant disconnected"),
+]
 
 
 def sse(event: str, data: str, event_id: int | None = None, retry: int | None = None) -> bytes:
@@ -1858,6 +1877,7 @@ class MockServer:
         self.event_id = 0
         self.history: list[dict] = []  # components/log_history: {seq, up, utc, lvl, line}, oldest first
         self.history_seq = 0
+        self.history_boot = 1  # the running boot's number, as the device recovers it from its flash
         self.up_base_ms = MOCK_UP_AT_START_S * 1000  # the simulated controller's uptime when the mock started
         self.history_on = log_history
         self.sim = PoolSim(self.log, hotspot, fresh, released, fill_off, long_fill, idle_s, install_fail)
@@ -1905,33 +1925,41 @@ class MockServer:
     # -- the log history (components/log_history, the S3 build)
 
     def start_history(self):
-        """A fresh boot: a new seq base, and what the controller logged in its first moments."""
+        """The history the controller already holds at the mock's start: the boot before (it ran for an hour and a half,
+        two hours ago), then the running one, 90 s old, which logged what the device logs in its first moments."""
         self.history = []
-        self.history_seq = random.randrange(0, 2 ** 30)
-        if self.up_base_ms <= 0:
-            return
-        now, boot_ms = time.time(), self.up_base_ms
+        self.history_seq = 0
+        now = time.time()
+        self.history_boot = 1
+        boot1_start = now - PREVIOUS_BOOT_AGE_S
+        for at, level, tag, message in PREVIOUS_BOOT_SEED:
+            colour = ANSI_LEVEL[level][0]
+            self.remember(int(at * 1000), level, f"\033[{colour}m[{level}][{tag}]: {message}\033[0m",
+                          boot1_start + at if at >= 40 else None)
+        self.history_boot = 2
+        boot_ms = self.up_base_ms
         for at, level, tag, message in HISTORY_SEED:
             up = int(at * 1000)
             if up > boot_ms:
                 continue
             colour = ANSI_LEVEL[level][0]
-            self.remember(up, level, f"\033[{colour}m[{level}][{tag}]: {message}\033[0m", now - (boot_ms - up) / 1000 if at >= 40 else None)
+            self.remember(up, level, f"\033[{colour}m[{level}][{tag}]: {message}\033[0m",
+                          now - (boot_ms - up) / 1000 if at >= 40 else None)
 
     def remember(self, up: int, level: str, line: str, utc: float | None):
         if not self.history_on:
             return
         with self.lock:
             self.history_seq += 1
-            self.history.append({"seq": self.history_seq, "up": up & 0xFFFFFFFF,
+            self.history.append({"seq": self.history_seq, "boot": self.history_boot, "up": up & 0xFFFFFFFF,
                                  "utc": None if utc is None else int(utc), "lvl": ANSI_LEVEL[level][1], "line": line})
-            old = up - HISTORY_MAX_AGE_S * 1000
-            while self.history and ((self.history[0]["up"] - old) & 0xFFFFFFFF) > 0x7FFFFFFF:
+            old = time.time() - HISTORY_MAX_AGE_S
+            while self.history and self.history[0]["utc"] is not None and self.history[0]["utc"] < old:
                 self.history.pop(0)
 
     def history_body(self, after: int) -> bytes:
         """GET /log/history?after=N: the lines newer than N as JSON lines, oldest first. An N above the newest seq is
-        another boot's: everything."""
+        not one this history issued: everything."""
         with self.lock:
             if after > self.history_seq:
                 after = 0
@@ -2100,9 +2128,9 @@ class MockServer:
         """/__mock/reboot: the ticker drops every stream within a second, as the device's restart does."""
         with self.lock:
             self.sim.reboot(version)
-            self.up_base_ms = 0  # a new boot: the uptime and the log history start over
+            self.up_base_ms = 0  # a new boot: the uptime starts over, the history and its seq go on
             if self.history_on:
-                self.start_history()
+                self.history_boot += 1
                 self.remember(self.uptime_ms(), "I", f"\033[0;32m[I][mock]: Booted on {self.sim.updates.installed}\033[0m", time.time())
 
     # -- background loops
