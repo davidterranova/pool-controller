@@ -54,6 +54,10 @@ esphome:
             int sleep_s = preview::env_int("PANEL_SLEEP_S");
             if (sleep_s > 0)
               id(panel_sleep_s) = sleep_s;
+            // A restored global outlives a run on the host: each run starts at PANEL_BRIGHTNESS, else 100 %, before
+            // local-panel.yaml's boot publishes it and lights the backlight.
+            int bright = preview::env_int("PANEL_BRIGHTNESS");
+            id(panel_brightness) = bright >= 10 && bright <= 100 ? bright : 100;
             id(panel_language).make_call().set_option(preview::lang()).perform();
             id(panel_theme_select).make_call().set_option(preview::theme()).perform();
     # Once LVGL has drawn: the screen asked for, its labels for the check, then « ready » for the screenshot.

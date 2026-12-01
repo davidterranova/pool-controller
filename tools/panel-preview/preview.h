@@ -7,6 +7,7 @@
 //   PANEL_LANG       en, fr or es (default: en)
 //   PANEL_SCREEN     home, sheet or status (default: home)
 //   PANEL_THEME      dark or light (Panel Theme; default: dark)
+//   PANEL_BRIGHTNESS Panel Brightness at start, in % (10–100); 100 without it
 //   PANEL_SLEEP_S    Panel Sleep After, in seconds, set past the number's 15 s minimum so a flow sleeps quickly
 //   PANEL_LEFT_S     seconds left on the scenario's override, so a flow sees it expire
 // Once drawn, it logs every label on the screen (`[preview] label: …`), an error for two labels that overlap, then

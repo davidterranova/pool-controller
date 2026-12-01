@@ -11,7 +11,7 @@ preview's commands (preview.h: the Auto button, a language, a theme, a brightnes
 log: Apply writes the timeout then the override, Cancel and sleep discard the sheet, a touch on a sleeping screen
 only wakes it, the screen sleeps after Panel Sleep After, the Auto button sets Auto and wakes it, the override
 expires back to Auto, Panel Language relabels at once, Panel Theme recolours at once, Panel Brightness lights the
-screen at its level. docs/plans/s3-panel.md, A4.
+screen at its level, and Status' − / + change it. docs/plans/s3-panel.md, A4.
 
 Runs in tools/panel-preview/Dockerfile's image, from the repo's root:
   python3 tools/panel-preview/shoot.py PROGRAM [--check] [--lang fr,es] [--only auto,off] [--screen home,sheet]
@@ -158,6 +158,7 @@ AT = {
     "30": (68, 155), "60": (182, 155), "120": (296, 155), "never": (410, 155),
     "cancel": (276, 282), "apply": (406, 282),
     "back": (406, 282),
+    "bright_down": (164, 282), "bright_up": (302, 282),
     "tile": (240, 270),
 }
 
@@ -246,6 +247,14 @@ FLOWS = [
         ("send", "brightness 70"), ("expect", r"Panel Brightness: 70 %"), ("wait", 0.3),
         ("absent", r"backlight 70 %"),
         ("tap", "tile"), ("expect", r"Wake: backlight on"), ("expect", r"backlight 70 %"),
+    ]),
+    ("Status' − / + set Panel Brightness by 10, within 10–100 %", "auto", {}, [
+        ("tap", "bar"), ("wait", 0.3), ("label", r"^Brightness$"), ("label", r"^100\xa0%$"),
+        ("tap", "bright_up"), ("wait", 0.3), ("absent", r"Panel Brightness: 1[01]0 %"),
+        ("tap", "bright_down"), ("expect", r"Panel Brightness: 90 %"), ("expect", r"backlight 90 %"),
+        ("tap", "bright_down"), ("expect", r"Panel Brightness: 80 %"), ("label", r"^80\xa0%$"),
+        ("send", "brightness 10"), ("expect", r"Panel Brightness: 10 %"), ("wait", 0.3), ("label", r"^10\xa0%$"),
+        ("tap", "bright_down"), ("wait", 0.3), ("absent", r"Panel Brightness: 0 %"), ("label", r"^10\xa0%$"),
     ]),
     ("Status opens from the status bar, Back returns", "auto", {}, [
         ("tap", "bar"), ("wait", 0.3),

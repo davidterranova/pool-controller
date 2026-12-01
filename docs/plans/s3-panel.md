@@ -234,7 +234,7 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
 - The transfer leaves it, like Panel Language: a setting of the panel itself.
 
 **2026-12-01: screen brightness, a screen PIN and the last hour of logs (asked by the owner; S14–S16)**
-- **Panel Brightness** (S14): a config number, 10–100 %, step 5, default 100 %, a slider in « Screen » (« Écran »). A wake lights the backlight at it; a change while lit applies at once; asleep stays dark. 10 % is the floor so the screen never looks dead while lit. The backlight is linear (`gamma_correct: 1.0`): the slider is the PWM duty, since ESPHome's default gamma (2.8) would turn 10 % into 0.2 % (S14).
+- **Panel Brightness** (S14): a config number, 10–100 %, step 5, default 100 %, a slider in « Screen » (« Écran »). A wake lights the backlight at it; a change while lit applies at once; asleep stays dark. 10 % is the floor so the screen never looks dead while lit. On the screen too (the owner, 2026-12-01: that's where it gets adjusted): Status has a « Brightness » row with − / +, in steps of 10, applied at once, no PIN (comfort, not control); it writes Panel Brightness, so the page and Home Assistant follow. The info rows above it scroll when a long state outgrows them. The backlight is linear (`gamma_correct: 1.0`): the slider is the PWM duty, since ESPHome's default gamma (2.8) would turn 10 % into 0.2 % (S14).
 - **Panel PIN** (S15), settled with the owner: **it locks changes only.**
   - Readings, Status and the Auto button need no PIN: Auto is always safe, and the button stays « independent of the touch controller » (2026-11-21).
   - « Change » asks for the PIN before the sheet opens. Once typed, the panel stays unlocked until the screen sleeps.
@@ -499,6 +499,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 **Screen settings and log history (added 2026-12-01)**
 - [ ] **A17 Panel Brightness** (S14):
   - The slider in « Screen » sets the backlight at once while lit, on the page and in Home Assistant's card, in en/fr/es.
+  - Status' − / + on the screen change it by 10 at once, and the page follows.
   - A wake lights it at the set level; asleep it stays off.
   - On the bench screen: 10 %, 50 % and 100 % visibly differ, and the level survives a restart.
 - [ ] **A18 Panel PIN** (S15):
@@ -800,6 +801,7 @@ S14, S15 and S16 need no new wiring: each is checked in the preview or the mock,
 #### S14: Panel Brightness
 - [x] `local-panel.yaml`: Panel Brightness (contract), restored global `panel_brightness`; `on_resume` and the boot light `panel_backlight` at it; a change while lit applies at once, asleep it doesn't light the screen. Log tag `panel`.
 - [x] The preview's stand-in has the number, and logs the level it would light; `make panel-preview-check`'s flow « Panel Brightness lights the screen at its level, at once and on wake » (a `brightness <%>` command).
+- [x] On the screen: Status' « Brightness » row, − / + by 10 within 10–100 % (`panel_brightness_step`), − and + disabled at the ends; preview flow « Status' − / + set Panel Brightness by 10 »; the shots in en/fr/es.
 - [x] Card and page: « Screen brightness » (« Luminosité de l'écran », « Brillo de la pantalla ») slider in « Screen », between the theme and Panel Sleep After; `SCREEN_KEYS` gains `panelBrightness`; keys in `home-assistant/i18n/{en,fr,es}.json`.
 - [x] The mock has the entity (`--panel`), so does the card preview's scenario; « Screen » at 390 px in the three languages; `make card-preview-check` passes.
 - [ ] Bench: A17's screen part.

@@ -21,7 +21,8 @@
 #            Manual Override Timeout. Apply writes what the dashboard writes: Manual Override Timeout first, then
 #            Manual Override (Auto: Manual Override only), and logs both, in order.
 #   Status   Wi-Fi network, signal, IP address with a QR code of the page's address, firmware version, uptime,
-#            Update Status and Setup State (their codes, translated). Back returns home.
+#            Update Status and Setup State (their codes, translated); Panel Brightness with − / + (steps of 10, at
+#            once, no PIN). Back returns home.
 #
 # Behaviour:
 #   - After Panel Sleep After with no touch: the sheet is discarded, Home is shown, the backlight goes off and LVGL
@@ -171,6 +172,7 @@ number:
           id(panel_brightness) = (uint8_t) std::clamp<long>(lroundf(x), 10, 100);
           id(panel_brightness_number).publish_state(id(panel_brightness));
           ESP_LOGI("panel", "Panel Brightness: %u %%", (unsigned) id(panel_brightness));
+      - script.execute: panel_refresh
       - if:
           condition:
             not:
@@ -697,13 +699,14 @@ lvgl:
             x: 14
             y: 46
             width: 320
-            height: 264
+            height: 206
             styles: panel_box
-            scrollbar_mode: "OFF"
+            # Long states (setup incomplete, an update message) can outgrow it: it scrolls, its bar showing then.
+            scrollbar_mode: AUTO
             layout:
               type: flex
               flex_flow: column
-              pad_row: 7
+              pad_row: 4
             widgets:
               - obj:
                   width: 320
@@ -781,6 +784,32 @@ lvgl:
                   size: 106
                   text: " "
         - label: {id: panel_st_scan, x: 348, y: 166, width: 122, long_mode: wrap, text_align: center, styles: panel_key, text: ""}
+        # Panel Brightness, at the box where it gets adjusted: − / + in steps of 10, at once, no PIN (comfort, not
+        # control). It writes the number itself, so the page and Home Assistant follow.
+        - label: {id: panel_st_bright_name, x: 14, y: 270, width: 120, long_mode: wrap, styles: panel_key, text: ""}
+        - button:
+            id: panel_st_bright_down
+            x: 136
+            y: 258
+            width: 56
+            height: 48
+            bg_color: 0x2B373C
+            on_click:
+              - script.execute: {id: panel_brightness_step, steps: -1}
+            widgets:
+              - label: {align: center, text_font: panel_font_b, text: "−"}  # i18n-ignore: a sign
+        - label: {id: panel_st_bright, x: 194, y: 270, width: 78, text_align: center, text_font: panel_font_b, text: ""}
+        - button:
+            id: panel_st_bright_up
+            x: 274
+            y: 258
+            width: 56
+            height: 48
+            bg_color: 0x2B373C
+            on_click:
+              - script.execute: {id: panel_brightness_step, steps: 1}
+            widgets:
+              - label: {align: center, text_font: panel_font_b, text: "+"}  # i18n-ignore: a sign
         - button:
             id: panel_status_back
             x: 346
@@ -933,6 +962,10 @@ script:
           set(id(panel_st_update_name), T("panel.status.update.label"));
           set(id(panel_st_setup_name), T("panel.status.setup.label"));
           set(id(panel_st_scan), T("panel.status.scan"));
+          set(id(panel_st_bright_name), T("panel.status.brightness"));
+          set(id(panel_st_bright), quantity((float) id(panel_brightness), 0, T("panel.unit.percent"), L));
+          lv_obj_set_state(id(panel_st_bright_down), LV_STATE_DISABLED, id(panel_brightness) <= 10);
+          lv_obj_set_state(id(panel_st_bright_up), LV_STATE_DISABLED, id(panel_brightness) >= 100);
           set(id(panel_st_network), wifi ? id(panel_wifi_ssid).state : std::string(T("panel.status.not_connected")));
           set(id(panel_st_signal), quantity(wifi ? id(panel_wifi_rssi).state : NAN, 0, T("panel.unit.dbm"), L));
           set(id(panel_st_ip), wifi ? id(panel_wifi_ip).state : unknown(L));
@@ -1019,6 +1052,16 @@ script:
       - script.execute: panel_refresh
       - lvgl.page.show: panel_status_page
 
+  # Status' − / +: Panel Brightness by 10, within 10–100 %, through the number (which logs, lights and saves).
+  - id: panel_brightness_step
+    parameters:
+      steps: int
+    then:
+      - number.set:
+          id: panel_brightness_number
+          value: !lambda 'return (float) std::clamp<int>(id(panel_brightness) + steps * 10, 10, 100);'
+      - script.execute: panel_refresh
+
   # The backlight at Panel Brightness: at boot, on wake, and on a change while lit.
   - id: panel_backlight_on
     then:
@@ -1086,6 +1129,8 @@ script:
           lv_obj_set_style_text_color(id(panel_sheet_hint), c(p.amber), LV_PART_MAIN);
           lv_obj_set_style_bg_color(id(panel_sheet_cancel), c(p.button), LV_PART_MAIN);
           lv_obj_set_style_bg_color(id(panel_status_back), c(p.button), LV_PART_MAIN);
+          lv_obj_set_style_bg_color(id(panel_st_bright_down), c(p.button), LV_PART_MAIN);
+          lv_obj_set_style_bg_color(id(panel_st_bright_up), c(p.button), LV_PART_MAIN);
           lv_obj_report_style_change(nullptr);
           ESP_LOGI("panel", "Theme applied: %s", panel_ui::theme_code(panel_ui::current_theme));
   - id: panel_settings_save
