@@ -9,15 +9,6 @@ const root = new URL("../../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const missing = (names) => [...new Set(names)].filter((n) => !ICONS[n]).sort();
 
-/**
- * Icons the YAML names that Material Design Icons doesn't have (so Home Assistant draws none either). Fixing them is
- * a firmware change; until then they are known here, and only here.
- */
-const NOT_MDI = new Set([
-  "calendar-weather", // Daily Outdoor History (pool-controller.yaml)
-  "thermometer-refresh", // Update Temperature Sensors Now (pool-controller.yaml)
-]);
-
 test("the HA card's icons are in the page's set (the page draws the card with it)", () => {
   const card = read("home-assistant/piscine-card.js");
   const names = [
@@ -31,9 +22,9 @@ test("the HA card's icons are in the page's set (the page draws the card with it
   assert.deepEqual(missing(names), []);
 });
 
-test("every entity icon of the firmware is in the page's set, but those Material Design Icons doesn't have", () => {
+test("every entity icon of the firmware is in the page's set", () => {
   const yaml = readdirSync(root).filter((f) => f.endsWith(".yaml")).map(read).join("\n");
-  const names = [...yaml.matchAll(/icon:\s*"?mdi:([a-z0-9-]+)/g)].map((m) => m[1]).filter((n) => !NOT_MDI.has(n));
+  const names = [...yaml.matchAll(/icon:\s*"?mdi:([a-z0-9-]+)/g)].map((m) => m[1]);
   assert.ok(names.length > 50, "the pattern above still finds the YAML's icons");
   assert.deepEqual(missing(names), []);
 });
