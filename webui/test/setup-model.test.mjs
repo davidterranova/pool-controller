@@ -2,11 +2,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, probeTrend, validApiKey, fillStatus, parseAlarmMinutes, lastPulse,
+  SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, probeTrend, validApiKey, fillStatus,
 } from "../setup-model.js";
 import {
   TIMEZONES, posixOf, validPosix, validZoneName, posixStandardOffset, clockIn, passwordProblem, parseDegrees, degreesInput,
-  sunTimes, nudgeOffset,
+  sunTimes, nudgeOffset, parseAlarmMinutes,
 } from "../settings-model.js";
 
 test("Setup State: configured, the missing items in the wizard's order, or unknown", () => {
@@ -116,6 +116,8 @@ test("fill meter: « Alarme après » in minutes, within 0–1440, on a 5-min st
   assert.equal(parseAlarmMinutes("62"), 60);
   assert.equal(parseAlarmMinutes("63"), 65);
   for (const t of ["", "-5", "1445", "1,5", "une heure", undefined]) assert.equal(parseAlarmMinutes(t), null, String(t));
+  assert.equal(parseAlarmMinutes("45", { min: 10, max: 120, step: 10 }), 50); // an entity's own range and step
+  assert.equal(parseAlarmMinutes("5", { min: 10, max: 120, step: 10 }), null);
 });
 
 test("probe offset: − / + by a tenth of a degree, within ±5 °C", () => {
@@ -128,13 +130,4 @@ test("probe offset: − / + by a tenth of a degree, within ±5 °C", () => {
   assert.equal(nudgeOffset(-5, -1), -5);
   assert.ok(Object.is(nudgeOffset(0.1, -1), 0)); // never « −0 »
   assert.equal(nudgeOffset("", 1), 0.1);
-});
-
-test("fill meter: its last pulse, from today back", () => {
-  const now = new Date(2026, 6, 14, 16, 20);
-  assert.deepEqual(lastPulse("2026-07-14 14:02", now), { when: "today", at: new Date(2026, 6, 14, 14, 2), otherYear: false });
-  assert.equal(lastPulse("2026-07-13 09:15", now).when, "yesterday");
-  assert.deepEqual(lastPulse("2026-07-01 09:15", now), { when: "date", at: new Date(2026, 6, 1, 9, 15), otherYear: false });
-  assert.equal(lastPulse("2025-12-30 08:00", now).otherYear, true);
-  for (const t of ["--", "", undefined, "unknown"]) assert.deepEqual(lastPulse(t, now), { when: "never" });
 });

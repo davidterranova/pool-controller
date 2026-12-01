@@ -103,7 +103,8 @@
  * water meter: Fill Meter, its test (Detect Fill Meter, Fill Meter Status), Fill Meter Last Pulse and Fill Alarm After
  * as minutes typed), Sécurité (the key's state from Setup State, Page and OTA Password written in place, Logout All
  * Devices) and Système (the Wi-Fi's sensors, read-only: joining another network and the live log are the controller's
- * page's, linked by its IP address; Redémarrer, Réinitialiser, each confirmed first). A sub-tab whose entities a
+ * page's, linked by its IP address; Redémarrer, Réinitialiser, each confirmed first, Réinitialiser saying what it
+ * erases and what it keeps). A sub-tab whose entities a
  * firmware lacks is not shown. The controls are the controller page's (1.20.0): a password typed twice and shown on
  * demand, − / + beside each probe offset's slider. Général › « Position »: the controller page's form, latitude and
  * longitude typed (0.01°), the time zone from a list or as a POSIX string with its name, today's sunrise and sunset with
@@ -113,10 +114,12 @@
  * The section runs on the controller's update entity, « Firmware » (ESPHome's `update` platform on the release
  * manifest): one version row (installed, « → latest » when one is available, ESPHome's version and build time, the
  * release notes), the card's own version (in Home Assistant only),
- * « Vérifier » (Check for Update) and « Installer » (update.install, with its progress), Auto Update and Update Check
- * Interval, then the controller's health (1.15.0): Uptime, how long since its last restart and when that was, and Chip
+ * « Vérifier » (Check for Update) and « Installer » (update.install), an install step by step under it (requested and
+ * what it waits for, the download and its percentage, from the entity or else Update Progress, the restart, then
+ * « Installée » for a minute; the version it waits for kept in sessionStorage, as the controller's page reloads onto
+ * the new firmware), Auto Update and Update Check Interval, then the controller's health (1.15.0): Uptime, how long since its last restart and when that was, and Chip
  * Temperature, the ESP32's own sensor (some chips never give a reading: the row says so). A tap on a version row opens
- * Home Assistant's own dialog for that entity (its release notes, « Ignorer »).
+ * Home Assistant's own dialog for that entity (its release notes, « Ignorer »); not on the controller's page (`icons`).
  * The firmware holds every install while a manual override or a fill runs, whoever asked (Update Status says
  * `pending:override` or `pending:fill`; a firmware before 1.11.0 said it in French, which LEGACY_STATUS reads until no
  * supported firmware is that old): the card asks first when « Installer » would wait, and says so while it waits, with « Annuler la demande »
@@ -161,7 +164,7 @@ import fr from "./i18n/fr.json" with { type: "json" };
 import es from "./i18n/es.json" with { type: "json" };
 import {
   posixOf, validPosix, validZoneName, browserZone, clockIn, passwordProblem, parseDegrees, degreesInput, sunTimes,
-  TIMEZONES, PROBE_OFFSET, nudgeOffset,
+  TIMEZONES, PROBE_OFFSET, nudgeOffset, parseAlarmMinutes,
 } from "./settings-model.js";
 const DICTS = { en, fr, es };
 /**
@@ -240,6 +243,8 @@ const DEFAULT_ENTITIES = {
   autoUpdate: "switch.pool_controller_auto_update",
   updateInterval: "select.pool_controller_update_check_interval",
   updateStatus: "sensor.pool_controller_update_status",
+  // An install's percentage where the update entity has none (the controller's page); disabled in Home Assistant
+  updateProgress: "sensor.pool_controller_update_progress",
   latitude: "number.pool_controller_latitude",
   longitude: "number.pool_controller_longitude",
   timezone: "text.pool_controller_timezone",
@@ -293,6 +298,18 @@ const intervalTxt = (o) => {
   const m = /^(\d+)([hd])$/.exec(o);
   return o === "on_request" ? T("card.fw.opt.on_request") : !m ? o : m[2] === "h" ? `${m[1]} h` : T("card.fw.opt.days", { count: +m[1] });
 };
+/** An install's steps, under « Mise à jour » (card.fw.steps.*). */
+const INSTALL_STEPS = ["requested", "download", "reboot", "installed"];
+const INSTALLED_MS = 60_000; // « Installée » stays this long after the restart
+/** The install being followed, {to (version), at (ms)}, across a reload of the controller's page; null clears it. */
+function instJob(v) {
+  const KEY = "pool-fw-install";
+  try {
+    if (v === undefined) return JSON.parse(sessionStorage.getItem(KEY)) || null;
+    if (v) sessionStorage.setItem(KEY, JSON.stringify(v)); else sessionStorage.removeItem(KEY);
+  } catch { /* no storage (private mode): the steps still show, « Installée » doesn't outlive a reload */ }
+  return v ?? null;
+}
 /** Manual Override Timeout's choices, in minutes (0 = never). */
 const DURATIONS = [30, 60, 120, 0];
 const FREEZE_DEFAULT_C = 3; // firmware: Freeze Protection Temperature's initial value, until the number is known
@@ -398,13 +415,6 @@ const probeTrend = (readings) => {
   if (r.length < 2 || Math.max(...r) - Math.min(...r) < 1) return "";
   const last = r[r.length - 1], prev = r.slice(0, -1).reverse().find((v) => v !== last);
   return prev === undefined ? "" : last > prev ? "up" : "down";
-};
-/** Fill Alarm After as typed: whole minutes in the entity's range, on its step; null otherwise (the page's parseAlarmMinutes). */
-const parseMinutes = (text, min, max, step) => {
-  const t = String(text ?? "").replace(/\s|min$/gi, "");
-  if (!/^\d+$/.test(t)) return null;
-  const v = Number(t);
-  return v < min || v > max ? null : Math.round(v / step) * step;
 };
 
 const ICONS = {
@@ -803,6 +813,13 @@ ha-card.water-card.plain { background:var(--card); border:1px solid var(--ha-car
 .ctlpane:not([data-sub="general"]) > .ctlsub[data-sub="general"], .ctlpane:not([data-sub="probes"]) > .ctlsub[data-sub="probes"],
 .ctlpane:not([data-sub="security"]) > .ctlsub[data-sub="security"], .ctlpane:not([data-sub="system"]) > .ctlsub[data-sub="system"] { display:none !important; }
 .btn.danger { background:var(--danger-soft); color:var(--danger); }
+/* the factory reset's question: what is erased, what is kept */
+.dangerbox { background:var(--danger-soft); border-radius:12px; padding:12px; display:grid; gap:8px; font-size:13px; margin:4px 0 6px; }
+.dangerbox[hidden] { display:none; }
+.dangerbox > b { color:var(--danger); font-weight:500; font-size:14px; }
+.dangerbox p { margin:0; }
+.dangerbox ul { margin:0; padding-left:18px; }
+.dangerbox .btn.danger { background:var(--danger); color:#fff; }
 a.btn { display:inline-flex; align-items:center; text-decoration:none; }
 .erow .ctl.role { flex:0 1 58%; margin-left:auto; min-width:0; display:flex; justify-content:flex-end; }
 .erow .ctl.role select { max-width:100%; min-width:0; }
@@ -920,10 +937,27 @@ ha-card.set-card.plain { background:var(--card); border:1px solid var(--ha-card-
 .prog i { display:block; height:100%; background:var(--acc); border-radius:3px; transition:width .2s; }
 .prog.ind i { width:35% !important; animation:indet 1.1s ease-in-out infinite; }
 @keyframes indet { 0% { transform:translateX(-100%); } 100% { transform:translateX(290%); } }
+/* « Mise à jour »'s install, step by step */
+.fw-inst { display:flex; flex-direction:column; gap:10px; margin:0 0 8px 54px; padding:12px 14px; border-radius:14px; background:var(--raised); }
+.fw-inst[hidden] { display:none; }
+.fw-inst .prog { margin:0; }
+.fw-inst .prog.ok i { background:var(--good); }
+.fw-steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; font-size:12px; color:var(--muted); }
+.fw-steps li { display:flex; flex-direction:column; gap:6px; min-width:0; overflow-wrap:anywhere; }
+.fw-steps li i { height:4px; border-radius:2px; background:var(--line); }
+.fw-steps li.done i, .fw-steps li.on i { background:var(--acc); }
+.fw-steps li.on { color:var(--acc); font-weight:500; }
+.fw-steps li.done { color:var(--fg); }
+.fw-steps li.err { color:var(--danger); font-weight:500; }
+.fw-steps li.err i { background:var(--danger); }
+.fw-line { display:flex; justify-content:space-between; gap:10px; margin:0; font-size:13px; }
+.fw-line b { font-weight:500; color:var(--acc); }
+.fw-inst.err .fw-line { color:var(--danger); }
 .banner .acts { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
 .banner .btn.tonal { color:inherit; }
 .posnote { font-size:12px; color:var(--muted); margin:6px 0 0; }
 @container (max-width: 520px) {
+  .fw-inst { margin-left:0; }
   .erow { flex-wrap:wrap; }
   .erow .ctl { flex:1 1 100%; margin-left:54px; min-width:0; }
 }
@@ -976,7 +1010,7 @@ const waterPane = (t) => `
  */
 const CTL_SECTIONS = {
   firmware: { id: "fwSec", head: "card.sec.firmware", wire: "_wireUpdate", render: "_renderUpdate",
-    body: () => `<div id="updRows"></div><div id="fwDiag"></div>` },
+    body: () => `<div id="updRows"></div><div class="fw-inst" id="fwInst" hidden aria-live="polite"></div><div id="updOpts"></div><div id="fwDiag"></div>` },
   position: { id: "posSec", head: "card.sec.position", wire: "_wirePos", render: "_renderPos",
     body: () => `<div id="posRows"></div><div id="posHa"></div>` },
   probes: { id: "roleSec", head: "card.sec.probes", wire: "_wireProbes", render: "_renderRoles",
@@ -998,10 +1032,12 @@ const CTL_SECTIONS = {
   reset: { id: "resetSec", head: "card.sec.reset", wire: "_wireReset", render: "_renderReset", body: (t) => `
           <div class="erow"><span class="ic" id="resetIc"></span><span class="name"><span>${t("card.reset.row")}</span><small>${t("card.reset.sub")}</small></span>
             <button class="btn danger" id="resetBtn">${t("card.reset.button")}</button></div>
-          <div class="confirm" id="resetCf" role="alertdialog" aria-label="${t("card.reset.aria")}" hidden>
-            <span>${t("card.reset.confirm")}</span>
-            <button class="no" id="resetNo">${t("common.cancel")}</button>
-            <button class="yes" id="resetYes">${t("card.reset.yes")}</button>
+          <div class="dangerbox" id="resetCf" role="alertdialog" aria-label="${t("card.reset.aria")}" hidden>
+            <b>${t("card.reset.confirm")}</b>
+            <p>${t("card.reset.wiped")}</p><ul><li>${t("card.reset.wiped_pw")}</li><li>${t("card.reset.wiped_wifi")}</li><li>${t("card.reset.wiped_key")}</li></ul>
+            <p>${t("card.reset.kept")}</p><ul><li>${t("card.reset.kept_probes")}</li><li>${t("card.reset.kept_settings")}</li><li id="resetFw"></li></ul>
+            <p>${t("card.reset.after", { ssid: "pool-controller" })}</p>
+            <div class="fbtns"><button class="btn tonal" id="resetNo">${t("common.cancel")}</button><button class="btn danger" id="resetYes">${t("card.reset.yes")}</button></div>
           </div>` },
 };
 /** The sub-tabs, as on the controller's page: two columns of sections each (one on a phone). */
@@ -1192,7 +1228,7 @@ class PiscineCard extends HTMLElement {
     this._oDaily = null;       // 7 j – 1 an: { "YYYY-MM-DD": {lo, hi} }, the outdoor sensor's own daily statistics
     // « Réglages contrôleur » › Firmware on the update entity: the « Installer » question open, a check under way
     // (until, since: ms), an install seen running (so an unavailable entity next reads as its reboot), what is drawn
-    this._upd = { ask: false, checkUntil: 0, checkFrom: 0, wasBusy: false, drawn: "" };
+    this._upd = { ask: false, checkUntil: 0, checkFrom: 0, wasBusy: false, drawn: "", instDrawn: "", watched: false, installed: null };
     this._posDrawn = "";
     this._fwDiagDrawn = "";
     this._beatSeen = null; this._beatAt = -1e9; // the light's last heartbeat: the message it was for, when (performance.now)
@@ -1255,7 +1291,7 @@ class PiscineCard extends HTMLElement {
     const f = this._posDirty && this._posForm, kept = f ? Object.fromEntries([...f.elements].filter((e) => e.name).map((e) => [e.name, e.value])) : null;
     Object.assign(this, { _posForm: null, _posFilled: "", _posKeep: kept, _pwForm: null, _pwWz: null, _built: false, _setRows: [], _paneRows: [], _sects: [], _posDrawn: "", _fwDiagDrawn: "", _tDrawn: "", _wDrawn: "", _daysDrawn: "",
       _probesDrawn: "", _meterDrawn: "", _haDrawn: "", _accDrawn: "", _wifiDrawn: "", _logDrawn: "", _rsIcon: null, _rstIcon: false, _roleOff: {} });
-    this._upd.drawn = "";
+    this._upd.drawn = this._upd.instDrawn = "";
   }
 
   getCardSize() {
@@ -1507,16 +1543,23 @@ class PiscineCard extends HTMLElement {
     if (!u) return null;
     const a = u.attributes || {}, off = !isSet(u.state), status = PiscineCard.parseUpdateStatus(this._s("updateStatus"));
     const busy = !off && (!!a.in_progress || status.kind === "installing"), fw = this._fw();
-    const pct = !busy ? null : Number.isFinite(a.update_percentage) ? a.update_percentage : typeof a.in_progress === "number" ? a.in_progress : null;
+    // the update entity's own percentage (Home Assistant), else Update Progress (the controller's page)
+    const prog = this._n("updateProgress");
+    const pct = !busy ? null : Number.isFinite(a.update_percentage) ? a.update_percentage : typeof a.in_progress === "number" ? a.in_progress
+      : Number.isFinite(prog) ? prog : null;
     return { off, busy, pct: pct === null ? null : Math.round(pct), rebooting: off && this._upd.wasBusy,
       installed: (!off && a.installed_version) || fw.version?.label || "—", esphome: fw.esphome,
       latest: off ? null : a.latest_version || null, avail: u.state === "on", notes: a.release_url || null,
-      status, checking: Date.now() < this._upd.checkUntil || status.kind === "checking",
+      status, raw: LEGACY_STATUS[this._s("updateStatus")] || String(this._s("updateStatus") || ""), checking: Date.now() < this._upd.checkUntil || status.kind === "checking",
       hold: this._hold(), ask: this._upd.ask, online: this._online(), canCheck: !!this._st("checkUpdate"), canCancel: !!this._st("cancelUpdate"),
       auto: this._st("autoUpdate"), interval: this._st("updateInterval"), updated: Date.parse(u.last_updated) || 0,
       statusAt: Date.parse(this._st("updateStatus")?.last_updated) || 0 };
   }
-  /** « Réglages contrôleur » › Firmware on the update entity, as HTML (mock-up 2026-11-18): one string per state, drawn when it changes. */
+  /**
+   * « Réglages contrôleur » › Firmware on the update entity, as HTML (mock-up 2026-11-18): {main, opts}, the rows down to
+   * « Mise à jour » and its banners, then Auto Update and the interval (the install's steps between them), each drawn
+   * when it changes.
+   */
   _updHtml(m) {
     // `more`: the row opens Home Assistant's own dialog for the update entity (release notes, « Ignorer »)
     const t = this._t;
@@ -1545,28 +1588,37 @@ class PiscineCard extends HTMLElement {
       m.esphome ? esc(`ESPHome ${m.esphome.version}${m.esphome.built ? ` · ${m.esphome.built.charAt(0).toLowerCase()}${m.esphome.built.slice(1)}` : ""}`) : "",
       m.latest && /^https?:\/\//.test(m.notes || "") ? `<a href="${esc(m.notes)}" target="_blank" rel="noopener">${t("card.fw.notes")}</a>` : "",
     ].filter(Boolean).join(" · ");
-    return row("tag-outline", t("card.fw.version"), fwSub, m.avail && m.latest ? val(`${m.installed} → ${m.latest}`, " acc") : val(m.installed), "", !m.off)
+    // Home Assistant's dialog: not on the controller's page (`icons`), which has none
+    const main = row("tag-outline", t("card.fw.version"), fwSub, m.avail && m.latest ? val(`${m.installed} → ${m.latest}`, " acc") : val(m.installed), "", !m.off && !this._config.icons)
       // the card's own version, as HACS installed it; not on the controller's page, whose card ships with the firmware
       + (this._config.icons ? "" : row("view-dashboard-outline", t("card.fw.card_version"), "", val(VERSION)))
       + row("download", t("card.fw.update"), status, btns ? `<span class="btns">${btns}</span>` : "", st.kind === "failed" && !m.busy && !m.off ? "bad" : "")
-      + (m.busy && m.pct !== null ? `<div class="prog"><i style="width:${m.pct}%"></i></div>` : m.busy || m.rebooting || m.checking ? `<div class="prog ind"><i></i></div>` : "")
+      + (m.checking && !m.busy && !m.rebooting ? `<div class="prog ind"><i></i></div>` : "") // an install: its steps (_renderInstall)
       + (m.ask && m.hold && m.avail ? `<div class="banner">${svg("alert")}<span>${t("card.fw.ask", { hold: esc(cap(m.hold.long)), version: latest })}${m.hold.ovr ? ` ${t("card.fw.ask_ovr")}` : ""}</span>`
         + `<div class="acts"><button class="btn tonal" data-act="ask-no">${t("common.cancel")}</button><button class="btn" data-act="ask-yes">${t("card.fw.install_at_end")}</button></div></div>` : "")
       + (deferred ? `<div class="banner">${svg("timer")}<span>${t(latest ? "card.fw.deferred_v" : "card.fw.deferred_nov", { version: latest, why: esc(m.hold ? m.hold.long : st.why || waits) })}</span>`
-        + (m.canCancel ? `<div class="acts"><button class="btn tonal" data-act="cancel"${m.online ? "" : " disabled"}>${t("card.fw.cancel_request")}</button></div>` : "") + "</div>" : "")
-      + (auto ? row("autorenew", t("card.fw.auto"), t("card.fw.auto_sub"),
+        + (m.canCancel ? `<div class="acts"><button class="btn tonal" data-act="cancel"${m.online ? "" : " disabled"}>${t("card.fw.cancel_request")}</button></div>` : "") + "</div>" : "");
+    const opts_ = (auto ? row("autorenew", t("card.fw.auto"), t("card.fw.auto_sub"),
         `<input type="checkbox" class="tgl" data-act="auto" aria-label="${t("card.fw.auto")}"${auto.state === "on" ? " checked" : ""}${isSet(auto.state) ? "" : " disabled"}>`) : "")
       + (iv ? row("timer-outline", t("card.fw.interval"), onRequest ? t("card.fw.interval_on_request") : isSet(iv.state) ? t("card.fw.interval_auto") : "",
         `<select class="esel" data-act="interval" aria-label="${t("card.fw.interval")}"${isSet(iv.state) ? "" : " disabled"}>${opts.includes(iv.state) ? "" : "<option selected></option>"}`
         + opts.map((o) => `<option value="${esc(o)}"${o === iv.state ? " selected" : ""}>${esc(intervalTxt(o))}</option>`).join("") + "</select>") : "");
+    return { main, opts: opts_ };
   }
   /** Draws « Réglages contrôleur » › Firmware when the update entity exists; says how a « Vérifier » ended. */
   _renderUpdate() {
     const host = this._$("updRows"), m = this._updModel(), U = this._upd;
     this._renderFwDiag();
     this._$("fwSec").hidden = !m && !this._st("uptime") && !this._st("chipTemp"); // a firmware before v1.4: nothing to show
-    host.hidden = !m;
+    host.hidden = this._$("updOpts").hidden = !m;
+    this._renderInstall(m);
     if (!m) return;
+    // the installed version changed while the card watched: an update done (on the controller's page, which reloads
+    // onto the new firmware, the install's last step says it instead)
+    if (!m.off && m.installed !== "—") {
+      if (U.installed && m.installed !== U.installed) this._toast(this._t("card.fw.updated", { version: m.installed }));
+      U.installed = m.installed;
+    }
     if (m.busy) U.wasBusy = true; else if (!m.off) U.wasBusy = false;
     m.rebooting = m.off && U.wasBusy;
     // a « Vérifier » ends when the entity changes, when Update Status moves on from « vérification », or after 10 s
@@ -1578,8 +1630,64 @@ class PiscineCard extends HTMLElement {
       else if (!m.off) this._toast(m.avail ? this._t("card.fw.toast_avail", { version: m.latest }) : this._t("card.fw.toast_ok", { version: m.installed }));
     }
     if (U.ask && (!m.hold || !m.avail || m.busy)) U.ask = m.ask = false; // nothing holds it any more: « Installer » is enough
-    const html = this._updHtml(m);
-    if (html !== U.drawn) { U.drawn = html; host.innerHTML = html; } // only on a change: a link rebuilt every second loses its hover
+    const { main, opts } = this._updHtml(m), html = main + opts;
+    if (html !== U.drawn) { // only on a change: a link rebuilt every second loses its hover
+      U.drawn = html;
+      host.innerHTML = main;
+      this._$("updOpts").innerHTML = opts;
+    }
+  }
+  /**
+   * An install, step by step, under « Mise à jour » (as the controller's page had it): requested (and what it waits
+   * for), the download and its percentage, the restart, then installed. The version it waits for is kept in
+   * sessionStorage: the controller's page reloads onto the new firmware, and says « Installée » after it.
+   */
+  _instPhase(m) {
+    const t = this._t, job = instJob(), latest = m?.latest || job?.to || t("card.fw.inst.new_version");
+    if (!m) return null;
+    if (job?.to && m.installed === job.to && !m.busy && !m.off) {
+      if (Date.now() - job.at > INSTALLED_MS) { instJob(null); return null; }
+      return { step: 3, state: "done", pct: 100, text: t("card.fw.inst.done", { version: job.to }) };
+    }
+    if (m.status.kind === "deferred" && !m.busy) return { step: 0, state: "on", text: t(/fill/.test(m.raw) ? "card.fw.inst.wait_fill" : "card.fw.inst.wait_override") };
+    if (m.rebooting || (m.busy && !m.online)) return { step: 2, state: "on", pct: null, text: t("card.fw.inst.rebooting", { version: latest }) };
+    if (m.busy && m.pct !== null && m.pct >= 100) return { step: 2, state: "on", pct: null, text: t("card.fw.inst.verifying") };
+    if (m.busy && m.pct !== null) return { step: 1, state: "on", pct: m.pct, text: t("card.fw.inst.downloading", { version: latest }) };
+    if (m.busy) return { step: 1, state: "on", pct: null, text: t("card.fw.inst.connecting") };
+    if (m.status.kind === "failed" && /install/.test(m.raw) && this._upd.watched) {
+      return { step: 1, state: "err", text: t("card.fw.inst.failed", { version: m.installed !== "—" ? m.installed : t("card.fw.inst.its_version") }) };
+    }
+    return null;
+  }
+  _renderInstall(m) {
+    const ph = this._instPhase(m), U = this._upd, box = this._$("fwInst");
+    if (ph?.state === "on") {
+      U.watched = true;
+      const to = m.latest || instJob()?.to;
+      if (to && instJob()?.to !== to) instJob({ to, at: Date.now() });
+      if (ph.step === 2) instJob({ ...instJob(), at: Date.now() }); // « Installée » counts from the restart
+    }
+    const key = JSON.stringify(ph && [ph.step, ph.state, ph.pct == null ? null : Math.floor(ph.pct), ph.text]);
+    if (key === U.instDrawn) return;
+    U.instDrawn = key;
+    box.hidden = !ph;
+    if (!ph) return;
+    if (!box.firstChild) {
+      box.innerHTML = `<ol class="fw-steps">${INSTALL_STEPS.map(() => "<li><i></i><span></span></li>").join("")}</ol>`
+        + `<div class="prog"><i></i></div><p class="fw-line"><span></span><b class="num"></b></p>`;
+    }
+    box.querySelectorAll(".fw-steps li").forEach((li, i) => {
+      li.className = i < ph.step ? "done" : i === ph.step ? ph.state : "";
+      li.querySelector("span").textContent = this._t(`card.fw.steps.${INSTALL_STEPS[i]}`);
+    });
+    const bar = box.querySelector(".prog"), [line, pct] = box.querySelectorAll(".fw-line > *");
+    bar.hidden = ph.step === 0 || ph.state === "err";
+    bar.classList.toggle("ind", ph.pct == null);
+    bar.classList.toggle("ok", ph.state === "done");
+    bar.firstElementChild.style.width = ph.pct == null ? "" : `${Math.max(2, Math.min(100, ph.pct))}%`;
+    box.classList.toggle("err", ph.state === "err");
+    line.textContent = ph.text;
+    pct.textContent = ph.step === 1 && ph.pct != null ? `${Math.floor(ph.pct)} %` : "";
   }
   /**
    * « Réglages contrôleur » › Firmware, under the updates: Uptime (how long since the last restart, and when that was)
@@ -1631,7 +1739,7 @@ class PiscineCard extends HTMLElement {
       else if (act === "ask-yes") { U.ask = false; install(); this._update(); }
       else if (act === "cancel") send("button", "press", { entity_id: this._e.cancelUpdate }, this._t("card.fw.cancelled"));
     });
-    host.addEventListener("change", (ev) => {
+    this._$("updOpts").addEventListener("change", (ev) => {
       const t = ev.target;
       if (t.dataset.act === "auto") send("switch", t.checked ? "turn_on" : "turn_off", { entity_id: this._e.autoUpdate });
       else if (t.dataset.act === "interval" && t.value) send("select", "select_option", { entity_id: this._e.updateInterval, option: t.value });
@@ -2442,7 +2550,6 @@ class PiscineCard extends HTMLElement {
     const S = CTL_SECTIONS[this._config.section];
     if (S.wire) this[S.wire]();
   }
-  /** Draws the section; the card hides while the firmware has nothing for it (as `variant: water` without a meter). */
   /** `mode: wizard`: the controller's setup wizard draws the section (its wording; no Save, no Home Assistant row). */
   get _wz() { return this._config?.mode === "wizard"; }
   /**
@@ -2469,6 +2576,7 @@ class PiscineCard extends HTMLElement {
     const end = Date.now() + ms;
     return new Promise((ok) => { const tick = () => (pred() ? ok(true) : Date.now() > end ? ok(false) : setTimeout(tick, 100)); tick(); });
   }
+  /** Draws the section; the card hides while the firmware has nothing for it (as `variant: water` without a meter). */
   _updateController() {
     const S = CTL_SECTIONS[this._config.section];
     this[S.render]();
@@ -2661,7 +2769,7 @@ class PiscineCard extends HTMLElement {
     ok.addEventListener("click", () => {
       const a = this._st("fillAlarmAfter")?.attributes || {};
       const min = Number.isFinite(+a.min) ? +a.min : 0, max = Number.isFinite(+a.max) ? +a.max : 1440, step = +a.step > 0 ? +a.step : 1;
-      const v = parseMinutes(input.value, min, max, step);
+      const v = parseAlarmMinutes(input.value, { min, max, step });
       if (v === null) { this._toast(this._t("card.meter.alarm_bad", { min, max }), true); input.focus(); return; }
       ok.classList.add("busy");
       this._hass.callService("number", "set_value", { entity_id: this._e.fillAlarmAfter, value: v })
@@ -2747,13 +2855,15 @@ class PiscineCard extends HTMLElement {
     this._emit("saved", { section: "access" });
     return "saved";
   }
-  /** Système › Réglages d'usine: asks first (7 s to answer), as Redémarrer. */
+  /**
+   * Système › Réglages d'usine: asks first, saying what is erased and what is kept, with no time limit (it takes a
+   * moment to read); Cancel is the one focused.
+   */
   _wireReset() {
     const btn = this._$("resetBtn"), cf = this._$("resetCf");
     const ask = (open) => {
-      clearTimeout(this._rstTimer);
       cf.hidden = !open; btn.hidden = open;
-      if (open) { this._$("resetNo").focus(); this._rstTimer = setTimeout(() => ask(false), 7000); } else btn.focus({ preventScroll: true });
+      if (open) this._$("resetNo").focus(); else btn.focus({ preventScroll: true });
     };
     btn.addEventListener("click", () => ask(true));
     this._$("resetNo").addEventListener("click", () => ask(false));
@@ -2956,7 +3066,9 @@ class PiscineCard extends HTMLElement {
     this._$("resetSec").hidden = !e;
     if (!e) return;
     if (!this._rstIcon) { this._$("resetIc").innerHTML = this._icon("restore"); this._rstIcon = true; }
-    this._$("resetBtn").disabled = !this._online();
+    this._$("resetBtn").disabled = this._$("resetYes").disabled = !this._online();
+    const fw = this._fw().version?.label, kept = fw ? this._t("card.reset.kept_fw_v", { version: fw }) : this._t("card.reset.kept_fw");
+    if (this._$("resetFw").textContent !== kept) this._$("resetFw").textContent = kept;
   }
   _renderSetPane() {
     const now = Date.now();

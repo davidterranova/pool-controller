@@ -433,7 +433,26 @@
       "req": "Instalación de {version} solicitada",
       "req_ovr": "Instalación de {version} solicitada: el controlador la iniciará cuando termine la velocidad forzada",
       "req_fill": "Instalación de {version} solicitada: el controlador la iniciará cuando termine el llenado",
-      "cancelled": "Solicitud de instalación cancelada"
+      "cancelled": "Solicitud de instalación cancelada",
+      "steps": {
+        "requested": "Solicitada",
+        "download": "Descarga",
+        "reboot": "Reinicio",
+        "installed": "Instalada"
+      },
+      "inst": {
+        "done": "{version} instalada: el controlador se reinició con ella.",
+        "wait_fill": "Esperando a que termine el llenado en curso.",
+        "wait_override": "Esperando a que termine la velocidad forzada.",
+        "rebooting": "Reiniciando con {version}…",
+        "verifying": "Comprobando el firmware y luego reiniciando…",
+        "downloading": "Descargando {version}",
+        "connecting": "Conectando al servidor de versiones…",
+        "failed": "Error: el controlador conserva {version}.",
+        "its_version": "su versión",
+        "new_version": "la nueva versión"
+      },
+      "updated": "Firmware actualizado: {version}"
     },
     "pos": {
       "lat": "Latitud (°)",
@@ -656,7 +675,17 @@
       "aria": "Confirmar el restablecimiento",
       "confirm": "¿Borrar los accesos, el Wi-Fi y la clave? Home Assistant pierde el controlador hasta que se vuelva a configurar.",
       "yes": "Restablecer",
-      "ok": "Controlador restablecido: se reinicia en su propio punto de acceso"
+      "ok": "Controlador restablecido: se reinicia en su propio punto de acceso",
+      "wiped": "Se borran:",
+      "wiped_pw": "las contraseñas de la página y de OTA;",
+      "wiped_wifi": "la red Wi‑Fi guardada;",
+      "wiped_key": "la clave de cifrado: Home Assistant pierde la conexión.",
+      "kept": "Se conservan:",
+      "kept_probes": "las funciones de las sondas, la ubicación y la zona horaria: el plan de filtración y el antiheladas continúan;",
+      "kept_settings": "los ajustes (filtración, antiheladas, contador de agua, actualizaciones) y el historial que guarda el controlador (últimos 7 días, llenado);",
+      "kept_fw": "el firmware.",
+      "kept_fw_v": "el firmware ({version}).",
+      "after": "El controlador se reinicia en su punto de acceso «{ssid}», abierto: conecta un teléfono a él y abre http://192.168.4.1. La configuración solo vuelve a pedir lo que se borró: una contraseña, la red Wi‑Fi y luego Home Assistant."
     }
   }
 }

@@ -162,6 +162,20 @@ export function sunTimes(lat, lon, date = new Date()) {
   return { rise: at(720 - 4 * (lon + ha) - eqTime), set: at(720 - 4 * (lon - ha) - eqTime) };
 }
 
+/** Fill Alarm After's range and step (fill-meter.yaml), in minutes; 0 = no alarm. */
+export const FILL_ALARM = { min: 0, max: 1440, step: 5 };
+
+/**
+ * « Alarme après » as typed ("60", " 1 440 ", "90 min") -> whole minutes within the range, rounded to its step (the
+ * entity's min, max and step, FILL_ALARM's by default); null when it isn't a number or is out of range.
+ */
+export function parseAlarmMinutes(text, { min, max, step } = FILL_ALARM) {
+  const t = String(text ?? "").replace(/\s|min$/gi, "");
+  if (!/^\d+$/.test(t)) return null;
+  const v = Number(t);
+  return v < min || v > max ? null : Math.round(v / step) * step;
+}
+
 /** Pool/Pad/Outdoor Probe Offset's range and step (device-settings.yaml), in °C: the page's sliders. */
 export const PROBE_OFFSET = { min: -5, max: 5, step: 0.1 };
 
