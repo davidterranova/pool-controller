@@ -1,7 +1,8 @@
 /*
  * The setup's logic, without the DOM or the device (setup.js draws from it): what Setup State and
- * Detected Probes say, which wizard step comes next, what the page checks before it writes a setting,
- * and today's sunrise and sunset, the position step's sanity check.
+ * Detected Probes say, which wizard step comes next, what the page checks before it writes a setting.
+ * What the controller's settings sections check (passwords, degrees, time zones, the sun, probe offsets) is in
+ * settings-model.js, shared with the card.
  */
 
 /** Setup State's items, in the wizard's order: one item per step (step n = item n - 1). */
@@ -24,7 +25,6 @@ export function nextStep(missing, after = 0) {
   const steps = SETUP_ITEMS.map((item, i) => (missing.includes(item) ? i + 1 : 0)).filter(Boolean);
   return steps.find((n) => n > after) ?? steps[0] ?? 6;
 }
-
 
 /**
  * Detected Probes ("52000000518fe928: 13.6, ff00000026007028: --", or "--" for none) ->
@@ -53,17 +53,6 @@ export function probeTrend(readings) {
 }
 
 /**
- * What's wrong with a new password and its confirmation (the firmware takes 8 to 64 characters), as a code (the page's
- * setup.pw.<code>): short, long, differ; or null.
- */
-export function passwordProblem(password, confirmation) {
-  if (password.length < 8) return "short";
-  if (password.length > 64) return "long";
-  if (password !== confirmation) return "differ";
-  return null;
-}
-
-/**
  * An API key as the firmware takes it (decode_api_key): base64 of 32 bytes, 44 characters ending in
  * one « = », not all zero.
  */
@@ -71,16 +60,6 @@ export function validApiKey(text) {
   if (!/^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/.test(String(text))) return false;
   return [...atob(text)].some((c) => c !== "\0");
 }
-
-/** Degrees typed with a comma or a point (in any language) -> rounded to 0.01° (as the controller keeps them), or null. */
-export function parseDegrees(text) {
-  const t = String(text ?? "").trim().replace(",", ".");
-  if (!/^[+-]?\d+(\.\d*)?$|^[+-]?\.\d+$/.test(t)) return null;
-  return Math.round(Number(t) * 100) / 100;
-}
-
-/** 43.3 -> "43,30" (`comma`: the language writes decimals with a comma) or "43.30" (an input's value), NaN -> "". */
-export const degreesInput = (v, comma = true) => (Number.isFinite(v) ? (comma ? v.toFixed(2).replace(".", ",") : v.toFixed(2)) : "");
 
 /** Schedule Waiting For -> the key of what the plan waits for, in a sentence (« Le plan attend … »). */
 export const WAITING_FOR = {
@@ -91,27 +70,6 @@ export const WAITING_FOR = {
   "pool temperature": "setup.waiting.pool_temperature",
   "sunrise/sunset": "setup.waiting.sun",
 };
-
-/**
- * Sunrise and sunset on `date`'s day (UTC), from NOAA's approximation: {rise, set} as Dates, or
- * {polar: "day" | "night"} when the sun doesn't rise or set. A minute or two off: a sanity check.
- */
-export function sunTimes(lat, lon, date = new Date()) {
-  const rad = Math.PI / 180;
-  const midnight = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-  const dayOfYear = Math.round((midnight - Date.UTC(date.getUTCFullYear(), 0, 1)) / 864e5) + 1;
-  const g = ((2 * Math.PI) / 365) * (dayOfYear - 1);
-  const eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
-    - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
-  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g)
-    + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
-  const cosH = (Math.cos(90.833 * rad) - Math.sin(lat * rad) * Math.sin(decl)) / (Math.cos(lat * rad) * Math.cos(decl));
-  if (cosH > 1) return { polar: "night" };
-  if (cosH < -1) return { polar: "day" };
-  const ha = Math.acos(cosH) / rad;
-  const at = (minutes) => new Date(midnight + minutes * 60000);
-  return { rise: at(720 - 4 * (lon + ha) - eqTime), set: at(720 - 4 * (lon - ha) - eqTime) };
-}
 
 /* ---------------------------------------------------------------- the fill meter (fill-meter.yaml) */
 
@@ -140,16 +98,6 @@ export function parseAlarmMinutes(text) {
   const v = Number(t);
   if (v < FILL_ALARM.min || v > FILL_ALARM.max) return null;
   return Math.round(v / FILL_ALARM.step) * FILL_ALARM.step;
-}
-
-/** Pool/Pad/Outdoor Probe Offset's range and step (device-settings.yaml), in °C: the page's sliders. */
-export const PROBE_OFFSET = { min: -5, max: 5, step: 0.1 };
-
-/** A probe offset moved by `steps` tenths (− / +), kept to the tenth and within PROBE_OFFSET's range; never « −0 ». */
-export function nudgeOffset(value, steps) {
-  const { min, max, step } = PROBE_OFFSET;
-  const v = Math.round(((Number(value) || 0) + steps * step) * 10) / 10;
-  return Math.min(max, Math.max(min, v)) || 0;
 }
 
 /**

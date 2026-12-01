@@ -1,13 +1,17 @@
 /*
- * Time zones for the controller (docs/plans/secret-free-firmware.md): it applies a POSIX TZ string
- * (Timezone) and only shows the IANA name beside it (Timezone Name), so whoever sets one writes both.
- * Browsers know IANA names but not their POSIX rules, hence:
- *   - posixOf(), the one IANA -> POSIX conversion the page uses: the card's full table
- *     (PiscineCard.posixTz, generated from tzdata by tools/tz-posix.py), which the page loads before
- *     this module; the list below only when the card isn't there (unit tests);
- *   - TIMEZONES, the zones a pool owner here is likely to be in, with the rule in force (each zone
- *     file's footer line, tzdata 2025): the position form's dropdown. A zone posixOf() doesn't know is
- *     typed as a POSIX string, with its name.
+ * The pure logic of the controller's settings sections (docs/plans/shared-controller-settings.md), shared by the card
+ * (piscine-card.js imports it, the release bundles it) and the controller's page (webui/settings-model.js links here):
+ * passwords, degrees, time zones, today's sunrise and sunset, probe offsets. No DOM, no device: unit-tested in
+ * webui/test/setup-model.test.mjs.
+ *
+ * Time zones (docs/plans/secret-free-firmware.md): the controller applies a POSIX TZ string (Timezone) and only shows
+ * the IANA name beside it (Timezone Name), so whoever sets one writes both. Browsers know IANA names but not their
+ * POSIX rules, hence:
+ *   - posixOf(), the one IANA -> POSIX conversion: the card's full table (PiscineCard.posixTz, generated from tzdata
+ *     by tools/tz-posix.py); the list below only when the card isn't defined (unit tests);
+ *   - TIMEZONES, the zones a pool owner here is likely to be in, with the rule in force (each zone file's footer
+ *     line, tzdata 2025): the position form's dropdown. A zone posixOf() doesn't know is typed as a POSIX string,
+ *     with its name.
  */
 
 const CET = "CET-1CEST,M3.5.0,M10.5.0/3";
@@ -101,7 +105,7 @@ export function posixStandardOffset(posix) {
  * "HH:MM" of `date` in a zone: by its IANA name when this browser knows it (summer time included),
  * else by the POSIX string's standard offset.
  */
-export function clockIn(date, name, posix, locale = "fr-FR") {
+export function clockIn(date, name, posix, locale = undefined) {
   const opts = { hour: "2-digit", minute: "2-digit" };
   if (name) {
     try {
@@ -112,4 +116,60 @@ export function clockIn(date, name, posix, locale = "fr-FR") {
   }
   const shifted = new Date(date.getTime() + posixStandardOffset(posix) * 60000);
   return shifted.toLocaleTimeString(locale, { ...opts, timeZone: "UTC" });
+}
+
+/* ---------------------------------------------------------------- passwords, degrees, the sun, probe offsets */
+
+/**
+ * What's wrong with a new password and its confirmation (the firmware takes 8 to 64 characters), as a code (the page's
+ * setup.pw.<code>): short, long, differ; or null.
+ */
+export function passwordProblem(password, confirmation) {
+  if (password.length < 8) return "short";
+  if (password.length > 64) return "long";
+  if (password !== confirmation) return "differ";
+  return null;
+}
+
+/** Degrees typed with a comma or a point (in any language) -> rounded to 0.01° (as the controller keeps them), or null. */
+export function parseDegrees(text) {
+  const t = String(text ?? "").trim().replace(",", ".");
+  if (!/^[+-]?\d+(\.\d*)?$|^[+-]?\.\d+$/.test(t)) return null;
+  return Math.round(Number(t) * 100) / 100;
+}
+
+/** 43.3 -> "43,30" (`comma`: the language writes decimals with a comma) or "43.30" (an input's value), NaN -> "". */
+export const degreesInput = (v, comma = true) => (Number.isFinite(v) ? (comma ? v.toFixed(2).replace(".", ",") : v.toFixed(2)) : "");
+
+/**
+ * Sunrise and sunset on `date`'s day (UTC), from NOAA's approximation: {rise, set} as Dates, or
+ * {polar: "day" | "night"} when the sun doesn't rise or set. A minute or two off: a sanity check.
+ */
+export function sunTimes(lat, lon, date = new Date()) {
+  const rad = Math.PI / 180;
+  const midnight = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  const dayOfYear = Math.round((midnight - Date.UTC(date.getUTCFullYear(), 0, 1)) / 864e5) + 1;
+  const g = ((2 * Math.PI) / 365) * (dayOfYear - 1);
+  const eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
+    - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g)
+    + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const cosH = (Math.cos(90.833 * rad) - Math.sin(lat * rad) * Math.sin(decl)) / (Math.cos(lat * rad) * Math.cos(decl));
+  if (cosH > 1) return { polar: "night" };
+  if (cosH < -1) return { polar: "day" };
+  const ha = Math.acos(cosH) / rad;
+  const at = (minutes) => new Date(midnight + minutes * 60000);
+  return { rise: at(720 - 4 * (lon + ha) - eqTime), set: at(720 - 4 * (lon - ha) - eqTime) };
+}
+
+/** Pool/Pad/Outdoor Probe Offset's range and step (device-settings.yaml), in °C: the page's sliders. */
+export const PROBE_OFFSET = { min: -5, max: 5, step: 0.1 };
+
+/**
+ * A probe offset moved by `steps` steps (− / +), kept to the tenth and within the range (the entity's min, max and step,
+ * PROBE_OFFSET's by default); never « −0 ».
+ */
+export function nudgeOffset(value, steps, { min, max, step } = PROBE_OFFSET) {
+  const v = Math.round(((Number(value) || 0) + steps * step) * 10) / 10;
+  return Math.min(max, Math.max(min, v)) || 0;
 }

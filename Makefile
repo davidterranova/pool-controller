@@ -196,7 +196,7 @@ ha-dashboard-check:
 # embeds: web_server's js_include and css_include in $(CONFIG). Rebuilt only
 # when a source changes; validate, build (so ota and flash) and mock-ui
 # depend on it. esbuild runs in a node container, like ESPHome in its own.
-CARD_SRC := home-assistant/piscine-card.js home-assistant/i18n.js $(wildcard home-assistant/i18n/*.json)
+CARD_SRC := home-assistant/piscine-card.js home-assistant/i18n.js home-assistant/settings-model.js $(wildcard home-assistant/i18n/*.json)
 WEBUI_SRC := $(wildcard webui/*.js webui/*.html webui/*.css webui/i18n-page/*.json) $(CARD_SRC)
 ESBUILD := docker run --rm -v "$(CURDIR):/src" -w /src -e NPM_CONFIG_UPDATE_NOTIFIER=false node:22-alpine npx --yes esbuild@0.24.2
 
