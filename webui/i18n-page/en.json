@@ -106,6 +106,9 @@
       "resume": "Resume",
       "clear": "Clear",
       "none": "No line yet. The controller only sends the messages logged while the page is open (level INFO and above).",
+      "none_shown": "No line to show here.",
+      "earlier": "Earlier above, live below",
+      "history_note": "The controller keeps the last hour of messages until it restarts.",
       "count": {
         "one": "{count} line",
         "other": "{count} lines"
