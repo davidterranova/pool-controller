@@ -49,9 +49,11 @@
       "for": "Durante"
     },
     "pin": {
+      "title": "Introducir el PIN",
       "prompt": "Introduzca el PIN para cambiar el modo de la bomba.",
       "wrong": "PIN incorrecto. Inténtelo de nuevo.",
-      "locked": "Demasiados PIN incorrectos. Vuelva a intentarlo en {left}."
+      "locked": "Demasiados PIN incorrectos. Vuelva a intentarlo en {left}.",
+      "delete": "Borrar"
     },
     "status": {
       "title": "Estado",

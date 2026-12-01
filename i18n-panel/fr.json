@@ -49,9 +49,11 @@
       "for": "Pendant"
     },
     "pin": {
+      "title": "Saisir le code",
       "prompt": "Saisissez le code pour changer le mode de la pompe.",
       "wrong": "Code incorrect. Réessayez.",
-      "locked": "Trop de codes incorrects. Réessayez dans {left}."
+      "locked": "Trop de codes incorrects. Réessayez dans {left}.",
+      "delete": "Effacer"
     },
     "status": {
       "title": "État",

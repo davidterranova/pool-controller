@@ -49,9 +49,11 @@
       "for": "For"
     },
     "pin": {
+      "title": "Enter PIN",
       "prompt": "Enter the PIN to change the pump mode.",
       "wrong": "Wrong PIN. Try again.",
-      "locked": "Too many wrong PINs. Try again in {left}."
+      "locked": "Too many wrong PINs. Try again in {left}.",
+      "delete": "Delete"
     },
     "status": {
       "title": "Status",

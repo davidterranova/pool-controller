@@ -22,6 +22,12 @@
 #            Manual Override (Auto: Manual Override only), and logs both, in order.
 #   Status   Wi-Fi network, signal, IP address with a QR code of the page's address, firmware version, uptime,
 #            Update Status and Setup State (their codes, translated). Back returns home.
+#   PIN pad  « Change » while a Panel PIN is set and the panel is locked: four dots, a message (the prompt, « Wrong PIN »,
+#            or the lock with its time left), the keys 1–9, 0 and Delete, Cancel. The fourth digit submits. A right PIN
+#            opens the sheet and the panel stays unlocked until it sleeps; a wrong one empties the dots and shakes them.
+#            Five wrong PINs in a row lock the pad for 30 s, each further one doubles that up to 15 min (panel_ui.h's
+#            PinGuard; the count is RAM only). The PIN locks changes only: the readings, Status and the Auto button never
+#            ask for it. No PIN (the default): « Change » opens the sheet, as before.
 #
 # Behaviour:
 #   - After Panel Sleep After with no touch: the sheet is discarded, Home is shown, the backlight goes off and LVGL
@@ -31,9 +37,12 @@
 #     TouchGuard: condensation shows as touches nobody made).
 #   - The Auto button: the S3's hardware block sets Auto (it works whatever the panel does); here it also discards
 #     the sheet, shows Home and wakes the screen.
+#   - Sleep also discards a half-typed PIN and locks the panel again (the PIN is asked again at the next « Change »).
+#   - The Auto button also closes the PIN pad (it never asks for the PIN).
 #   - Panel Language relabels every widget at once; Panel Theme recolours them at once (panel_apply_theme).
 #   - Every text is redrawn every 5 s (the readings, the time left), on a language change, and after Apply.
-#   - Log tag `panel`: wake, sleep, every Apply with what it wrote, the Auto button, ignored touches and bursts.
+#   - Log tag `panel`: wake, sleep, every Apply with what it wrote, the Auto button, ignored touches and bursts, and the
+#     PIN: the pad opening, each wrong PIN (never its digits), each lock, each unlock, Panel PIN set, changed or turned off.
 #
 # Texts: every one through panel_ui.h's T() / tr_prefix() from panel_i18n.h, never a literal
 # (.claude/rules/translations.md). panel_i18n.h is generated from i18n-panel/{en,fr,es}.json: make panel-i18n.
@@ -43,10 +52,16 @@
 #   Panel Sleep After       number, config: 15–600 s, step 15, default 60
 #   Panel Theme             select, config: dark, light (codes; the page shows « Dark » / « Light »), default dark
 #   Panel Ignored Touches   sensor, diagnostic: touches that only woke the screen, since boot
+#   Panel PIN               text (password mode), config, write-only like Page Password: four digits, or "" to turn the PIN
+#                           off; anything else is refused with a warning. Its state stays empty and it is never logged.
+#   Panel PIN Set           binary sensor, diagnostic: on while a Panel PIN is set
 # Stable globals, never renamed (an NVS key is the md5 of its global's id):
 #   panel_lang     uint8_t (panel_i18n::Lang), default en
 #   panel_sleep_s  uint16_t, seconds, default 60
 #   panel_theme    uint8_t (panel_ui::Theme), default dark
+#   panel_pin      std::string, "" (off, the default) or four digits
+# Factory Reset forgets panel_pin: this file extends device-settings.yaml's factory_reset_extras script, which the button
+# runs before its reboot (an action appended to the button's own on_press would run after it).
 
 esphome:
   # A list: pool-controller.yaml has its own. panel_ui.h includes panel_i18n.h, so both are copied.
@@ -65,6 +80,11 @@ esphome:
             id(panel_sleep_after).publish_state(id(panel_sleep_s));
             id(panel_theme_select).publish_state(panel_ui::theme_code(panel_ui::current_theme));
             id(panel_ignored_touches).publish_state(0);
+            if (!id(panel_pin).empty() && !panel_ui::valid_pin(id(panel_pin))) {
+              ESP_LOGW("panel", "The stored Panel PIN isn't four digits: the PIN is off");
+              id(panel_pin).clear();
+            }
+            id(panel_pin_set).publish_state(!id(panel_pin).empty());
         - script.execute: panel_apply_theme
         - script.execute: panel_refresh
 
@@ -81,6 +101,12 @@ globals:
     type: uint8_t
     restore_value: true
     initial_value: '0'
+  # The screen PIN: "" (off, the default) or four digits (panel_ui.h's valid_pin). 4 characters + the length byte.
+  - id: panel_pin
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 5
+    initial_value: '""'
 
 select:
   # The panel's language, as a code (en, fr, es): the page shows the languages' names (S5), and the setup wizard
@@ -122,6 +148,37 @@ select:
     on_value:
       - script.execute: panel_refresh
 
+text:
+  # The screen PIN, write-only like Page Password: its state stays empty, and it is never logged. Four digits, or ""
+  # to turn it off; anything else is refused with a warning. « Change » asks for it (the pad), once per wake.
+  - platform: template
+    name: "Panel PIN"
+    id: panel_pin_text
+    icon: mdi:dialpad
+    entity_category: config
+    mode: password
+    min_length: 0
+    max_length: 4
+    set_action:
+      - lambda: |-
+          if (!x.empty() && !panel_ui::valid_pin(x)) {
+            ESP_LOGW("panel", "Panel PIN refused: a PIN is four digits, or empty to turn it off");
+            return;
+          }
+          bool was_set = !id(panel_pin).empty();
+          id(panel_pin) = x;
+          panel_ui::pin_guard.relock();
+          id(panel_pin_set).publish_state(!x.empty());
+          ESP_LOGI("panel", "%s", x.empty() ? "Panel PIN turned off" : (was_set ? "Panel PIN changed" : "Panel PIN set"));
+      # A pad that was open asks for a PIN that no longer is: back to Home.
+      - if:
+          condition:
+            lambda: 'return panel_ui::pin_pad.is_open();'
+          then:
+            - lambda: 'panel_ui::pin_pad.close();'
+            - lvgl.page.show: panel_home
+      - script.execute: panel_settings_save
+
 number:
   # How long the screen stays lit with no touch. A touch on a sleeping screen only wakes it.
   - platform: template
@@ -159,6 +216,12 @@ binary_sensor:
   - id: !extend auto_button
     on_press:
       - script.execute: panel_auto_button
+  # Whether a Panel PIN is set: the PIN itself is write-only.
+  - platform: template
+    name: "Panel PIN Set"
+    id: panel_pin_set
+    icon: mdi:lock-outline
+    entity_category: diagnostic
 
 touchscreen:
   - id: !extend panel_touch
@@ -381,7 +444,7 @@ lvgl:
                   height: 48
                   styles: panel_primary
                   on_click:
-                    - script.execute: panel_open_sheet
+                    - script.execute: panel_change_pressed
                   widgets:
                     - label: {id: panel_change_label, align: center, text_font: panel_font_b, text: ""}
         # The tiles. With Fill Meter on: Water, Equipment pad / Outdoor, Fill today / Fill this month across. With
@@ -644,6 +707,161 @@ lvgl:
             widgets:
               - label: {id: panel_sheet_apply_label, align: center, text_font: panel_font_b, text: ""}
 
+    # --------------------------------------------------------------------------------------------- PIN pad
+    # « Change » while a Panel PIN is set and the panel is locked (panel_ui.h's PinGuard). Four dots, the message
+    # (the prompt, a wrong PIN, a lock with its time left), Cancel; the keys on the right, 1–9, 0 and Delete. The
+    # fourth digit submits.
+    - id: panel_pin_page
+      scrollbar_mode: "OFF"
+      widgets:
+        - obj:
+            x: 0
+            y: 0
+            width: 480
+            height: 34
+            styles: panel_bar_style
+            widgets:
+              - label: {id: panel_pin_title, x: 14, align: left_mid, styles: panel_bar_text, text: ""}
+              - label: {id: panel_pin_clock, x: -14, align: right_mid, styles: panel_bar_text, text: ""}
+        # The dots shake on a wrong PIN (panel_pin_shake): their container moves, not each dot.
+        - obj:
+            id: panel_pin_dots
+            x: 14
+            y: 62
+            width: 196
+            height: 26
+            styles: panel_box
+            clickable: false
+            scrollbar_mode: "OFF"
+            widgets:
+              - obj: {id: panel_pin_dot0, x: 30, y: 2, width: 22, height: 22, radius: 11, pad_all: 0, shadow_width: 0, border_width: 2, border_color: 0x8DA2A6, bg_color: 0x4FC3D0, bg_opa: TRANSP, clickable: false, scrollbar_mode: "OFF"}
+              - obj: {id: panel_pin_dot1, x: 68, y: 2, width: 22, height: 22, radius: 11, pad_all: 0, shadow_width: 0, border_width: 2, border_color: 0x8DA2A6, bg_color: 0x4FC3D0, bg_opa: TRANSP, clickable: false, scrollbar_mode: "OFF"}
+              - obj: {id: panel_pin_dot2, x: 106, y: 2, width: 22, height: 22, radius: 11, pad_all: 0, shadow_width: 0, border_width: 2, border_color: 0x8DA2A6, bg_color: 0x4FC3D0, bg_opa: TRANSP, clickable: false, scrollbar_mode: "OFF"}
+              - obj: {id: panel_pin_dot3, x: 144, y: 2, width: 22, height: 22, radius: 11, pad_all: 0, shadow_width: 0, border_width: 2, border_color: 0x8DA2A6, bg_color: 0x4FC3D0, bg_opa: TRANSP, clickable: false, scrollbar_mode: "OFF"}
+        - label: {id: panel_pin_message, x: 14, y: 106, width: 196, long_mode: wrap, text_font: panel_font_s, text_color: 0x8DA2A6, text: ""}
+        - button:
+            id: panel_pin_cancel_button
+            x: 14
+            y: 258
+            width: 120
+            height: 48
+            bg_color: 0x2B373C
+            on_click:
+              - script.execute: panel_pin_cancel
+            widgets:
+              - label: {id: panel_pin_cancel_label, align: center, text_font: panel_font_b, text: ""}
+        - button:
+            id: panel_pin_k1
+            x: 228
+            y: 46
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 1}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "1"}
+        - button:
+            id: panel_pin_k2
+            x: 310
+            y: 46
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 2}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "2"}
+        - button:
+            id: panel_pin_k3
+            x: 392
+            y: 46
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 3}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "3"}
+        - button:
+            id: panel_pin_k4
+            x: 228
+            y: 110
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 4}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "4"}
+        - button:
+            id: panel_pin_k5
+            x: 310
+            y: 110
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 5}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "5"}
+        - button:
+            id: panel_pin_k6
+            x: 392
+            y: 110
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 6}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "6"}
+        - button:
+            id: panel_pin_k7
+            x: 228
+            y: 174
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 7}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "7"}
+        - button:
+            id: panel_pin_k8
+            x: 310
+            y: 174
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 8}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "8"}
+        - button:
+            id: panel_pin_k9
+            x: 392
+            y: 174
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 9}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "9"}
+        - button:
+            id: panel_pin_k0
+            x: 310
+            y: 238
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 0}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "0"}
+        - button:
+            id: panel_pin_k_del
+            x: 392
+            y: 238
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: panel_pin_delete
+            widgets:
+              - label: {id: panel_pin_delete_label, align: center, text_font: panel_font_s, text: ""}
+
+
     # ----------------------------------------------------------------------------------------------- status
     - id: panel_status_page
       scrollbar_mode: "OFF"
@@ -758,6 +976,16 @@ lvgl:
               - label: {id: panel_status_back_label, align: center, text_font: panel_font_b, text: ""}
 
 script:
+  # Factory Reset forgets the screen PIN with the passwords: it is access. device-settings.yaml's button runs this script
+  # before its reboot (the WROOM has the script too, and nothing more to forget).
+  - id: !extend factory_reset_extras
+    then:
+      - lambda: |-
+          ESP_LOGW("panel", "Factory reset: forgetting the Panel PIN");
+          id(panel_pin).clear();
+          id(panel_pin_set).publish_state(false);
+          panel_ui::pin_guard.relock();
+
   # Every text of every screen, in the panel's language: on boot, on a Panel Language change, every 5 s, and
   # after Apply. A label is only touched when its text changes, so LVGL redraws what changed.
   - id: panel_refresh
@@ -790,6 +1018,7 @@ script:
           set(id(panel_clock), time_now);
           set(id(panel_sheet_clock), time_now);
           set(id(panel_status_clock), time_now);
+          set(id(panel_pin_clock), time_now);
           bool wifi = !id(panel_wifi_ip).state.empty();
           set(id(panel_title), T("panel.home.title"));
           set(id(panel_badge_freeze), T("panel.home.badge.freeze"));
@@ -886,6 +1115,11 @@ script:
           if (panel_ui::sheet.is_open())
             set(id(panel_sheet_hint), panel_ui::sheet.hint_text(now_minute, now_second, L));
 
+          // ---- the PIN pad's fixed texts (panel_pin_draw sets its message)
+          set(id(panel_pin_title), T("panel.pin.title"));
+          set(id(panel_pin_delete_label), T("panel.pin.delete"));
+          set(id(panel_pin_cancel_label), T("common.cancel"));
+
           // ---- status
           set(id(panel_status_title), T("panel.status.title"));
           set(id(panel_status_back_label), T("panel.status.back"));
@@ -913,6 +1147,8 @@ script:
           }
           show(id(panel_st_qr_frame), wifi);
           show(id(panel_st_scan), wifi);
+      # The pad's message follows the language.
+      - script.execute: panel_pin_draw
 
   # The sheet's buttons and hint, from what it stages.
   - id: panel_sheet_draw
@@ -978,6 +1214,143 @@ script:
       - lvgl.page.show: panel_home
       - script.execute: panel_refresh
 
+  # Change: the sheet, or the PIN pad first while a Panel PIN is set and the panel is locked (until it sleeps).
+  - id: panel_change_pressed
+    then:
+      - if:
+          condition:
+            lambda: 'return panel_ui::pin_guard.needs_pin(id(panel_pin));'
+          then:
+            - script.execute: panel_open_pin
+          else:
+            - script.execute: panel_open_sheet
+
+  - id: panel_open_pin
+    then:
+      - lambda: |-
+          panel_ui::pin_pad.open();
+          uint32_t left = panel_ui::pin_guard.left_s(millis());
+          if (left > 0)
+            ESP_LOGI("panel", "Change: asks for the PIN, locked for %u s more", (unsigned) left);
+          else
+            ESP_LOGI("panel", "Change: asks for the PIN");
+      - script.execute: panel_pin_draw
+      - lvgl.page.show: panel_pin_page
+
+  # The pad's keys. `digit` is 0–9; the fourth one submits.
+  - id: panel_pin_key
+    parameters:
+      digit: int
+    then:
+      - lambda: |-
+          panel_ui::pin_pad.push((char) ('0' + digit));
+      - script.execute: panel_pin_draw
+      - if:
+          condition:
+            lambda: 'return panel_ui::pin_pad.full();'
+          then:
+            - script.execute: panel_pin_submit
+
+  - id: panel_pin_delete
+    then:
+      - lambda: 'panel_ui::pin_pad.pop();'
+      - script.execute: panel_pin_draw
+
+  # Cancel: back to Home, nothing typed survives. Still locked.
+  - id: panel_pin_cancel
+    then:
+      - lambda: |-
+          panel_ui::pin_pad.close();
+          ESP_LOGI("panel", "PIN pad cancelled");
+      - lvgl.page.show: panel_home
+
+  # Four digits typed: the guard decides. Never logs the digits.
+  - id: panel_pin_submit
+    then:
+      - lambda: |-
+          using namespace panel_ui;
+          switch (pin_guard.submit(pin_pad.digits(), id(panel_pin), millis())) {
+            case PinGuard::Result::OPENED:
+              pin_pad.close();
+              ESP_LOGI("panel", "PIN accepted: unlocked until the screen sleeps");
+              break;
+            case PinGuard::Result::WRONG:
+              pin_pad.reject(PinMessage::WRONG);
+              ESP_LOGW("panel", "Wrong PIN (%u in a row)", (unsigned) pin_guard.wrong_in_a_row());
+              break;
+            case PinGuard::Result::LOCKED:
+              pin_pad.reject(PinMessage::LOCKED);
+              ESP_LOGW("panel", "Wrong PIN (%u in a row): the pad is locked for %u s", (unsigned) pin_guard.wrong_in_a_row(),
+                       (unsigned) pin_guard.left_s(millis()));
+              break;
+            case PinGuard::Result::REFUSED:
+              pin_pad.reject(PinMessage::LOCKED);
+              ESP_LOGW("panel", "PIN typed during a lock: refused");
+              break;
+          }
+      - if:
+          condition:
+            lambda: 'return panel_ui::pin_guard.unlocked();'
+          then:
+            - script.execute: panel_open_sheet
+          else:
+            - script.execute: panel_pin_draw
+            - script.execute: panel_pin_shake
+
+  # The dots swing sideways and settle (panel_ui.h's shake_offset).
+  - id: panel_pin_shake
+    then:
+      - lambda: |-
+          lv_anim_t a;
+          lv_anim_init(&a);
+          lv_anim_set_var(&a, id(panel_pin_dots));
+          lv_anim_set_exec_cb(&a, [](void *obj, int32_t permille) {
+            lv_obj_set_style_translate_x((lv_obj_t *) obj, panel_ui::shake_offset(permille), 0);
+          });
+          lv_anim_set_values(&a, 0, 1000);
+          lv_anim_set_duration(&a, 400);
+          lv_anim_start(&a);
+
+  # Each second: a lock that has run out is logged and its message goes; the pad shows the time left.
+  - id: panel_pin_tick
+    then:
+      - lambda: |-
+          using namespace panel_ui;
+          if (pin_guard.lock_ended(millis())) {
+            ESP_LOGI("panel", "PIN lock over: the pad takes a PIN again");
+            if (pin_pad.message() == PinMessage::LOCKED)
+              pin_pad.clear();
+          }
+      - script.execute: panel_pin_draw
+
+  # The pad: the dots, the message and, during a lock, the keys disabled.
+  - id: panel_pin_draw
+    then:
+      - lambda: |-
+          using namespace panel_ui;
+          const PinPad &pad = pin_pad;
+          if (!pad.is_open())
+            return;
+          const Palette &p = palette();
+          uint32_t left = pin_guard.left_s(millis());
+          PinMessage message = left > 0 ? PinMessage::LOCKED : pad.message();
+          lv_obj_t *dots[PinPad::LENGTH] = {id(panel_pin_dot0), id(panel_pin_dot1), id(panel_pin_dot2), id(panel_pin_dot3)};
+          for (size_t i = 0; i < PinPad::LENGTH; i++) {
+            bool typed = i < pad.count();
+            lv_obj_set_style_bg_opa(dots[i], typed ? LV_OPA_COVER : LV_OPA_TRANSP, LV_PART_MAIN);
+            lv_obj_set_style_bg_color(dots[i], lv_color_hex(p.accent), LV_PART_MAIN);
+            lv_obj_set_style_border_color(dots[i], lv_color_hex(typed ? p.accent : p.dim), LV_PART_MAIN);
+          }
+          lv_obj_t *keys[11] = {id(panel_pin_k0), id(panel_pin_k1), id(panel_pin_k2), id(panel_pin_k3),
+                                id(panel_pin_k4), id(panel_pin_k5), id(panel_pin_k6), id(panel_pin_k7),
+                                id(panel_pin_k8), id(panel_pin_k9), id(panel_pin_k_del)};
+          for (lv_obj_t *key : keys)
+            lv_obj_set_state(key, LV_STATE_DISABLED, left > 0);
+          std::string text = pin_message(message, left, current_lang);
+          if (std::strcmp(lv_label_get_text(id(panel_pin_message)), text.c_str()) != 0)
+            lv_label_set_text(id(panel_pin_message), text.c_str());
+          lv_obj_set_style_text_color(id(panel_pin_message), lv_color_hex(message == PinMessage::PROMPT ? p.dim : p.amber), LV_PART_MAIN);
+
   - id: panel_show_status
     then:
       - script.execute: panel_refresh
@@ -991,6 +1364,12 @@ script:
           panel_ui::sheet.discard();
           ESP_LOGI("panel", "Sleep after %u s with no touch%s", (unsigned) id(panel_sleep_s),
                    staged ? ": the sheet is discarded" : "");
+          if (panel_ui::pin_pad.is_open())
+            ESP_LOGI("panel", "PIN pad discarded: nothing typed survives");
+          panel_ui::pin_pad.close();
+          if (panel_ui::pin_guard.unlocked())
+            ESP_LOGI("panel", "PIN: the panel asks again");
+          panel_ui::pin_guard.relock();
       - lvgl.page.show: panel_home
       - light.turn_off: panel_backlight
       - lvgl.pause:
@@ -1002,6 +1381,9 @@ script:
           if (panel_ui::sheet.is_open())
             ESP_LOGI("panel", "Auto button: the sheet is discarded");
           panel_ui::sheet.discard();
+          if (panel_ui::pin_pad.is_open())
+            ESP_LOGI("panel", "Auto button: the PIN pad is discarded");
+          panel_ui::pin_pad.close();
           // Restarts on_idle's count: without it, a screen woken by the button would never sleep again.
           lv_display_trigger_activity(nullptr);
       - lvgl.page.show: panel_home
@@ -1035,16 +1417,18 @@ script:
           lv_style_set_bg_color(_lv_theme_style_button_main_pressed, c(p.button));
           lv_style_set_bg_color(_lv_theme_style_button_main_checked, c(p.accent));
           lv_style_set_text_color(_lv_theme_style_button_main_checked, c(p.on_accent));
-          for (auto *page : {id(panel_home), id(panel_sheet_page), id(panel_status_page)}) {
+          for (auto *page : {id(panel_home), id(panel_sheet_page), id(panel_pin_page), id(panel_status_page)}) {
             lv_obj_set_style_bg_color(page->obj, c(p.bg), LV_PART_MAIN);
             lv_obj_set_style_text_color(page->obj, c(p.text), LV_PART_MAIN);
           }
           lv_obj_set_style_text_color(id(panel_mode_line), c(p.dim), LV_PART_MAIN);
           lv_obj_set_style_text_color(id(panel_sheet_hint), c(p.amber), LV_PART_MAIN);
           lv_obj_set_style_bg_color(id(panel_sheet_cancel), c(p.button), LV_PART_MAIN);
+          lv_obj_set_style_bg_color(id(panel_pin_cancel_button), c(p.button), LV_PART_MAIN);
           lv_obj_set_style_bg_color(id(panel_status_back), c(p.button), LV_PART_MAIN);
           lv_obj_report_style_change(nullptr);
           ESP_LOGI("panel", "Theme applied: %s", panel_ui::theme_code(panel_ui::current_theme));
+      - script.execute: panel_pin_draw
   - id: panel_settings_save
     mode: restart
     then:
@@ -1055,3 +1439,7 @@ interval:
   - interval: 5s
     then:
       - script.execute: panel_refresh
+  # The PIN's lock runs in seconds: the pad counts them down, and a lock that ran out is logged.
+  - interval: 1s
+    then:
+      - script.execute: panel_pin_tick

@@ -11,7 +11,7 @@ enum Lang : uint8_t { EN = 0, FR = 1, ES = 2 };
 inline constexpr int LANG_COUNT = 3;
 inline constexpr const char *LANG_CODES[LANG_COUNT] = {"en", "fr", "es"};
 
-inline constexpr int KEY_COUNT = 73;
+inline constexpr int KEY_COUNT = 75;
 
 // Sorted by byte, for panel_ui::find_key.
 inline constexpr const char *KEYS[KEY_COUNT] = {
@@ -46,8 +46,10 @@ inline constexpr const char *KEYS[KEY_COUNT] = {
     "panel.home.tile.pad",
     "panel.home.tile.water",
     "panel.home.title",
+    "panel.pin.delete",
     "panel.pin.locked",
     "panel.pin.prompt",
+    "panel.pin.title",
     "panel.pin.wrong",
     "panel.sheet.for",
     "panel.sheet.hint.auto",
@@ -123,8 +125,10 @@ inline constexpr const char *TEXTS[KEY_COUNT][LANG_COUNT] = {
     {"Equipment pad", "Local technique", "Cuarto técnico"},  // panel.home.tile.pad
     {"Water", "Eau", "Agua"},  // panel.home.tile.water
     {"Pool controller", "Contrôleur de piscine", "Controlador de piscina"},  // panel.home.title
+    {"Delete", "Effacer", "Borrar"},  // panel.pin.delete
     {"Too many wrong PINs. Try again in {left}.", "Trop de codes incorrects. Réessayez dans {left}.", "Demasiados PIN incorrectos. Vuelva a intentarlo en {left}."},  // panel.pin.locked
     {"Enter the PIN to change the pump mode.", "Saisissez le code pour changer le mode de la pompe.", "Introduzca el PIN para cambiar el modo de la bomba."},  // panel.pin.prompt
+    {"Enter PIN", "Saisir le code", "Introducir el PIN"},  // panel.pin.title
     {"Wrong PIN. Try again.", "Code incorrect. Réessayez.", "PIN incorrecto. Inténtelo de nuevo."},  // panel.pin.wrong
     {"For", "Pendant", "Durante"},  // panel.sheet.for
     {"The plan and freeze protection decide the speed.", "Le plan et le hors-gel décident de la vitesse.", "El plan y el antiheladas deciden la velocidad."},  // panel.sheet.hint.auto

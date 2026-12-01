@@ -115,6 +115,11 @@ number:
   - id: !extend panel_sleep_after
     web_server: {sorting_group_id: grp_panel, sorting_weight: 20}
 
+# The screen PIN (S15): write-only, so the page's native list shows no state for it.
+text:
+  - id: !extend panel_pin_text
+    web_server: {sorting_group_id: grp_panel, sorting_weight: 40}
+
 # --- The S3's hardware block: what local-panel.yaml names by id ---------------
 # Written from Elecrow's drawing (DLS30035B1) and the pin map; S6 corrects the
 # rotation, the touch transform and the bus speed on the screen. Until S6 the
@@ -191,6 +196,8 @@ light:
     default_transition_length: 250ms
 
 binary_sensor:
+  - id: !extend panel_pin_set
+    web_server: {sorting_group_id: grp_panel, sorting_weight: 45}
   # The Auto button: a press sets Manual Override to Auto, whatever the panel
   # does (asleep, fogged, unplugged). local-panel.yaml also wakes the screen
   # on it. Pressed = pulled to GND.
