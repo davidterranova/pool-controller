@@ -104,9 +104,12 @@
  * as minutes typed), Sécurité (the key's state from Setup State, Page and OTA Password written in place, Logout All
  * Devices) and Système (the Wi-Fi's sensors, read-only: joining another network and the live log are the controller's
  * page's, linked by its IP address; Redémarrer, Réinitialiser, each confirmed first). A sub-tab whose entities a
- * firmware lacks is not shown. Général › « Position »: the controller's latitude, longitude and time zone, and « Utiliser la
- * position et le fuseau de Home Assistant », which writes hass.config's, rounded to 0.01°, the zone as its IANA name
- * (Timezone Name) and its POSIX string (Timezone, from TZ_POSIX); then « Firmware » (mock-up 2026-11-18, plan WP4).
+ * firmware lacks is not shown. The controls are the controller page's (1.20.0): a password typed twice and shown on
+ * demand, − / + beside each probe offset's slider. Général › « Position »: the controller page's form, latitude and
+ * longitude typed (0.01°), the time zone from a list or as a POSIX string with its name, today's sunrise and sunset with
+ * those values as a check, « Enregistrer »; under it « Utiliser la position et le fuseau de Home Assistant », which
+ * writes hass.config's, rounded to 0.01°, the zone as its IANA name (Timezone Name) and its POSIX string (Timezone, from
+ * TZ_POSIX); then « Firmware » (mock-up 2026-11-18, plan WP4).
  * The section runs on the controller's update entity, « Firmware » (ESPHome's `update` platform on the release
  * manifest): one version row (installed, « → latest » when one is available, ESPHome's version and build time, the
  * release notes), the card's own version (in Home Assistant only),
@@ -125,10 +128,17 @@
  *   type: custom:piscine-card
  *   variant: controller  # one section of « Réglages contrôleur », without its heading (the host's)
  *   section: firmware    # firmware | position | probes | meter | access | restart | reset
+ *   mode: wizard         # optional: the setup wizard's (Position without Save nor Home Assistant's row, Access as
+ *                        # the page password's form only, Probes without offsets); default settings
  *   title: …             # optional: a heading, for a dashboard
  * The same section units draw the panel's sub-tabs (CTL_SECTIONS), so the two can't differ. The controller's page and
  * its wizard embed them (plan: docs/plans/shared-controller-settings.md), with `icons` as for `variant: settings`. The
- * card hides while the firmware has none of the section's entities.
+ * card hides while the firmware has none of the section's entities. For the host:
+ *   - <div slot="extra"> under the section's rows: the page's own lines (« Log out » under Access);
+ *   - events, bubbling out of the card: piscine-section-change {section, valid} as a form is edited,
+ *     piscine-section-saved {section} once a write is accepted, piscine-section-submit {section} on Enter in the wizard;
+ *   - save(): the wizard's « Continue », Position's and Access's form checked and written as their own Save would;
+ *     resolves "saved", "same" (nothing to write, or nothing typed) or null (refused: the card said why).
  *
  *   type: custom:piscine-card
  *   variant: settings    # the controller's settings: the rows of its own page (Réglages › Filtration et hors gel)
@@ -149,6 +159,10 @@ import { LANGS, makeT, makeFmt, localeFromHass, resolveLang } from "./i18n.js";
 import en from "./i18n/en.json" with { type: "json" };
 import fr from "./i18n/fr.json" with { type: "json" };
 import es from "./i18n/es.json" with { type: "json" };
+import {
+  posixOf, validPosix, validZoneName, browserZone, clockIn, passwordProblem, parseDegrees, degreesInput, sunTimes,
+  TIMEZONES, PROBE_OFFSET, nudgeOffset,
+} from "./settings-model.js";
 const DICTS = { en, fr, es };
 /**
  * The language and formats of the card being drawn (PiscineCard._use()), for the helpers outside the class: each card
@@ -803,8 +817,29 @@ a.btn { display:inline-flex; align-items:center; text-decoration:none; }
   font:inherit; text-align:right; padding:0 10px; }
 /* a narrow column: the minutes box on its own line under its label, as the sliders */
 @container (max-width: 520px) { .erow .ctl.num-in { flex:1 1 100%; margin-left:54px; justify-content:flex-end; } }
-.erow .ctl.pw { display:flex; gap:8px; align-items:center; flex:1 1 100%; margin-left:54px; }
-.erow .ctl.pw input { flex:1; min-width:0; height:36px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); font:inherit; padding:0 10px; }
+/* « Réglages contrôleur »'s forms, the controller page's: Position, and a password under its row */
+.cform { display:flex; flex-direction:column; gap:10px; margin:4px 0 6px; }
+.erow + .cform.pwform { margin-left:54px; } /* under its password's row (not in the wizard) */
+.cform .two { display:flex; flex-wrap:wrap; gap:10px; }
+.cform .two > .fld { flex:1 1 140px; }
+.cform .two[hidden] { display:none; }
+.fld { display:flex; flex-direction:column; gap:4px; min-width:0; font-size:13px; color:var(--muted); }
+.fld input, .fld select { box-sizing:border-box; width:100%; min-width:0; height:38px; border-radius:8px; border:1px solid var(--line); background:var(--card);
+  color:var(--fg); font:inherit; font-size:15px; padding:0 10px; }
+.fld .esel { margin-left:0; color:var(--fg); font-weight:400; }
+.fld .mono { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; }
+.cform .posnote { margin:0; }
+.cform .posnote .bad { color:var(--danger); }
+.cform .posnote .mono { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap:anywhere; }
+.pwin { display:flex; gap:8px; }
+.pwin input { flex:1; }
+.btn.eye { width:38px; height:38px; padding:0; display:grid; place-items:center; }
+.btn.eye svg, .btn.eye ha-icon { width:20px; height:20px; --mdc-icon-size:20px; }
+.fbtns { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+/* a probe's offset: − / + beside its slider, a tenth each */
+.erow.offset .ctl { flex-basis:310px; }
+.btn.nudge { width:32px; height:32px; padding:0; font-size:18px; line-height:1; }
+@container (max-width: 420px) { .erow + .cform.pwform { margin-left:0; } }
 .tag { display:inline-block; margin-left:6px; font-size:11px; font-weight:500; padding:1px 7px; border-radius:9px; background:var(--good-soft, var(--raised)); color:var(--good); vertical-align:1px; }
 .tag.bad { background:var(--danger-soft, var(--raised)); color:var(--danger); }
 @container (max-width: 520px) { .subtabs { width:100%; } .subtabs button { flex:1 1 auto; padding:0 8px; } }
@@ -943,7 +978,7 @@ const CTL_SECTIONS = {
   firmware: { id: "fwSec", head: "card.sec.firmware", wire: "_wireUpdate", render: "_renderUpdate",
     body: () => `<div id="updRows"></div><div id="fwDiag"></div>` },
   position: { id: "posSec", head: "card.sec.position", wire: "_wirePos", render: "_renderPos",
-    body: (t) => `<div id="posRows"></div><p class="posnote">${t("card.pos.note")}</p>` },
+    body: () => `<div id="posRows"></div><div id="posHa"></div>` },
   probes: { id: "roleSec", head: "card.sec.probes", wire: "_wireProbes", render: "_renderRoles",
     body: (t) => `<div id="roleRows"></div><p class="posnote">${t("card.probe.note")}</p>` },
   meter: { id: "meterSec", head: "card.sec.water_meter", wire: "_wireMeter", render: "_renderMeter",
@@ -1104,7 +1139,7 @@ const settingsHtml = (t) => `
 const controllerHtml = (t, c) => `
 <ha-card class="set-card ctl-card" id="setCard">
   ${c.title ? `<h2 class="set-h"><span>${esc(c.title)}</span></h2>` : ""}
-  <div class="set">${ctlSection(t, c.section, false)}</div>
+  <div class="set">${ctlSection(t, c.section, false)}<slot name="extra"></slot></div>
   <div class="toast" id="toast" role="status"></div>
 </ha-card>`;
 
@@ -1125,6 +1160,7 @@ class PiscineCard extends HTMLElement {
     const variant = config.variant || "tile";
     if (!["tile", "panel", "settings", "water", "controller"].includes(variant)) throw new Error("variant must be tile, panel, settings, water or controller");
     if (variant === "controller" && !SHARED_SECTIONS.includes(config.section)) throw new Error(`section must be ${SHARED_SECTIONS.join(", ")}`);
+    if (variant === "controller" && config.mode !== undefined && !["settings", "wizard"].includes(config.mode)) throw new Error("mode must be settings or wizard");
     let language = config.language ?? null;
     if (language !== null && !LANGS.includes(language)) {
       console.warn(`piscine-card: language "${language}" ignored (${LANGS.join(", ")}); the Home Assistant user's language applies`);
@@ -1134,7 +1170,7 @@ class PiscineCard extends HTMLElement {
       recorder: config.recorder !== false, title: config.title, icons: config.icons || null, // title: card.tab.settings when not set
       settings_tab: config.settings_tab !== false, // `temperatures` (before 1.8.0): accepted, ignored
       controller_light: config.controller_light !== false, health: { ...HEALTH, ...(config.controller_health || {}) }, language,
-      section: variant === "controller" ? config.section : null };
+      section: variant === "controller" ? config.section : null, mode: variant === "controller" && config.mode === "wizard" ? "wizard" : "settings" };
     this._localeKey = null;
     this._setLocale(this._hass);
     this._mapped = config.entities || {};
@@ -1216,7 +1252,8 @@ class PiscineCard extends HTMLElement {
   _use() { T = this._t; F = this._fmt; }
   /** Draws everything again, in a new language: the HTML and every cache of what was drawn. */
   _rebuild() {
-    Object.assign(this, { _built: false, _setRows: [], _paneRows: [], _sects: [], _posDrawn: "", _fwDiagDrawn: "", _tDrawn: "", _wDrawn: "", _daysDrawn: "",
+    const f = this._posDirty && this._posForm, kept = f ? Object.fromEntries([...f.elements].filter((e) => e.name).map((e) => [e.name, e.value])) : null;
+    Object.assign(this, { _posForm: null, _posFilled: "", _posKeep: kept, _pwForm: null, _pwWz: null, _built: false, _setRows: [], _paneRows: [], _sects: [], _posDrawn: "", _fwDiagDrawn: "", _tDrawn: "", _wDrawn: "", _daysDrawn: "",
       _probesDrawn: "", _meterDrawn: "", _haDrawn: "", _accDrawn: "", _wifiDrawn: "", _logDrawn: "", _rsIcon: null, _rstIcon: false, _roleOff: {} });
     this._upd.drawn = "";
   }
@@ -1608,29 +1645,151 @@ class PiscineCard extends HTMLElement {
     if (!c || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude)) return null;
     return { lat: r2(c.latitude), lon: r2(c.longitude), iana: c.time_zone || "", posix: PiscineCard.posixTz(c.time_zone) };
   }
+  /** The zone Home Assistant or, without it, this browser is on: the form's preset when the controller has none. */
+  _zoneHere() { return this._hass.config?.time_zone || browserZone(); }
+  /** The zone the form starts on: the controller's, else the one here (from the list, or typed by hand). */
+  _tzPick() {
+    const posix = this._s("timezone"), name = this._s("timezoneName");
+    if (isSet(posix)) return posixOf(name) === posix ? { sel: name, posix: "", name: "" } : { sel: "__posix", posix, name: isSet(name) ? name : "" };
+    const here = this._zoneHere();
+    return posixOf(here) ? { sel: here, posix: "", name: "" } : { sel: "__posix", posix: "", name: here };
+  }
+  /** The language writes decimals with a comma (the degrees typed and shown). */
+  _comma() { return fmtN(1.5, 1).includes(","); }
+  /**
+   * Position, as the controller's page: latitude, longitude and the time zone typed, today's sunrise and sunset as a
+   * check, Save (not in the wizard: its « Continue » saves, save()). Under it, where Home Assistant has a position,
+   * « Use Home Assistant's position and time zone ».
+   */
+  _wirePos() {
+    const t = this._t, c = this._comma(), f = document.createElement("form");
+    const fld = (name, label, attrs) => `<label class="fld"><span>${label}</span><input name="${name}" ${attrs}></label>`;
+    const code = 'class="mono" maxlength="64" spellcheck="false" autocapitalize="off" autocomplete="off"';
+    f.className = "cform"; f.autocomplete = "off"; f.noValidate = true;
+    f.innerHTML = `<div class="two">${fld("lat", t("card.pos.lat"), `inputmode="decimal" autocomplete="off" placeholder="${c ? "48,85" : "48.85"}"`)}`
+      + `${fld("lon", t("card.pos.lon"), `inputmode="decimal" autocomplete="off" placeholder="${c ? "2,35" : "2.35"}"`)}</div>`
+      + `<p class="posnote">${t("card.pos.note")}</p>`
+      + `<label class="fld"><span>${t("card.pos.tz")}</span><select name="tz" class="esel"></select></label>`
+      + `<div class="two" data-posix hidden>${fld("posix", t("card.pos.posix"), `${code} placeholder="IST-5:30"`)}${fld("iana", t("card.pos.iana"), `${code} placeholder="Asia/Kolkata"`)}</div>`
+      + `<p class="posnote" data-tzhint></p><p class="posnote" data-sun></p>`
+      + (this._wz ? "" : `<div class="fbtns"><button class="btn" data-act="pos-save">${t("card.pos.save")}</button></div>`);
+    this._$("posRows").replaceChildren(f);
+    this._posForm = f;
+    const edited = () => { this._posDirty = true; this._use(); const v = this._posHints(); this._emit("change", { section: "position", valid: v.ok }); };
+    f.addEventListener("input", edited);
+    f.addEventListener("change", edited);
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (this._wz) { this._emit("submit", { section: "position" }); return; } // Enter in the wizard: its « Continue »
+      const btn = f.querySelector('[data-act="pos-save"]');
+      if (btn.disabled) return;
+      btn.classList.add("busy");
+      const r = await this._savePos();
+      btn.classList.remove("busy");
+      if (r) this._toast(this._t(r === "same" ? "card.pos.unchanged" : "card.pos.saved"));
+      this._update();
+    });
+    this._$("posHa").addEventListener("click", (ev) => {
+      const b = ev.target.closest('button[data-act="pos-ha"]');
+      if (b && !b.disabled) this._posFromHa(b);
+    });
+  }
+  /** The form from the controller's states, unless it is being typed in (then it keeps what is typed). */
+  _posFill() {
+    const f = this._posForm, e = f.elements;
+    if (this._posKeep) { // typed before a change of language
+      const k = this._posKeep; this._posKeep = null; this._posDirty = true;
+      this._posOptions(k.tz);
+      for (const [name, v] of Object.entries(k)) if (e[name]) e[name].value = v;
+      return;
+    }
+    const lat = this._n("latitude"), lon = this._n("longitude"), p = this._tzPick(), c = this._comma();
+    const key = [lat, lon, p.sel, p.posix, p.name, c].join("|");
+    if (this._posDirty || f.contains(this.shadowRoot.activeElement) || key === this._posFilled) return;
+    this._posFilled = key;
+    e.lat.value = degreesInput(lat, c); e.lon.value = degreesInput(lon, c);
+    this._posOptions(p.sel);
+    e.posix.value = p.posix; e.iana.value = p.name;
+  }
+  /** The time zone list: the preset zones, the one picked when the card knows it and the list doesn't, « Other ». */
+  _posOptions(sel) {
+    const names = TIMEZONES.map(([iana]) => iana), list = sel !== "__posix" && !names.includes(sel) ? [sel, ...names] : names;
+    this._posForm.elements.tz.innerHTML = list.map((z) => `<option${z === sel ? " selected" : ""}>${esc(z)}</option>`).join("")
+      + `<option value="__posix"${sel === "__posix" ? " selected" : ""}>${esc(this._t("card.pos.other_posix"))}</option>`;
+  }
+  /** What the form says, checked as the controller will. */
+  _posRead() {
+    const e = this._posForm.elements, lat = parseDegrees(e.lat.value), lon = parseDegrees(e.lon.value);
+    const sel = e.tz.value, own = sel === "__posix";
+    const posix = own ? e.posix.value.trim() : posixOf(sel) || "", name = own ? e.iana.value.trim() : sel;
+    const v = { lat, lon, sel, own, posix, name, okLat: lat !== null && Math.abs(lat) <= 90, okLon: lon !== null && Math.abs(lon) <= 180,
+      okTz: validPosix(posix), okName: validZoneName(name) };
+    return { ...v, ok: v.okLat && v.okLon && v.okTz && v.okName };
+  }
+  /** The form's live lines: the zone kept, a zone typed by hand, today's sunrise and sunset with these values. */
+  _posHints() {
+    const f = this._posForm, v = this._posRead(), t = this._t, bad = (x) => `<span class="bad">${x}</span>`;
+    const here = this._zoneHere(), fromHa = !!this._hass.config?.time_zone;
+    f.querySelector("[data-posix]").hidden = !v.own;
+    f.querySelector("[data-tzhint]").innerHTML = v.own
+      ? (here && !posixOf(here) ? `${t(fromHa ? "card.pos.unlisted_ha" : "card.pos.unlisted_browser", { zone: `<b>${esc(here)}</b>` })} ` : "")
+        + `${t("card.pos.name_display")} `
+        + (v.posix && !v.okTz ? `${bad(t("card.pos.posix_invalid"))} ` : "")
+        + (v.name && !v.okName ? bad(t("card.pos.iana_invalid")) : "")
+      : (!isSet(this._s("timezone")) && v.sel === here ? `${t(fromHa ? "card.pos.preset_ha" : "card.pos.preset_browser")} ` : "")
+        + t("card.pos.keeps_both", { zone: `<b>${esc(v.sel)}</b>`, posix: `<span class="mono">${esc(v.posix)}</span>` });
+    let sun = t("card.pos.sun_intro");
+    if (v.okLat && v.okLon && v.okTz) {
+      const st = sunTimes(v.lat, v.lon), at = (d) => `<b>${clockIn(d, v.name, v.posix, F.locale)}</b>`;
+      sun = st.polar ? t(`card.pos.polar_${st.polar}`) : t("card.pos.sun", { rise: at(st.rise), set: at(st.set) });
+    }
+    f.querySelector("[data-sun]").innerHTML = sun;
+    return v;
+  }
+  /**
+   * Writes what changed: Latitude, Longitude, then Timezone and Timezone Name. The firmware's parser has the last word
+   * on the POSIX string, so its echo is awaited, then Setup State's. "saved", "same" (nothing to write) or null (it said why).
+   */
+  async _savePos() {
+    this._use();
+    const v = this._posHints(), t = this._t, fail = (key) => (this._toast(t(key), true), null);
+    if (!v.okLat || !v.okLon) return fail("card.pos.bad_degrees");
+    if (!v.okTz) return fail("card.pos.bad_posix");
+    if (!v.okName) return fail("card.pos.bad_name");
+    const text = (k) => (isSet(this._s(k)) ? this._s(k) : "");
+    const writes = [["latitude", "number", v.lat, v.lat !== this._n("latitude")], ["longitude", "number", v.lon, v.lon !== this._n("longitude")],
+      ["timezone", "text", v.posix, v.posix !== text("timezone")], ["timezoneName", "text", v.name, v.name !== text("timezoneName")]]
+      .filter(([key, , , changed]) => changed && this._st(key));
+    if (!writes.length) { this._posDirty = false; this._posFilled = ""; return "same"; }
+    try {
+      for (const [key, domain, value] of writes) await this._hass.callService(domain, "set_value", { entity_id: this._e[key], value });
+    } catch (err) {
+      this._refused(err);
+      return null;
+    }
+    if (writes.some(([key]) => key === "timezone") && !(await this._until(() => this._s("timezone") === v.posix))) return fail("card.pos.tz_refused");
+    if (this._st("setupState") && !(await this._until(() => !this._missing("position")))) return fail("card.pos.not_confirmed");
+    this._posDirty = false; this._posFilled = "";
+    this._emit("saved", { section: "position" });
+    return "saved";
+  }
   _renderPos() {
     const sec = this._$("posSec");
     sec.hidden = !this._st("latitude") && !this._st("longitude") && !this._st("timezone");
     if (sec.hidden) return;
-    const lat = this._n("latitude"), lon = this._n("longitude"), tz = this._s("timezone"), name = this._s("timezoneName"), h = this._haPos();
+    this._posFill();
+    this._posHints();
+    const save = this._posForm.querySelector('[data-act="pos-save"]');
+    if (save) save.disabled = !this._online();
+    const lat = this._n("latitude"), lon = this._n("longitude"), tz = this._s("timezone"), name = this._s("timezoneName"), h = this._wz ? null : this._haPos();
     const near = (a, b) => Number.isFinite(a) && Math.abs(a - b) < 0.005;
     const same = h && near(lat, h.lat) && near(lon, h.lon) && (!h.posix || (tz === h.posix && name === h.iana));
     const t = this._t;
-    const row = (key, icon, label, value, sub = "") => (this._st(key) ? `<div class="erow"><span class="ic">${this._icon(icon)}</span><span class="name"><span>${label}</span>`
-      + `${sub ? `<small>${sub}</small>` : ""}</span><span class="val num">${esc(value)}</span></div>` : "");
-    const html = row("latitude", "map-marker", t("card.pos.lat"), deg(lat)) + row("longitude", "map-marker", t("card.pos.lon"), deg(lon))
-      + row("timezone", "earth", t("card.pos.tz"), isSet(name) ? name : isSet(tz) ? t("card.pos.tz_posix") : t("card.pos.tz_unset"), isSet(tz) ? `POSIX <span class="mono">${esc(tz)}</span>` : "")
-      + (h ? `<div class="erow"><span class="ic">${this._icon("home-assistant")}</span><span class="name"><span>${t("card.pos.use_ha")}</span><small>${same
-        ? (h.posix ? t("card.pos.same") : esc(t("card.pos.same_pos", { zone: h.iana })))
-        : esc(t(h.posix ? "card.pos.ha" : "card.pos.ha_nozone", { lat: deg(h.lat), lon: deg(h.lon), zone: h.iana || t("card.pos.ha_tz_unset") }))}</small></span>`
-        + `<button class="btn" data-act="pos-ha"${same || !this._online() ? " disabled" : ""}>${t("card.pos.use")}</button></div>` : "");
-    if (html !== this._posDrawn) { this._posDrawn = html; this._$("posRows").innerHTML = html; }
-  }
-  _wirePos() {
-    this._$("posRows").addEventListener("click", (ev) => {
-      const b = ev.target.closest('button[data-act="pos-ha"]');
-      if (b && !b.disabled) this._posFromHa(b);
-    });
+    const html = h ? `<div class="erow"><span class="ic">${this._icon("home-assistant")}</span><span class="name"><span>${t("card.pos.use_ha")}</span><small>${same
+      ? (h.posix ? t("card.pos.same") : esc(t("card.pos.same_pos", { zone: h.iana })))
+      : esc(t(h.posix ? "card.pos.ha" : "card.pos.ha_nozone", { lat: deg(h.lat), lon: deg(h.lon), zone: h.iana || t("card.pos.ha_tz_unset") }))}</small></span>`
+      + `<button class="btn" data-act="pos-ha"${same || !this._online() ? " disabled" : ""}>${t("card.pos.use")}</button></div>` : "";
+    if (html !== this._posDrawn) { this._posDrawn = html; this._$("posHa").innerHTML = html; }
   }
   /** Writes hass.config's position, and its zone when TZ_POSIX has it: Timezone (POSIX, applied) and Timezone Name together. */
   _posFromHa(btn) {
@@ -1640,7 +1799,8 @@ class PiscineCard extends HTMLElement {
       .filter(([key]) => this._st(key));
     btn.classList.add("busy");
     Promise.all(writes.map(([key, domain, value]) => this._hass.callService(domain, "set_value", { entity_id: this._e[key], value })))
-      .then(() => this._toast(this._t(h.posix ? "card.pos.sent_both" : "card.pos.sent_pos")), (err) => this._refused(err))
+      .then(() => { this._posDirty = false; this._posFilled = ""; this._toast(this._t(h.posix ? "card.pos.sent_both" : "card.pos.sent_pos")); this._emit("saved", { section: "position" }); },
+        (err) => this._refused(err))
       .finally(() => { btn.classList.remove("busy"); this._posDrawn = ""; this._update(); });
   }
 
@@ -2283,6 +2443,32 @@ class PiscineCard extends HTMLElement {
     if (S.wire) this[S.wire]();
   }
   /** Draws the section; the card hides while the firmware has nothing for it (as `variant: water` without a meter). */
+  /** `mode: wizard`: the controller's setup wizard draws the section (its wording; no Save, no Home Assistant row). */
+  get _wz() { return this._config?.mode === "wizard"; }
+  /**
+   * The wizard's « Continue »: the section's form checked and written, as its own Save would (variant: controller,
+   * Position and Access; the others write as they change). Resolves "saved", "same" (nothing to write) or null (refused:
+   * the section said why).
+   */
+  save() {
+    if (!this._built || !this._hass) return Promise.resolve(null);
+    this._use();
+    if (this._config.section === "position") return this._savePos();
+    if (this._config.section === "access" && this._pwWz) return this._savePw(this._pwWz);
+    return Promise.resolve("same");
+  }
+  /**
+   * For the wizard, which never reads the section's DOM: piscine-section-change {section, valid} as a form is edited,
+   * piscine-section-saved {section} once a write is accepted, piscine-section-submit {section} on Enter in the wizard.
+   */
+  _emit(what, detail) { this.dispatchEvent(new CustomEvent(`piscine-section-${what}`, { detail, bubbles: true, composed: true })); }
+  /** Whether Setup State still lists an item (page_password, position, …). */
+  _missing(item) { return String(this._s("setupState") || "").split(",").includes(item); }
+  /** Resolves true once pred() holds (states pushed meanwhile), false after ms. */
+  _until(pred, ms = 3000) {
+    const end = Date.now() + ms;
+    return new Promise((ok) => { const tick = () => (pred() ? ok(true) : Date.now() > end ? ok(false) : setTimeout(tick, 100)); tick(); });
+  }
   _updateController() {
     const S = CTL_SECTIONS[this._config.section];
     this[S.render]();
@@ -2391,11 +2577,22 @@ class PiscineCard extends HTMLElement {
   }
   /** Sondes: a probe's offset, as a settings slider under its reading; its line says what the probe itself reads. */
   _offsetRow(host, def, sect) {
-    const row = document.createElement("div"); row.className = "erow offset";
-    row.innerHTML = `<span class="ic"></span><span class="name"><span></span><small></small></span><span class="ctl"><input type="range"><span class="v num"></span></span>`;
+    const row = document.createElement("div"), by = fmtN(PROBE_OFFSET.step, 1);
+    const nudge = (dir, key, sign) => `<button type="button" class="btn tonal nudge" data-dir="${dir}" aria-label="${esc(this._t(key, { step: by }))}">${sign}</button>`;
+    row.className = "erow offset";
+    row.innerHTML = `<span class="ic"></span><span class="name"><span></span><small></small></span><span class="ctl">`
+      + `${nudge(-1, "card.probe.offset_down", "\u2212")}<input type="range">${nudge(1, "card.probe.offset_up", "+")}<span class="v num"></span></span>`;
     row.querySelector(".name span").textContent = this._t("card.row.probe_offset.label");
     const r = { def, row, sect, input: row.querySelector("input"), out: row.querySelector(".v"), sub: row.querySelector("small"), editing: 0, icon: null };
     this._wireSlider(r, this._t("card.row.probe_offset.aria", { probe: this._t(`card.row.${def.offset}.label`) }));
+    // − / +: a step (a tenth), within the range, saved at once, as the slider let go (a slider's tenth is hard to hit on a phone)
+    for (const b of row.querySelectorAll(".nudge")) b.addEventListener("click", () => {
+      const i = r.input, v = nudgeOffset(i.value, +b.dataset.dir, { min: +i.min, max: +i.max, step: +i.step || PROBE_OFFSET.step });
+      if (i.max === "" || v === +i.value) return;
+      i.value = v;
+      i.dispatchEvent(new Event("input"));
+      i.dispatchEvent(new Event("change"));
+    });
     host.appendChild(row);
     return r;
   }
@@ -2474,24 +2671,81 @@ class PiscineCard extends HTMLElement {
     });
     this._$("meterAlarm").appendChild(alarm);
   }
-  /** Sécurité › Accès: a password changed in place, write-only; every login ended. */
+  /**
+   * Sécurité › Accès: a password changed in place, as on the controller's page: typed twice, shown on demand, sent once
+   * and never read back (write-only). In the wizard, the page password's form only, saved by its « Continue » (save()).
+   */
   _wireAccess() {
-    const acc = this._$("accRows");
-    acc.addEventListener("click", (ev) => {
+    const sec = this._$("accSec");
+    sec.addEventListener("click", (ev) => {
       const b = ev.target.closest("button[data-act]");
       if (!b || b.disabled) return;
       const act = b.dataset.act;
-      if (act === "pw-page" || act === "pw-ota") { this._acc = act.slice(3); this._accDrawn = ""; this._update(); acc.querySelector("input")?.focus(); }
-      else if (act === "pw-cancel") { this._acc = null; this._accDrawn = ""; this._update(); }
-      else if (act === "pw-save") {
-        const input = acc.querySelector("input"), v = input.value;
-        if (v.length < 8) { this._toast(this._t("card.acc.too_short", { min: 8 }), true); input.focus(); return; }
-        const key = this._acc === "page" ? "pagePassword" : "otaPassword";
-        this._acc = null; this._accDrawn = "";
-        this._send("text", "set_value", { entity_id: this._e[key], value: v }, this._t(key === "pagePassword" ? "card.acc.saved_page" : "card.acc.saved_ota"));
+      if (act === "pw-page" || act === "pw-ota") { this._acc = act.slice(3); this._update(); this._pwForm?.elements.pw.focus(); }
+      else if (act === "pw-cancel") { this._acc = null; this._update(); }
+      else if (act === "eye") {
+        const input = b.parentNode.querySelector("input"), show = input.type === "password";
+        input.type = show ? "text" : "password";
+        b.innerHTML = this._icon(show ? "eye-off" : "eye");
+        b.title = this._t(show ? "card.acc.hide" : "card.acc.show");
       } else if (act === "logout-all") this._press(b, "logoutAll", this._t("card.acc.logout_all_ok"));
     });
-    acc.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.matches("input")) acc.querySelector('[data-act="pw-save"]')?.click(); });
+    sec.addEventListener("input", (ev) => {
+      const f = ev.target.closest("form.pwform");
+      if (f) this._emit("change", { section: "access", valid: !passwordProblem(f.elements.pw.value, f.elements.pw2.value) });
+    });
+    sec.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (this._wz) { this._emit("submit", { section: "access" }); return; }
+      const f = ev.target, btn = f.querySelector('[data-act="pw-save"]'), page = f.dataset.kind === "page";
+      btn.classList.add("busy");
+      const r = await this._savePw(f);
+      btn.classList.remove("busy");
+      if (r === "saved") this._toast(this._t(page ? "card.acc.saved_page" : "card.acc.saved_ota"));
+      this._update();
+    });
+  }
+  /** A password's form (kind: page or ota): new, confirmation, shown on demand; Cancel and Save but in the wizard. */
+  _pwFormEl(kind) {
+    const t = this._t, f = document.createElement("form");
+    const input = (name) => `<input name="${name}" type="password" maxlength="64" autocomplete="new-password">`;
+    f.className = "cform pwform"; f.dataset.kind = kind; f.autocomplete = "off"; f.noValidate = true;
+    f.innerHTML = `<label class="fld"><span>${t(this._wz ? "card.acc.pw" : "card.acc.new_pw")}</span><span class="pwin">${input("pw")}`
+      + `<button type="button" class="btn tonal eye" data-act="eye" title="${esc(t("card.acc.show"))}" aria-label="${esc(t("card.acc.show_aria"))}">${this._icon("eye")}</button></span></label>`
+      + `<label class="fld"><span>${t("card.acc.confirm")}</span>${input("pw2")}</label>`
+      + (this._wz ? "" : `<p class="posnote">${t("card.acc.min")}${kind === "page" ? ` ${t("card.acc.relog")}` : ""}</p>`
+        + `<div class="fbtns"><button type="button" class="btn tonal" data-act="pw-cancel">${t("common.cancel")}</button>`
+        + `<button class="btn" data-act="pw-save">${t("card.acc.save")}</button></div>`);
+    return f;
+  }
+  /**
+   * Sends a password once and clears its form; for the page's, Setup State confirms it. "saved", "same" (the wizard's
+   * form left empty: the wizard decides) or null (it said why).
+   */
+  async _savePw(f) {
+    const t = this._t, pw = f.elements.pw.value, pw2 = f.elements.pw2.value;
+    if (this._wz && !pw && !pw2) return "same";
+    const problem = passwordProblem(pw, pw2);
+    if (problem) {
+      this._toast(t(`card.acc.${problem}`), true);
+      f.elements[problem === "differ" ? "pw2" : "pw"].focus();
+      return null;
+    }
+    const kind = f.dataset.kind;
+    f.reset(); // sent once, never kept nor shown again
+    try {
+      await this._hass.callService("text", "set_value", { entity_id: this._e[kind === "page" ? "pagePassword" : "otaPassword"], value: pw });
+    } catch (err) {
+      this._refused(err);
+      return null;
+    }
+    if (kind === "page" && this._st("setupState") && !(await this._until(() => !this._missing("page_password")))) {
+      this._toast(t("card.acc.not_confirmed"), true);
+      return null;
+    }
+    if (!this._wz) this._acc = null;
+    this._emit("saved", { section: "access" });
+    return "saved";
   }
   /** Système › Réglages d'usine: asks first (7 s to answer), as Redémarrer. */
   _wireReset() {
@@ -2586,7 +2840,7 @@ class PiscineCard extends HTMLElement {
     // each role's offset, under its probe while that probe reads: the probe itself reads what Detected Probes says
     for (const r of ROLES) {
       const o = this._roleOff[r.key], oe = this._st(r.offset), a = this._s(r.key), raw = probes.get(a);
-      o.row.hidden = !oe || !isSet(a) || a === "none" || !Number.isFinite(raw);
+      o.row.hidden = this._wz || !oe || !isSet(a) || a === "none" || !Number.isFinite(raw);
       if (o.row.hidden) continue;
       if (o.icon !== "thermometer-plus") { o.row.querySelector(".ic").innerHTML = this._icon("thermometer-plus"); o.icon = "thermometer-plus"; }
       const label = t("card.probe.offset_of", { role: t(r.label) });
@@ -2638,22 +2892,34 @@ class PiscineCard extends HTMLElement {
       + row("home-assistant", "Home Assistant", t("card.ha.link_sub"), t(this._online() ? "card.ha.linked" : "card.ha.unlinked"), this._online() ? "" : " bad");
     if (html !== this._haDrawn) { this._haDrawn = html; this._$("haRows").innerHTML = html; }
   }
-  /** Sécurité › Accès: the page's and the OTA passwords (set or not, « Changer »), then logging every device out. */
+  /**
+   * Sécurité › Accès: the page's and the OTA passwords (set or not, « Changer », its form under it), then logging every
+   * device out. The wizard: the page password's form only.
+   */
   _renderAcc() {
-    const t = this._t, page = this._st("pagePassword"), ota = this._st("otaPassword");
-    this._$("accSec").hidden = !page && !ota;
-    if (!page && !ota) return;
+    const t = this._t, page = this._st("pagePassword"), ota = this._st("otaPassword"), acc = this._$("accRows");
+    this._$("accSec").hidden = this._wz ? !page : !page && !ota;
+    if (this._$("accSec").hidden) return;
+    if (this._wz) {
+      if (!this._pwWz) acc.replaceChildren(this._pwWz = this._pwFormEl("page"));
+      return;
+    }
     const missing = String(this._s("setupState") || "").split(","), online = this._online();
-    const line = (kind, icon, label, set, sub) => `<div class="erow"><span class="ic">${this._icon(icon)}</span><span class="name"><span>${label}<span class="tag${set ? "" : " bad"}">${t(set ? "card.acc.set" : "card.acc.unset")}</span></span>`
-      + `<small>${sub}</small></span>${this._acc === kind ? "" : `<button class="btn" data-act="pw-${kind}"${online ? "" : " disabled"}>${t("card.acc.change")}</button>`}`
-      + (this._acc === kind ? `<span class="ctl pw"><input type="password" maxlength="64" autocomplete="new-password" aria-label="${esc(t("card.acc.new", { what: label }))}" placeholder="${esc(t("card.acc.placeholder"))}">`
-        + `<button class="btn" data-act="pw-cancel">${t("common.cancel")}</button><button class="btn" data-act="pw-save">${t("card.acc.save")}</button></span>` : "") + "</div>";
+    const line = (kind, icon, label, set, sub) => `<div class="erow" data-kind="${kind}"><span class="ic">${this._icon(icon)}</span><span class="name"><span>${label}<span class="tag${set ? "" : " bad"}">${t(set ? "card.acc.set" : "card.acc.unset")}</span></span>`
+      + `<small>${sub}</small></span>${this._acc === kind ? "" : `<button class="btn" data-act="pw-${kind}"${online ? "" : " disabled"}>${t("card.acc.change")}</button>`}</div>`;
     let html = (page ? line("page", "lock", t("card.acc.page"), !missing.includes("page_password"), t("card.acc.page_sub")) : "")
       + (ota ? line("ota", "upload-lock", t("card.acc.ota"), true, t("card.acc.ota_sub")) : "")
       + `<p class="posnote">${t("card.acc.write_only")}</p>`;
     if (this._st("logoutAll")) html += `<div class="erow"><span class="ic">${this._icon("devices")}</span><span class="name"><span>${t("card.acc.logout_all")}</span>`
       + `<small>${t("card.acc.logout_all_sub")}</small></span><button class="btn" data-act="logout-all"${online ? "" : " disabled"}>${t("card.acc.logout_all_btn")}</button></div>`;
-    if (html !== this._accDrawn) { this._accDrawn = html; this._$("accRows").innerHTML = html; }
+    if (html !== this._accDrawn) { this._accDrawn = html; acc.innerHTML = html; }
+    // the open form: kept across redraws (what is typed stays), under its password's row
+    if (this._pwForm && this._pwForm.dataset.kind !== this._acc) { this._pwForm.remove(); this._pwForm = null; }
+    if (this._acc && !this._pwForm) this._pwForm = this._pwFormEl(this._acc);
+    const row = this._acc && acc.querySelector(`.erow[data-kind="${this._acc}"]`);
+    if (row && row.nextElementSibling !== this._pwForm) row.after(this._pwForm);
+    const save = this._pwForm?.querySelector('[data-act="pw-save"]');
+    if (save) save.disabled = !online;
   }
   /** Système › Wi-Fi as the controller sees it (read-only: joining another network is the controller's page's). */
   _renderWifi() {

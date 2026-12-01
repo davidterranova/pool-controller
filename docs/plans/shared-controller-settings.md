@@ -115,7 +115,14 @@ entities: {…}          # the page's ids (E in esphome-hass.js), as for variant
     position typed but not saved yet);
   - `piscine-section-saved`, `{section}`: a write the section made was accepted.
 
+  - `piscine-section-submit`, `{section}`: Enter in a form in `mode: wizard`, for the wizard to run « Continue ».
+
   The wizard enables « Continue » from Setup State and from these events. It never reads the section's DOM.
+- **`save()`, for the wizard's « Continue »** (added in S2, 2026-12-01): the wizard writes the password and the
+  position on « Continue », as today, so the element has a method for it. Position's and Access's form are checked and
+  written as their own Save would, with the same toasts on a refusal. It resolves `"saved"`, `"same"` (nothing to
+  write, or nothing typed) or `null` (refused; the section said why). Other sections write as they change and resolve
+  `"same"`.
 - **Page-only extras** go into a slot: `<div slot="extra">` under the section's rows. Used for the page's « Log out »
   under Access.
 - **Services the sections call:**
@@ -167,7 +174,7 @@ entities: {…}          # the page's ids (E in esphome-hass.js), as for variant
 | WP | What | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|
 | S1 | Card: `variant: controller` with `section`; the panel's « Controller settings » built from the same renderers; preview scenarios per section | — | `feat/shared-controller-settings-s1-card-sections` | done | #104 |
-| S2 | Card: the shared controls (Position typed with the sun check, password confirmation and show/hide, offset − / +); the `extra` slot; the wizard mode and events | S1 | | to do | |
+| S2 | Card: the shared controls (Position typed with the sun check, password confirmation and show/hide, offset − / +); the `extra` slot; the wizard mode and events | S1 | `feat/shared-controller-settings-s2-card-controls` | done | #105 |
 | S3 | Page: « Controller settings » embeds the sections; `text.set_value` in `EspHass`; app.js's Firmware and setup.js's settings copies removed; icons test | S1, S2 | | to do | |
 | S4 | Wizard: steps 1, 3 and 4 embed the sections in `mode: wizard`; setup.js's remaining copies and their page keys removed | S3 | | to do | |
 | S5 | Docs pass, screenshots, verification on the controller and in HA | S1–S4 | | to do | |
@@ -237,3 +244,10 @@ entities: {…}          # the page's ids (E in esphome-hass.js), as for variant
 
 None at the start: the scope and Position were settled on 2026-11-30 (Decisions 1 and 2). Any that come up go here
 with their date, and are answered before the WP that needs them merges.
+
+- **The water meter in `mode: wizard`** (2026-12-01, S2): the wizard's step 4 asks « I have a meter » / « No meter »
+  and runs the pulse test, with its own wording. S2 leaves the meter section as in settings; S4 decides whether the
+  section gets that wording in `mode: wizard`, or the step keeps its two buttons over the shared rows.
+- **A new page password on the page** (2026-12-01, S2): the card writes Page Password with `text.set_value`. On the
+  page that ends the page's own session, so S3's `EspHass` routes that write through `login.changePassword`, as
+  setup.js does today.

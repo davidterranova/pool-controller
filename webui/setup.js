@@ -23,10 +23,12 @@
  */
 import {
   SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, shortAddress, probeTrend,
-  passwordProblem, validApiKey, parseDegrees, degreesInput, WAITING_FOR, sunTimes,
-  FILL_DETECT, FILL_ALARM, fillStatus, parseAlarmMinutes, lastPulse, PROBE_OFFSET, nudgeOffset,
+  validApiKey, WAITING_FOR, FILL_DETECT, FILL_ALARM, fillStatus, parseAlarmMinutes, lastPulse,
 } from "./setup-model.js";
-import { TIMEZONES, posixOf, validPosix, validZoneName, browserZone, clockIn } from "./timezones.js";
+import {
+  TIMEZONES, posixOf, validPosix, validZoneName, browserZone, clockIn,
+  passwordProblem, parseDegrees, degreesInput, sunTimes, PROBE_OFFSET, nudgeOffset,
+} from "./settings-model.js";
 import { t, fmt, andList, onLang } from "./page-i18n.js";
 
 /** The steps, in Setup State's order (SETUP_ITEMS): their short name (the step list) and title, setup.step.<item>. */
