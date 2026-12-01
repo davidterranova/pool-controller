@@ -162,6 +162,17 @@ export function sunTimes(lat, lon, date = new Date()) {
   return { rise: at(720 - 4 * (lon + ha) - eqTime), set: at(720 - 4 * (lon - ha) - eqTime) };
 }
 
+/**
+ * Whether a probe is being warmed in a hand (the way to tell probes apart): from its last readings, oldest first, "up"
+ * while it climbs, "down" once it cools back, "" when it stays within 1 °C.
+ */
+export function probeTrend(readings) {
+  const r = readings.filter(Number.isFinite);
+  if (r.length < 2 || Math.max(...r) - Math.min(...r) < 1) return "";
+  const last = r[r.length - 1], prev = r.slice(0, -1).reverse().find((v) => v !== last);
+  return prev === undefined ? "" : last > prev ? "up" : "down";
+}
+
 /** Fill Alarm After's range and step (fill-meter.yaml), in minutes; 0 = no alarm. */
 export const FILL_ALARM = { min: 0, max: 1440, step: 5 };
 

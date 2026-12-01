@@ -164,7 +164,7 @@ import fr from "./i18n/fr.json" with { type: "json" };
 import es from "./i18n/es.json" with { type: "json" };
 import {
   posixOf, validPosix, validZoneName, browserZone, clockIn, passwordProblem, parseDegrees, degreesInput, sunTimes,
-  TIMEZONES, PROBE_OFFSET, nudgeOffset, parseAlarmMinutes,
+  TIMEZONES, PROBE_OFFSET, nudgeOffset, parseAlarmMinutes, probeTrend,
 } from "./settings-model.js";
 const DICTS = { en, fr, es };
 /**
@@ -407,15 +407,8 @@ const ROLES = [
  * offset (NaN when it didn't answer). */
 const parseProbes = (s) => new Map(String(s || "").split(",").map((p) => p.split(":").map((x) => x.trim())).filter(([a]) => a)
   .map(([a, v]) => [a, parseFloat(v)]));
-/** How many Detected Probes readings a probe's trend looks back over (one a minute), as the page (setup.js). */
+/** How many Detected Probes readings a probe's trend looks back over (one a minute). */
 const READINGS_KEPT = 12;
-/** A probe warming or cooling by a degree or more over its last readings: "up", "down" or "" (the page's probeTrend). */
-const probeTrend = (readings) => {
-  const r = readings.filter(Number.isFinite);
-  if (r.length < 2 || Math.max(...r) - Math.min(...r) < 1) return "";
-  const last = r[r.length - 1], prev = r.slice(0, -1).reverse().find((v) => v !== last);
-  return prev === undefined ? "" : last > prev ? "up" : "down";
-};
 
 const ICONS = {
   pump: "M12 2L9.5 6H14.5L12 2M12 22L14.5 18H9.5L12 22M2 12L6 14.5V9.5L2 12M22 12L18 9.5V14.5L22 12M12 8A4 4 0 0 0 8 12A4 4 0 0 0 12 16A4 4 0 0 0 16 12A4 4 0 0 0 12 8M12 10A2 2 0 0 1 14 12A2 2 0 0 1 12 14A2 2 0 0 1 10 12A2 2 0 0 1 12 10Z",
@@ -882,6 +875,8 @@ a.btn { display:inline-flex; align-items:center; text-decoration:none; }
 :host([variant=settings]), :host([variant=controller]) { container-type:inline-size; }
 ha-card.set-card { display:block; color:var(--fg); }
 ha-card.set-card.plain { background:var(--card); border:1px solid var(--ha-card-border-color,var(--line)); border-radius:var(--ha-card-border-radius,12px); }
+ha-card.set-card.bare { background:none; border:0; box-shadow:none; }
+ha-card.set-card.bare .set { padding:0; }
 .set-h { display:flex; align-items:center; gap:10px; margin:0; padding:16px 16px 4px; font-size:20px; font-weight:400; }
 .set-h .hic { color:var(--muted); display:grid; }
 .set-h .hic svg, .set-h ha-icon { width:24px; height:24px; --mdc-icon-size:24px; }
@@ -2546,9 +2541,18 @@ class PiscineCard extends HTMLElement {
   }
   /* ---------- variant: controller ---------- */
   _wireController() {
-    if (!customElements.get("ha-card")) this._$("setCard").classList.add("plain"); // the device's page: no HA around
+    // the device's page: no HA around; in its wizard, the step's own card frames the section
+    if (this._wz) this._$("setCard").classList.add("bare");
+    else if (!customElements.get("ha-card")) this._$("setCard").classList.add("plain");
     const S = CTL_SECTIONS[this._config.section];
     if (S.wire) this[S.wire]();
+    // The wizard's forms have no submit button (« Continuer » is the wizard's), so a browser doesn't submit them on
+    // Enter: the card says it, and the wizard runs « Continuer ».
+    if (this._wz) this.shadowRoot.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Enter" || ev.isComposing || !ev.target.matches?.("input:not([type=checkbox]):not([type=range])")) return;
+      ev.preventDefault();
+      this._emit("submit", { section: this._config.section });
+    });
   }
   /** `mode: wizard`: the controller's setup wizard draws the section (its wording; no Save, no Home Assistant row). */
   get _wz() { return this._config?.mode === "wizard"; }

@@ -40,19 +40,6 @@ export function parseDetectedProbes(text) {
 export const shortAddress = (address) => `…${String(address).slice(-4)}`;
 
 /**
- * Whether a probe is being warmed in a hand (the way to tell probes apart): from its last readings,
- * oldest first, "up" while it climbs, "down" once it cools back, "" when it stays within 1 °C.
- */
-export function probeTrend(readings) {
-  const r = readings.filter(Number.isFinite);
-  if (r.length < 2 || Math.max(...r) - Math.min(...r) < 1) return "";
-  const last = r[r.length - 1];
-  const prev = r.slice(0, -1).reverse().find((v) => v !== last);
-  if (prev === undefined) return "";
-  return last > prev ? "up" : "down";
-}
-
-/**
  * An API key as the firmware takes it (decode_api_key): base64 of 32 bytes, 44 characters ending in
  * one « = », not all zero.
  */
