@@ -81,7 +81,10 @@ feature does the same for the rest: one implementation, drawn by the card, embed
    - the page's − / + beside each offset slider;
    - the card's number box for « Alarm after » (#102 already aligned it);
    - the card's switch for on/off (Fill Meter, Auto Update);
-   - the card's list for the check interval.
+   - the card's list for the check interval;
+   - the page's install steps under « Update » (requested, download, restart, installed) and its « updated » toast
+     (moved into the card in S3, 2026-12-01; the percentage from Update Progress where the update entity has none);
+   - the page's factory reset question, which lists what is erased and what is kept (S3).
 
    Review of the S2 PR may change a choice; the plan is then updated.
 4. **Page-only, and staying so** (not the card's: they make no sense in Home Assistant, or would cut it off):
@@ -104,7 +107,7 @@ variant: controller
 section: firmware      # firmware | position | probes | meter | access | restart | reset
 mode: settings         # settings (default) | wizard: the wizard's wording, no « Use Home Assistant's … », no heading
 icons: {…}             # on the page: name -> SVG path (no <ha-icon> there)
-entities: {…}          # the page's ids (E in esphome-hass.js), as for variant: settings
+entities: {…}          # the page's ids (E in esphome-hass.js, with firmware: E.fwUpdate), as for variant: settings
 ```
 
 - **Its body:** each section draws the rows that the panel's « Controller settings » draws for it. The panel itself is
@@ -125,10 +128,13 @@ entities: {…}          # the page's ids (E in esphome-hass.js), as for variant
   `"same"`.
 - **Page-only extras** go into a slot: `<div slot="extra">` under the section's rows. Used for the page's « Log out »
   under Access.
+- **Hidden sections:** the element hides itself while the firmware has nothing for its section; the page hides the
+  section's heading with it.
 - **Services the sections call:**
   - `number.set_value`, `select.select_option`, `button.press`, `switch.turn_on` / `turn_off`, `update.install`;
   - `text.set_value`, which is new on the page: `EspHass.callService` maps it to the web server's text `set`. The
-    passwords and the time zone need it.
+    passwords and the time zone need it. It goes through `EspHass.textWriter`, which the page replaces so that a new
+    Page Password logs this page in again with it (`login.changePassword`).
 - **Texts:** in the card's dictionaries (`home-assistant/i18n/`). The page's `setup.*` keys that only these sections use
   are removed. The check runs strict on both surfaces.
 - **Icons:** every icon a section draws exists in `webui/icons.js`. A unit test lists the names the sections use and
@@ -250,4 +256,7 @@ with their date, and are answered before the WP that needs them merges.
   section gets that wording in `mode: wizard`, or the step keeps its two buttons over the shared rows.
 - **A new page password on the page** (2026-12-01, S2): the card writes Page Password with `text.set_value`. On the
   page that ends the page's own session, so S3's `EspHass` routes that write through `login.changePassword`, as
-  setup.js does today.
+  setup.js does today. Answered in S3: `EspHass.textWriter`, set by app.js.
+- **After a factory reset** (2026-12-01, S3): setup.js reopened the wizard after its own reset button. The card's
+  button doesn't tell the page, so setup.js now opens it when Setup State starts asking for the page password again,
+  whoever reset the controller.
