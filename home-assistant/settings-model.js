@@ -1,7 +1,7 @@
 /*
  * The pure logic of the controller's settings sections (docs/plans/shared-controller-settings.md), shared by the card
  * (piscine-card.js imports it, the release bundles it) and the controller's page (webui/settings-model.js links here):
- * passwords, degrees, time zones, today's sunrise and sunset, probe offsets. No DOM, no device: unit-tested in
+ * passwords and the screen's PIN, degrees, time zones, today's sunrise and sunset, probe offsets. No DOM, no device: unit-tested in
  * webui/test/setup-model.test.mjs.
  *
  * Time zones (docs/plans/secret-free-firmware.md): the controller applies a POSIX TZ string (Timezone) and only shows
@@ -128,6 +128,16 @@ export function passwordProblem(password, confirmation) {
   if (password.length < 8) return "short";
   if (password.length > 64) return "long";
   if (password !== confirmation) return "differ";
+  return null;
+}
+
+/**
+ * What's wrong with a new screen PIN and its confirmation (the controller's Panel PIN takes exactly four ASCII digits),
+ * as a code (the card's card.acc.pin_<code>): digits, differ; or null.
+ */
+export function pinProblem(pin, confirmation) {
+  if (!/^[0-9]{4}$/.test(pin)) return "digits";
+  if (pin !== confirmation) return "differ";
   return null;
 }
 

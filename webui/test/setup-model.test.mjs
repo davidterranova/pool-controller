@@ -5,7 +5,7 @@ import {
   SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, validApiKey, fillStatus, panelLangToSet,
 } from "../setup-model.js";
 import {
-  TIMEZONES, posixOf, validPosix, validZoneName, posixStandardOffset, clockIn, passwordProblem, parseDegrees, degreesInput,
+  TIMEZONES, posixOf, validPosix, validZoneName, posixStandardOffset, clockIn, passwordProblem, pinProblem, parseDegrees, degreesInput,
   sunTimes, nudgeOffset, parseAlarmMinutes, probeTrend,
 } from "../settings-model.js";
 
@@ -48,6 +48,22 @@ test("passwords: 8 to 64 characters, typed twice", () => {
   assert.equal(passwordProblem("x".repeat(65), "x".repeat(65)), "long");
   assert.equal(passwordProblem("longenough", "longenougH"), "differ");
   assert.equal(passwordProblem("longenough", "longenough"), null);
+});
+
+test("screen PIN: exactly four ASCII digits, typed twice", () => {
+  assert.equal(pinProblem("", ""), "digits");
+  assert.equal(pinProblem("123", "123"), "digits");
+  assert.equal(pinProblem("12345", "12345"), "digits");
+  assert.equal(pinProblem("12a4", "12a4"), "digits");
+  assert.equal(pinProblem("12 4", "12 4"), "digits");
+  assert.equal(pinProblem("-123", "-123"), "digits");
+  assert.equal(pinProblem("١٢٣٤", "١٢٣٤"), "digits"); // Arabic-Indic digits: the firmware takes ASCII only
+  assert.equal(pinProblem("1234\n", "1234\n"), "digits"); // no trailing newline slips through the regex's $
+  assert.equal(pinProblem("1234", "1235"), "differ");
+  assert.equal(pinProblem("1234", ""), "differ");
+  assert.equal(pinProblem("12a4", "1234"), "digits"); // the PIN's own problem first
+  assert.equal(pinProblem("0000", "0000"), null);
+  assert.equal(pinProblem("1234", "1234"), null);
 });
 
 test("API key: base64 of 32 bytes, not all zero", () => {
