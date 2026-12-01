@@ -167,6 +167,14 @@ export function entityId(msg) {
 /** Whether the controller now runs another firmware than the one first seen: `seen` unset means nothing seen yet. */
 export const firmwareChanged = (seen, reported) => !!seen && !!reported && seen !== reported;
 
+/**
+ * The controller pings its stream every 10 s. A stream quiet for longer than three pings is dead though still open: a
+ * board that resets (a flash over USB, a power cut, a crash) never closes the browser's connection, so EventSource
+ * waits on it forever, the page says connected and shows states frozen at that moment.
+ */
+export const STREAM_SILENT_MS = 35000;
+export const streamSilent = (heardAt, now) => now - heardAt > STREAM_SILENT_MS;
+
 export class EspHass extends EventTarget {
   constructor() {
     super();
@@ -200,7 +208,20 @@ export class EspHass extends EventTarget {
     this.groups = []; // sent again with the rest
     const es = new EventSource("/events");
     this._es = es;
-    es.addEventListener("open", () => this._setLink(true));
+    // Anything heard on this stream, or its start: a dead stream that stays open (STREAM_SILENT_MS) is dropped and
+    // opened again, as a reboot that closes it would be.
+    const heard = () => (this._heardAt = Date.now());
+    heard();
+    es.addEventListener("open", () => {
+      heard();
+      this._setLink(true);
+    });
+    for (const type of ["ping", "state", "log", "sorting_group"]) es.addEventListener(type, heard);
+    this._watch = setInterval(() => {
+      if (this._es !== es || !streamSilent(this._heardAt, Date.now())) return;
+      if (this.connected) this._setLink(false);
+      this.connect();
+    }, 5000);
     // The stream drops on a reboot or a Wi-Fi hiccup, and when the controller ends this browser's session (idle,
     // logout, a new Page Password): only the session says which, so it's asked at once, and a 401 brings the login
     // screen. EventSource retries on its own; until then the controller is unreachable from here. It gives up for good
@@ -241,6 +262,7 @@ export class EspHass extends EventTarget {
     this._es?.close();
     this._es = null;
     clearTimeout(this._retry);
+    clearInterval(this._watch);
   }
 
   /**
