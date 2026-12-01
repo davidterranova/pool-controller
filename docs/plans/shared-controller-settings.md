@@ -174,7 +174,7 @@ entities: {…}          # the page's ids (E in esphome-hass.js), as for variant
 | WP | What | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|
 | S1 | Card: `variant: controller` with `section`; the panel's « Controller settings » built from the same renderers; preview scenarios per section | — | `feat/shared-controller-settings-s1-card-sections` | done | #104 |
-| S2 | Card: the shared controls (Position typed with the sun check, password confirmation and show/hide, offset − / +); the `extra` slot; the wizard mode and events | S1 | `feat/shared-controller-settings-s2-card-controls` | in progress | |
+| S2 | Card: the shared controls (Position typed with the sun check, password confirmation and show/hide, offset − / +); the `extra` slot; the wizard mode and events | S1 | `feat/shared-controller-settings-s2-card-controls` | done | #105 |
 | S3 | Page: « Controller settings » embeds the sections; `text.set_value` in `EspHass`; app.js's Firmware and setup.js's settings copies removed; icons test | S1, S2 | | to do | |
 | S4 | Wizard: steps 1, 3 and 4 embed the sections in `mode: wizard`; setup.js's remaining copies and their page keys removed | S3 | | to do | |
 | S5 | Docs pass, screenshots, verification on the controller and in HA | S1–S4 | | to do | |
