@@ -684,7 +684,7 @@ text_sensor:
     name: "Daily Outdoor History"
     web_server: {sorting_group_id: grp_plan, sorting_weight: 27}
     id: daily_outdoor_history
-    icon: mdi:calendar-weather
+    icon: mdi:calendar-text
     entity_category: diagnostic
     update_interval: 1h
     lambda: |-
@@ -1110,7 +1110,7 @@ button:
   - platform: template
     name: "Update Temperature Sensors Now"
     web_server: {sorting_group_id: grp_sensors, sorting_weight: 40}
-    icon: mdi:thermometer-refresh
+    icon: mdi:thermometer-check
     # Forces an immediate DS18B20 conversion/read on all three sensors
     # instead of waiting for their own poll interval -- component.update
     # works on any PollingComponent, dallas_temp included. Useful right
