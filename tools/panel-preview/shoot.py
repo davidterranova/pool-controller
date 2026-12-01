@@ -11,6 +11,9 @@ preview's commands (preview.h: the Auto button, a language, a dump of the labels
 log: Apply writes the timeout then the override, Cancel and sleep discard the sheet, a touch on a sleeping screen
 only wakes it, the screen sleeps after Panel Sleep After, the Auto button sets Auto and wakes it, the override
 expires back to Auto, Panel Language relabels at once, Panel Theme recolours at once. docs/plans/s3-panel.md, A4.
+The screen PIN (A18): « Change » asks for it on the pad, five wrong PINs lock it, the right one after the lock opens the
+sheet, sleep relocks and discards a half-typed PIN, Status and the Auto button never ask, Panel PIN takes four digits or
+nothing, Factory Reset forgets it. The pad's shots (pin, pin-typing, pin-wrong, pin-locked) are of the `auto` scenario only.
 
 Runs in tools/panel-preview/Dockerfile's image, from the repo's root:
   python3 tools/panel-preview/shoot.py PROGRAM [--check] [--lang fr,es] [--only auto,off] [--screen home,sheet]
@@ -29,6 +32,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LANGS = ["en", "fr", "es"]
 SCREENS = ["home", "sheet", "status"]
+# The PIN pad in its states: one scenario is enough (the pad shows nothing of the pump).
+PAD_SCREENS = ["pin", "pin-typing", "pin-wrong", "pin-locked"]
+PAD_SCENARIO = "auto"
 WIDTH, HEIGHT = 480, 320
 READY_TIMEOUT_S = 30
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -158,16 +164,26 @@ AT = {
     "cancel": (276, 282), "apply": (406, 282),
     "back": (406, 282),
     "tile": (240, 270),
+    # the PIN pad: its keys (3 across from x 228, 74 wide, 8 apart; 4 down from y 46, 58 high, 6 apart), Cancel
+    "k1": (265, 75), "k2": (347, 75), "k3": (429, 75),
+    "k4": (265, 139), "k5": (347, 139), "k6": (429, 139),
+    "k7": (265, 203), "k8": (347, 203), "k9": (429, 203),
+    "k0": (347, 267), "delete": (429, 267),
+    "pin_cancel": (74, 282),
 }
 
 # A flow: the scenario, its environment, and its steps, each one of
 #   ("tap", where)             a tap at AT[where]
+#   ("type", "1234")           a tap on each digit's key
 #   ("send", command)          a preview command (preview.h)
 #   ("expect", regex)          a log line matching it, after the previous expect (so in order)
 #   ("absent", regex)          no line matching it since the flow started
+#   ("quiet", regex)           no line matching it since the last expect
 #   ("label", regex)           the screen now has a label matching it
 #   ("no_label", regex)        the screen now has no label matching it
 #   ("wait", seconds)
+# The panel never logs a PIN, typed or set: no `panel` line holds one of the digits these flows use.
+NO_DIGITS = r"\[panel[^\]]*\]: .*(1234|4321|12ab|0000)"
 FLOWS = [
     ("apply writes the timeout, then the override", "auto", {}, [
         ("tap", "change"), ("expect", r"Sheet open on Auto"),
@@ -239,6 +255,96 @@ FLOWS = [
         ("label", r"^Change$"),
         ("send", "theme dark"), ("expect", r"Theme applied: dark"),
     ]),
+    # ---- the screen PIN (A18). 1234 is the PIN; 0000 is wrong. A wrong PIN is logged without its digits.
+    ("a right PIN opens the sheet; the pad asked first", "auto", {"PANEL_PIN": "1234"}, [
+        ("tap", "change"), ("expect", r"\[panel.*Change: asks for the PIN"),
+        ("label", r"^Enter PIN$"), ("label", r"^Enter the PIN to change the pump mode\.$"),
+        ("type", "123"), ("absent", r"Sheet open"),
+        ("type", "4"),
+        ("expect", r"\[panel.*PIN accepted: unlocked until the screen sleeps"), ("expect", r"Sheet open on Auto"),
+        ("label", r"^Pump mode$"), ("no_label", r"^Enter PIN$"),
+    ]),
+    ("a wrong PIN says so and empties the dots; typing again clears the message", "auto", {"PANEL_PIN": "1234"}, [
+        ("tap", "change"), ("expect", r"Change: asks for the PIN"),
+        ("type", "0000"), ("expect", r"\[panel.*Wrong PIN \(1 in a row\)$"),
+        ("label", r"^Wrong PIN\. Try again\.$"),
+        ("type", "1"), ("label", r"^Enter the PIN to change the pump mode\.$"),
+        ("tap", "delete"),
+        ("type", "1234"), ("expect", r"PIN accepted"), ("expect", r"Sheet open"),
+        ("absent", r"Wrong PIN \(2"), ("absent", NO_DIGITS),
+    ]),
+    ("five wrong PINs lock the pad; the right one waits for the lock to end", "auto", {"PANEL_PIN": "1234"}, [
+        ("tap", "change"), ("expect", r"Change: asks for the PIN"),
+        ("type", "0000"), ("type", "0000"), ("type", "0000"), ("type", "0000"),
+        ("expect", r"Wrong PIN \(4 in a row\)$"),
+        ("type", "0000"), ("expect", r"Wrong PIN \(5 in a row\): the pad is locked for 30 s"),
+        ("label", r"^Too many wrong PINs\. Try again in (30|29|28) s\.$"),
+        # the keys are disabled: the right PIN typed during the lock gets nowhere
+        ("type", "1234"), ("wait", 0.5), ("absent", r"PIN accepted"), ("absent", r"Sheet open"),
+        ("label", r"^Too many wrong PINs\. Try again in \d+ s\.$"),
+        ("wait", 30), ("expect", r"\[panel.*PIN lock over: the pad takes a PIN again"),
+        ("label", r"^Enter the PIN to change the pump mode\.$"),
+        ("type", "1234"), ("expect", r"PIN accepted"), ("expect", r"Sheet open on Auto"),
+        ("label", r"^Pump mode$"),
+    ]),
+    ("Cancel leaves the pad and writes nothing", "auto", {"PANEL_PIN": "1234"}, [
+        ("tap", "change"), ("expect", r"Change: asks for the PIN"), ("type", "12"),
+        ("tap", "pin_cancel"), ("expect", r"PIN pad cancelled"),
+        ("label", r"^Change$"), ("no_label", r"^Enter PIN$"), ("absent", r"Sheet open"),
+        ("tap", "change"), ("type", "34"), ("wait", 0.5), ("absent", r"PIN accepted"),
+    ]),
+    ("unlocked until the screen sleeps, which locks again and discards a half-typed PIN", "auto",
+     {"PANEL_PIN": "1234", "PANEL_SLEEP_S": "6"}, [
+        ("tap", "change"), ("expect", r"Change: asks for the PIN"),
+        ("type", "1234"), ("expect", r"Sheet open on Auto"),
+        ("tap", "cancel"), ("expect", r"Sheet cancelled"),
+        # unlocked: the second Change opens the sheet at once, with no pad
+        ("tap", "change"), ("expect", r"Sheet open on Auto"), ("quiet", r"Change: asks for the PIN"),
+        ("tap", "cancel"), ("expect", r"Sheet cancelled"),
+        ("expect", r"Sleep after 6 s with no touch"), ("expect", r"PIN: the panel asks again"),
+        ("tap", "tile"), ("expect", r"Wake: backlight on"),
+        ("tap", "change"), ("expect", r"Change: asks for the PIN"),
+        ("type", "12"),
+        ("expect", r"Sleep after 6 s with no touch"), ("expect", r"PIN pad discarded: nothing typed survives"),
+        ("tap", "tile"), ("expect", r"Wake: backlight on"),
+        ("tap", "change"), ("expect", r"Change: asks for the PIN"),
+        ("type", "34"), ("wait", 0.5), ("quiet", r"PIN accepted"),
+        ("label", r"^Enter PIN$"),
+    ]),
+    ("Status, the readings and the Auto button never ask for the PIN", "manual_limit", {"PANEL_PIN": "1234"}, [
+        ("tap", "bar"), ("wait", 0.3), ("label", r"^Status$"),
+        ("tap", "back"), ("wait", 0.3), ("label", r"^Change$"),
+        ("tap", "change"), ("expect", r"Change: asks for the PIN"),
+        ("send", "auto"),
+        ("expect", r"Auto button: Manual Override High -> Auto"), ("expect", r"Manual Override is Auto"),
+        ("expect", r"Auto button: the PIN pad is discarded"),
+        ("label", r"^Auto$"), ("label", r"^Change$"), ("no_label", r"^Enter PIN$"),
+        ("absent", r"PIN accepted"),
+    ]),
+    ("the Auto button works during a lock", "manual_limit", {"PANEL_PIN": "1234"}, [
+        ("tap", "change"), ("type", "0000"), ("type", "0000"), ("type", "0000"), ("type", "0000"), ("type", "0000"),
+        ("expect", r"the pad is locked for 30 s"),
+        ("send", "auto"), ("expect", r"Auto button: Manual Override High -> Auto"), ("expect", r"Manual Override is Auto"),
+        ("label", r"^Auto$"), ("label", r"^Change$"),
+        ("tap", "change"), ("expect", r"Change: asks for the PIN, locked for \d+ s more"),
+        ("label", r"^Too many wrong PINs\. Try again in \d+ s\.$"),
+    ]),
+    ("Panel PIN takes four digits or nothing, and sets and clears the PIN", "auto", {}, [
+        ("send", "pin 12ab"), ("expect", r"\[panel.*Panel PIN refused"),
+        ("send", "pin 123"), ("expect", r"Panel PIN refused"),
+        ("tap", "change"), ("expect", r"Sheet open on Auto"), ("tap", "cancel"),
+        ("send", "pin 1234"), ("expect", r"\[panel.*Panel PIN set"), ("send", "pinset"), ("expect", r"Panel PIN Set is ON"),
+        ("tap", "change"), ("expect", r"Change: asks for the PIN"), ("tap", "pin_cancel"),
+        ("send", "pin 4321"), ("expect", r"Panel PIN changed"),
+        ("send", "pin off"), ("expect", r"Panel PIN turned off"), ("send", "pinset"), ("expect", r"Panel PIN Set is OFF"),
+        ("tap", "change"), ("expect", r"Sheet open on Auto"),
+        ("absent", NO_DIGITS),
+    ]),
+    ("Factory Reset forgets the PIN", "auto", {"PANEL_PIN": "1234"}, [
+        ("send", "reset"), ("expect", r"\[panel.*Factory reset: forgetting the Panel PIN"),
+        ("send", "pinset"), ("expect", r"Panel PIN Set is OFF"),
+        ("tap", "change"), ("expect", r"Sheet open on Auto"), ("no_label", r"^Enter PIN$"),
+    ]),
     ("Status opens from the status bar, Back returns", "auto", {}, [
         ("tap", "bar"), ("wait", 0.3),
         ("label", r"^Status$"), ("label", r"^Pool-Net$"), ("label", r"^Up to date$"),
@@ -260,6 +366,10 @@ def run_flow(program, display, scenario, env, steps):
         if kind == "tap":
             time.sleep(0.2)  # LVGL has drawn what the last step changed
             p.tap(*AT[arg])
+        elif kind == "type":
+            for digit in arg:
+                time.sleep(0.2)
+                p.tap(*AT[f"k{digit}"])
         elif kind == "send":
             p.send(arg)
         elif kind == "wait":
@@ -283,6 +393,10 @@ def run_flow(program, display, scenario, env, steps):
             hit = [l for l in p.since(start) if re.search(arg, l)]
             if hit:
                 problems.append(f"unexpected « {hit[0]} »")
+        elif kind == "quiet":
+            hit = [l for l in p.since(cursor) if re.search(arg, l)]
+            if hit:
+                problems.append(f"unexpected after the last expected line: « {hit[0]} »")
         elif kind in ("label", "no_label"):
             time.sleep(0.2)
             labels = p.labels()
@@ -305,7 +419,7 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--lang", default=",".join(LANGS))
     ap.add_argument("--only", default="")
-    ap.add_argument("--screen", default=",".join(SCREENS))
+    ap.add_argument("--screen", default=",".join(SCREENS + PAD_SCREENS))
     ap.add_argument("--flows", action="store_true", help="the flows alone, no shots")
     ap.add_argument("--no-flows", action="store_true", help="no flows, even with --check")
     ap.add_argument("--out", default=str(HERE / "shots"))
@@ -319,9 +433,9 @@ def main():
     if unknown:
         sys.exit(f"shoot.py: no scenario {', '.join(unknown)} (preview.h has {', '.join(names)})")
     screens = [s for s in args.screen.split(",") if s]
-    bad = [s for s in screens if s not in SCREENS]
+    bad = [s for s in screens if s not in SCREENS + PAD_SCREENS]
     if bad:
-        sys.exit(f"shoot.py: no screen {', '.join(bad)} ({', '.join(SCREENS)})")
+        sys.exit(f"shoot.py: no screen {', '.join(bad)} ({', '.join(SCREENS + PAD_SCREENS)})")
     langs = [l for l in args.lang.split(",") if l]
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -338,6 +452,8 @@ def main():
             for lang, theme in runs:
                 for screen in screens:
                     for name in only or names:
+                        if screen in PAD_SCREENS and name != PAD_SCENARIO:
+                            continue
                         total += 1
                         suffix = "" if theme == "dark" else f"-{theme}"
                         shot = out / f"{lang}-{screen}-{name}{suffix}.png"
