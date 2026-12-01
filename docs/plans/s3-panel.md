@@ -233,6 +233,20 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
 - The badges keep their colours, and the QR code its white frame, in both themes.
 - The transfer leaves it, like Panel Language: a setting of the panel itself.
 
+**2026-12-01: screen brightness, a screen PIN and the last hour of logs (asked by the owner; S14–S16)**
+- **Panel Brightness** (S14): a config number, 10–100 %, step 5, default 100 %, a slider in « Screen » (« Écran »). A wake lights the backlight at it; a change while lit applies at once; asleep stays dark. 10 % is the floor so the screen never looks dead while lit.
+- **Panel PIN** (S15), settled with the owner: **it locks changes only.**
+  - Readings, Status and the Auto button need no PIN: Auto is always safe, and the button stays « independent of the touch controller » (2026-11-21).
+  - « Change » asks for the PIN before the sheet opens. Once typed, the panel stays unlocked until the screen sleeps.
+  - 4 digits, or none: no PIN = off, the default. Set and turned off from « Security » › « Access » (« Sécurité » › « Accès ») on the page and in Home Assistant's card. Write-only like the passwords: a Panel PIN Set sensor says whether one is set.
+  - Wrong PINs: 5 in a row lock the pad for 30 s, then each further wrong PIN doubles the lock, up to 15 min; a right one resets it. The count lives in RAM: a restart resets it. Someone who can cut the power at the box can also reach the wiring, so the PIN keeps out a passer-by, not an attacker.
+  - Factory Reset forgets it, with the passwords: it is access.
+- **The last hour of logs** (S16), settled with the owner: **the S3 build only.**
+  - The S3 keeps the messages it logs (at the logger's level, INFO) for one hour, in a ring buffer in PSRAM capped at 512 KB, and the controller's page shows them when it opens, before the live log.
+  - In RAM: a restart or a power cut loses them, and the page says so. Flash would wear for a convenience.
+  - The WROOM has no PSRAM and too little heap for an hour: it keeps the live log only, and its page stays as it is.
+- **Forgetting the Home Assistant key while Home Assistant is connected** was asked at the same time. It concerns every build, so it ships on main (1.21.0) and reaches this branch with main.
+
 ## Open questions (each settled in its WP, then moved to Decisions)
 
 - One manifest with both builds, or one per target (S12), with S1's finding (c).
@@ -320,7 +334,7 @@ Agreed up front, so the WPs can run in parallel.
 
 **New entities**
 
-Names are English and never renamed once published. Every global's NVS key is the md5 of its id, so `panel_lang` and `panel_sleep_s` may never be renamed.
+Names are English and never renamed once published. Every global's NVS key is the md5 of its id, so `panel_lang`, `panel_theme`, `panel_sleep_s`, `panel_brightness` and `panel_pin` may never be renamed.
 
 | Name | Type | Category | Build | Notes |
 |---|---|---|---|---|
@@ -329,6 +343,9 @@ Names are English and never renamed once published. Every global's NVS key is th
 | Panel Sleep After | number (s, 15–600, step 15, box) | config | S3 | restored global `panel_sleep_s`, default 60 |
 | Panel Ignored Touches | sensor | diagnostic | S3 | touches ignored while asleep since boot; a burst (S3 sets the threshold) also logs a warning |
 | History Import | text (max 255) | config | every build | kept off the page, like Fill Water Import; its state is a code (below) |
+| Panel Brightness | number (%, 10–100, step 5, slider) | config | S3 | restored global `panel_brightness`, default 100; the backlight's level while lit (S14) |
+| Panel PIN | text (password, max 4) | config | S3 | write-only like Page Password: its state stays empty. Takes exactly 4 digits, or `""` to turn the PIN off; anything else is refused with a warning. Restored global `panel_pin`, default `""` (S15) |
+| Panel PIN Set | binary sensor | diagnostic | S3 | on while a Panel PIN is set (S15) |
 
 **The panel's screens**
 - **Home:**
@@ -376,6 +393,13 @@ Each line is tagged, because Daily History and Daily Plan History share a format
 - `today:` copies the source's values: `-` makes a min/max unknown and Fill Water Today 0; without `pad=` the pad's stay.
 - Hours parse back to within one minute, because the sensors print hundredths of an hour.
 - Like Fill Water Import's codes, these show in Home Assistant's device page only, so no UI translates them.
+
+**The log history (S16, S3 build)**
+- `components/log_history/`, a `log_history:` block in `pool-controller-s3.yaml` only: every message the logger prints (its level, INFO), with its uptime in ms and, once the clock is set, its UTC time.
+- Kept for 1 h, in PSRAM, at most 512 KB: the oldest messages go first when either limit is reached.
+- `GET /log/history` on the controller's web server, behind the page's login like `/events` (open in setup mode, like the rest of the page). It answers the lines oldest first, streamed in chunks (no copy of the whole buffer in internal RAM), as JSON lines: `{"seq":N,"up":<ms>,"utc":<s or null>,"lvl":<0–7>,"line":"<the line as the live log sends it>"}`. `?after=N` returns only the newer ones.
+- A firmware without it answers 404: the page shows the live log only, as before.
+- The page fetches it once the event stream is open, puts its lines before the live ones, drops the live lines it already holds, and stamps each with the controller's time in the page's locale (`fmt`).
 
 **Translations**
 - A new surface `panel` in `tools/i18n/surfaces.mjs`:
@@ -472,13 +496,30 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
   - Daily History's hours match Daily Plan History's.
 - [ ] **A13 Rollback rehearsed:** the WROOM, left as it was, takes over again when swapped back (bench rehearsal before going live).
 
+**Screen settings and log history (added 2026-12-01)**
+- [ ] **A17 Panel Brightness** (S14):
+  - The slider in « Screen » sets the backlight at once while lit, on the page and in Home Assistant's card, in en/fr/es.
+  - A wake lights it at the set level; asleep it stays off.
+  - On the bench screen: 10 %, 50 % and 100 % visibly differ, and the level survives a restart.
+- [ ] **A18 Panel PIN** (S15):
+  - With no PIN (the default), the panel behaves as before.
+  - With a PIN: « Change » asks for it; a right PIN opens the sheet, and the panel stays unlocked until it sleeps; Status, the readings and the Auto button need none.
+  - 5 wrong PINs lock the pad for 30 s, then the lock doubles, up to 15 min; the pad says how long is left.
+  - Set, changed and turned off from « Security » › « Access » on the page and in Home Assistant's card, in en/fr/es; Panel PIN's state never shows the PIN; Factory Reset forgets it.
+  - In the preview (`make panel-preview-check`'s flows), then on the bench screen.
+- [ ] **A19 Log history** (S16):
+  - On the bench S3, the page opened after an hour shows the messages of the last hour before the live ones, in order, without duplicates, each with its time.
+  - After a restart, it shows only what came after, and says the history restarts with the controller.
+  - On the WROOM build (or a 404), the page's log is unchanged.
+  - PSRAM use stays within 512 KB, and the endpoint is refused without a session once a page password is set.
+
 **Release**
 - [ ] **A14 Published:**
   - A release build carries both firmwares, and the WROOM's manifest path is unchanged.
   - The install page installs the S3 build on a blank board (the spare).
   - An S3 controller finds and installs a newer build from its own manifest: a locally served one before the release, the real one after it.
 - [ ] **A15 Tests:** green in CI:
-  - `make firmware-test`, with `panel_ui_test` and `history_import_test`;
+  - `make firmware-test`, with `panel_ui_test`, `history_import_test` and `log_history_test`;
   - `make transfer-test`;
   - `make webui-test`;
   - `make mock-ui-check`;
@@ -503,6 +544,9 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S10 | 3 | Probes, water meter, box: the full wiring on the bench | M2 | — | todo | — |
 | S11 | 3 | Burn-in, swap and go-live on the pool | S9, S10 | — | todo | — |
 | S12 | release | Publish the S3 build: CI, manifests, install page | M3 | — | todo | — |
+| S14 | 1 (any time) | Panel Brightness | M1 | — | todo | — |
+| S15 | 1 (any time) | Panel PIN: the PIN pad, its lockout, « Access » on the page and the card | M1 | — | todo | — |
+| S16 | 1 (any time) | The last hour of logs on the S3, and the page that shows it | M1 | — | todo | — |
 | S13 | release | Documentation pass and final PR | S1–S12 | — | todo | — |
 
 Only S6 waits for the display.
@@ -749,6 +793,39 @@ Only S6 waits for the display.
 
 **Milestone M3:** A8–A13 ticked. The PR completing phase 3 says so here, with the date.
 
+### Screen settings and log history (added 2026-12-01), any time before the release
+
+S14, S15 and S16 need no new wiring: each is checked in the preview or the mock, then on the bench screen. They touch different parts (S14 « Screen » and the backlight, S15 « Access » and the sheet, S16 the logger and the page's log), so they run in parallel; whoever merges second merges `feat/s3-panel` in.
+
+#### S14: Panel Brightness
+- [ ] `local-panel.yaml`: Panel Brightness (contract), restored global `panel_brightness`; `on_resume` and the boot light `panel_backlight` at it; a change while lit applies at once, asleep it doesn't light the screen. Log tag `panel`.
+- [ ] The preview's stand-in has the number, and logs the level it would light.
+- [ ] Card and page: « Brightness » (« Luminosité », « Brillo ») slider in « Screen », between the theme and Panel Sleep After; `SCREEN_KEYS` gains `panelBrightness`; keys in `home-assistant/i18n/{en,fr,es}.json`.
+- [ ] The mock has the entity; `make card-shots` at 390 px in the three languages.
+- [ ] Bench: A17's screen part.
+- [ ] Done when A17 holds.
+- [ ] **Docs:** POOL-CONTROLLER.md « Local touch panel », the card's header comment, `local-panel.yaml`'s header.
+
+#### S15: Panel PIN
+- [ ] `panel_ui.h`: `pin_guard` (the lockout: 5 wrong → 30 s, doubling up to 15 min, reset on a right PIN; unlocked until sleep), `valid_pin()`; tests in `tools/tests/panel_ui_test.cpp`.
+- [ ] `local-panel.yaml`: Panel PIN and Panel PIN Set (contract); « Change » opens a PIN pad (digits 0–9, delete, cancel, four dots) when a PIN is set and the panel is locked; a wrong PIN shakes the dots and says so, a lock says how long is left; sleep locks it again and discards a half-typed PIN. Logged (`panel`): each wrong PIN (never its digits), each lock, each unlock.
+- [ ] `device-settings.yaml`'s Factory Reset forgets `panel_pin` when the build has one (the S3's hardware block or `local-panel.yaml` extends it).
+- [ ] Translations: `panel.pin.*` in `i18n-panel/`; the glossary gains « PIN ». The preview's shots: the pad empty, typing, wrong, locked, in en/fr/es.
+- [ ] `make panel-preview-check`'s flows: Change with a PIN → pad → wrong ×5 → locked → right after the lock → sheet; sleep relocks; the Auto button works while locked.
+- [ ] Card and page, « Security » › « Access »: « Screen PIN » (« Code de l'écran », « PIN de la pantalla ») with its state tag, « Set » / « Change » and « Turn off » (confirmed); its form takes 4 digits twice (`pinProblem()` in `settings-model.js`, unit-tested). Shown only when the controller has Panel PIN. The reset dialog lists it among what Factory Reset forgets, on a controller with a panel.
+- [ ] Bench: A18's screen part.
+- [ ] Done when A18 holds.
+- [ ] **Docs:** POOL-CONTROLLER.md « Local touch panel » and « Local web UI », the card's header comment, `local-panel.yaml`'s header.
+
+#### S16: the last hour of logs
+- [ ] `components/log_history/` (contract): the ring buffer in a header with no ESPHome dependency, tested in `tools/tests/log_history_test.cpp` (added to `FIRMWARE_TESTS`): age and size limits, `after=`, ordering, a message longer than the buffer. The component: the logger listener, the PSRAM allocation, `GET /log/history` streamed in chunks behind `page_login`.
+- [ ] `pool-controller-s3.yaml` adds `log_history:`; the WROOM's config is unchanged (A2).
+- [ ] The page (`app.js`, `esphome-hass.js`): fetches the history once the stream opens and again after a reconnect (`?after=` the last one held), merges without duplicates, stamps each line with the controller's time, a « Earlier » divider before the live lines; « Clear » clears the view only. A note under the log while the history exists: the controller keeps the last hour until it restarts. Keys in `webui/i18n-page/{en,fr,es}.json`; `webui/test/` covers the merge.
+- [ ] The mock serves `/log/history` (a minute of lines) and, with its WROOM flag, 404s.
+- [ ] Bench: A19.
+- [ ] Done when A19 holds.
+- [ ] **Docs:** POOL-CONTROLLER.md « Local web UI », README's mock flags if any are added, the component's header.
+
 ### Release
 
 #### S12: publish the S3 build
@@ -787,10 +864,10 @@ Only S6 waits for the display.
   - installing the S3 build.
 - [ ] POOL-CONTROLLER.md:
   - Hardware › ESP32-S3 with touch panel: parts, pin map, antenna mod, display wiring, relays, meter input, enclosure;
-  - « Local touch panel »;
+  - « Local touch panel » (brightness and the PIN: S14, S15);
   - « Moving to a new board »;
   - « Firmware updates » (the S3's manifest);
-  - « Local web UI » (« Screen »).
+  - « Local web UI » (« Screen », the screen's PIN in « Access », the log's last hour: S14–S16).
 - [ ] The install page's texts (`docs/install/i18n/`).
 - [ ] Header comments:
   - `pool-controller-s3.yaml`, `local-panel.yaml`, `history-import.yaml`;
@@ -814,9 +891,8 @@ Only S6 waits for the display.
 
 ## Later (not in this feature)
 
-- Settings pages behind an optional Panel PIN, set from the page: filtration, freeze, fill alarm, probes, firmware.
+- Settings pages on the panel, behind the Panel PIN (S15): filtration, freeze, fill alarm, probes, firmware.
 - Today's plan timeline and the history charts.
 - Typing on the panel: Wi-Fi join with an on-screen keyboard, location and timezone, Fill Water Import.
-- A Panel Brightness setting.
 - The 4.0″ 480×320 display as a drop-in option.
 - A per-probe offset setting (Pool/Pad/Outdoor), to match a reference thermometer: side by side on the bench (2026-11-29) the three probes read apart; postponed by the owner. Every build, not only the S3's.
