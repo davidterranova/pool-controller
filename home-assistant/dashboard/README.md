@@ -61,15 +61,23 @@ The panel has three tabs, the controller's own page's, so the pop-up needs no da
   recorder, and Fill Meter on (`fillEnabled`); without them it isn't there (`variant: water` draws it alone,
   and hides itself while the meter is off). A fill running longer than Fill Alarm After adds a banner with
   « Acknowledge » (« Acquitter »);
-- « Settings » (« Réglages »): today's plan in detail with « Recompute » (« Recalculer »), the probes with « Re-read » (« Relire ») (a tap on one opens
-  Home Assistant's more-info, with its history; a slider under each reading for that probe's offset), « Filtration and freeze protection » (« Filtration et hors gel »), every setting with its Apply
-  gate, then the last 7 days of filtration against the plan. On a screen, two columns cut after
-  « Apply » (« Appliquer »): « Filtration » on the left, « Pulses and freeze protection » (« Impulsions et hors gel ») on the right;
-- « Controller settings » (« Réglages contrôleur »): the controller's position and time zone, with « Use Home Assistant's position and time zone » (« Utiliser la position et le fuseau de Home Assistant ») (Home Assistant's location rounded to 0.01°, its zone as the controller's
+- « Settings » (« Réglages »): today's plan in detail with « Recompute » (« Recalculer ») and the probes with « Re-read » (« Relire ») (a tap on
+  one opens Home Assistant's more-info, with its history), then « Filtration and freeze protection » (« Filtration et hors gel »), every
+  setting with its Apply gate, and the last 7 days of filtration against the plan. On a screen, the plan and the probes on the left,
+  the settings and the 7 days on the right, as on the controller's own page;
+- « Controller settings » (« Réglages contrôleur »), four sub-tabs as on the controller's own page, which draws the same sections
+  (`variant: controller`): « Probes » (« Sondes »), each probe on
+  the bus with its role and its offset (a slider with − / +), and the water meter (on or off, its test, « Alarm after » (« Alarme
+  après »)); « Security » (« Sécurité »), the passwords (each typed twice, shown on demand) and logging every device out; « System »
+  (« Système »), the Wi-Fi, a link to the controller's page for its log, « Restart » (« Redémarrer ») and « Factory settings » (« Réglages
+  d'usine »), whose question says what it erases and what it keeps; and « General » (« Général »): the controller's position and time
+  zone, typed (latitude, longitude, the zone from a list or as a POSIX string, today's sunrise and sunset as a check, « Save »
+  (« Enregistrer »)) or with « Use Home Assistant's position and time zone » (« Utiliser la position et le fuseau de Home Assistant ») (Home Assistant's location rounded to 0.01°, its zone as the controller's
   Timezone Name and its POSIX string), then the firmware on its update entity (installed and latest
   version, a tap opening Home Assistant's own update dialog with the release notes, « Check » (« Vérifier »),
   « Install » (« Installer »), held by the firmware while a manual override or a fill runs: the card asks first, then
-  says it waits, and the wait can be cancelled; automatic updates, what a scheduled check finds, and how
+  says it waits, and the wait can be cancelled; then the install step by step: the download with its percentage, the
+  restart, « Installed » (« Installée »); automatic updates, what a scheduled check finds, and how
   often to check). A firmware without the update entity (before v1.4) has no firmware section.
 
 `settings_tab: false` drops both « Settings » (« Réglages ») tabs, and with them the tab bar. `temperatures` (before
@@ -96,8 +104,9 @@ pump's plan against reality over the last days, and the fill water with Home Ass
 The fill meter is optional (Fill Meter, on by default). While it is on, the controller raises **Fill Running
 Too Long** once a fill has run **Fill Alarm After** minutes (60 by default, `0` = never): the card's light
 pulses amber, and the card, the controller's own page and the alerts component above show it with
-« Acknowledge » (« Acquitter »). Both settings are on the controller's device page in Home Assistant (Settings › Devices & services › ESPHome › Pool Controller › Configuration) and in its own page (« Réglages contrôleur » ›
-« Water meter » (« Compteur d'eau »)), not in the card.
+« Acknowledge » (« Acquitter »). Both settings are in the card and in the controller's own page (« Controller settings » › « Probes » ›
+« Water meter » (« Réglages contrôleur » › « Sondes » › « Compteur d'eau »)), and on its device page in Home Assistant (Settings › Devices &
+services › ESPHome › Pool Controller › Configuration).
 
 To get it on a phone, import the blueprint in your language:
 

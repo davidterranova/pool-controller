@@ -5,12 +5,13 @@
  *
  * A scenario: {id, name, note, states, offline (minutes the link has been down), quiet (minutes without a message),
  * recorder ("full", "empty": no statistics yet, "error"), press ({button key: states it sets when pressed}),
- * tab (the panel's tab in screenshots: pump, settings, controller), config (merged into every card's config)}.
+ * tab (the panel's tab in screenshots: pump, settings, controller; sections: each `variant: controller` alone), config (merged into every card's config)}.
  * Add one when the card learns a new state: `make card-preview-check` loads them all.
  */
 import { hm, dayKey, stamp, today, seasonal } from "./fake-hass.js";
 
 const BLOCKS = [[9, 30, 13, 0], [15, 0, 19, 30]]; // the plan: 8 h in two blocks
+const PROBES = ["8a00000012345628", "3f0000006789ab28", "c1000000abcdef28", "5e0000004242c028"]; // DS18B20 addresses on the bus
 const NUMBERS = { // the firmware's ranges (pool-controller.yaml)
   min: [2, 0, 24, 0.5, "h"], max: [16, 0, 24, 0.5, "h"], warm: [2.5, 0, 6, 0.25, "h"], offset: [-1, -6, 6, 0.5, "h"],
   boostDuration: [5, 0, 15, 1, "min"], boostInterval: [30, 5, 60, 5, "min"], highEvery: [3, 1, 10, 1, ""],
@@ -86,6 +87,18 @@ export function base(now = new Date()) {
     // the fill meter (fill-meter.yaml): on, nothing running
     fillEnabled: "on", fillAlarmAfter: { s: 60, a: { min: 0, max: 1440, step: 5, unit_of_measurement: "min" } },
     fillRunning: { s: "off", ago: 300 }, fillTooLong: "off", fillAck: "unknown", fillAcked: "off",
+    fillDetect: "unknown", fillStatus: "detected", fillLastPulse: stamp(new Date(+now - 26 * 3600000)).slice(0, 16),
+    // « Réglages contrôleur » › Sondes: four probes on the bus, three of them with a role (device-settings.yaml)
+    detectedProbes: `${PROBES[0]}: ${water}, ${PROBES[1]}: ${(water + 4.1).toFixed(1)}, ${PROBES[2]}: ${(water + 2.4).toFixed(1)}, ${PROBES[3]}: 19.2`,
+    poolProbe: { s: PROBES[0], a: { options: ["none", ...PROBES] } },
+    padProbe: { s: PROBES[1], a: { options: ["none", ...PROBES] } },
+    outdoorProbe: { s: PROBES[2], a: { options: ["none", ...PROBES] } },
+    rescanProbes: "unknown",
+    // Sécurité: set up; the passwords are write-only (no state)
+    setupState: "configured", pagePassword: "unknown", otaPassword: "unknown", logoutAll: "unknown",
+    // Système: the Wi-Fi as the controller sees it, its factory reset
+    wifiSsid: "Maison", wifiSignal: { s: "-61", a: { unit_of_measurement: "dBm" } }, wifiBssid: "D4:3F:CB:12:9A:01",
+    ip: "192.168.1.47", mac: "24:6F:28:9C:41:D0", disconnects: "0", factoryReset: "unknown",
   };
 }
 
@@ -95,6 +108,7 @@ export const SCENARIOS = [
   { id: "normal", name: "Journée normale", note: "Auto, le plan tourne, le contrôleur parle" },
   { id: "normal-settings", name: "Réglages", note: "L'onglet « Réglages » d'une journée normale", tab: "settings" },
   { id: "normal-controller", name: "Réglages contrôleur", note: "Position et firmware", tab: "controller" },
+  { id: "sections", name: "Sections partagées", note: "variant: controller : chaque section seule, comme la page du contrôleur les intègre", tab: "sections" },
   { id: "manual", name: "Manuel High, retour à l'heure", note: "Override High depuis 20 min, retour en Auto dans 40 min",
     states: { override: { s: "High", ago: 20 }, commanded: "High", endsAt: () => at(40) } },
   { id: "stuck", name: "Override sans limite", note: "Arrêt forcé depuis 45 min, sans retour automatique : l'alerte",
@@ -142,6 +156,11 @@ export const SCENARIOS = [
   // Calibrated probes (1.18.0): a slider under each reading, its line says what the probe itself reads.
   { id: "probe-offsets", name: "Sondes étalonnées", note: "Curseurs de décalage : +0,5 °C sur le bassin, −1,2 °C dehors, 0 au local technique", tab: "settings",
     states: { poolOffset: num("poolOffset", 0.5), outdoorOffset: num("outdoorOffset", -1.2) } },
+  // The ESP32-S3 build's touch panel (local-panel.yaml): Général › Écran, absent on a WROOM (every other scenario).
+  { id: "touch-panel", name: "Écran tactile (S3)", note: "Langue, thème, mise en veille et touchers ignorés de l'écran du contrôleur", tab: "controller",
+    states: { panelLang: { s: "fr", a: { options: ["en", "fr", "es"] } }, panelTheme: { s: "dark", a: { options: ["dark", "light"] } },
+      panelSleep: { s: 120, a: { min: 15, max: 600, step: 15, mode: "slider", unit_of_measurement: "s", icon: "mdi:sleep" } },
+      panelIgnored: { s: "3", a: { state_class: "total_increasing" } } } },
   { id: "no-stats", name: "Pas encore de statistiques", note: "Le recorder n'a rien compilé : graphiques vides", recorder: "empty" },
   { id: "no-meter", name: "Sans compteur d'eau", note: "Pas d'entité de volume : pas de section remplissage",
     states: { flow: null, volume: null, fillEnabled: null, fillAlarmAfter: null, fillRunning: null, fillTooLong: null, fillAck: null, fillAcked: null } },

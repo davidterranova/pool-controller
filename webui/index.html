@@ -106,67 +106,78 @@
     </section>
 
     <!-- ============================================================ Réglages contrôleur -->
-    <section id="tab-reglages-controleur" class="cols controller" role="tabpanel" hidden>
-      <!-- Read in this order: Sondes, Compteur d'eau, Position, Écran, Firmware (left column on a wide screen), then Accès,
-           Home Assistant, Wi-Fi, the Journal, Redémarrer and Réinitialiser (right column). One column on a phone, the same order. -->
-      <div class="stack col">
-        <!-- Sondes, then Position below (setup.js, device-settings.yaml): the wizard's steps 4 and 3, at hand -->
-        <div class="stack" id="probeStack" hidden>
-          <h2 class="heading" data-icon="thermometer-lines"><span data-i18n="card.sec.probes">Probes</span></h2>
-          <!-- Each detected probe: its reading, its role and, once it has one, its offset (setup.js, probesHTML) -->
-          <div class="card">
-            <h2 data-icon="thermometer"><span data-i18n="page.probes.title">Each probe's role and offset</span></h2>
-            <div class="body" id="probeBody"></div>
-          </div>
+    <!-- Four sub-tabs (app.js, #reglages-controleur/<sub>): Général (Firmware, Position), Sondes (the probes, the water meter),
+         Sécurité (Home Assistant, the passwords), Système (Wi-Fi, the Journal, Redémarrer,
+         Réinitialiser). Each one two columns from 1000px, one on a phone in the same order. -->
+    <section id="tab-reglages-controleur" class="controller" role="tabpanel" hidden>
+      <nav class="subtabs seg" role="tablist" data-i18n-aria-label="page.ctl.tabs">
+        <a role="tab" href="#reglages-controleur/general" data-sub="general" data-icon="information-outline"><span data-i18n="page.ctl.tab.general">General</span></a>
+        <a role="tab" href="#reglages-controleur/sondes" data-sub="sondes" data-icon="thermometer-lines"><span data-i18n="page.ctl.tab.probes">Probes</span></a>
+        <a role="tab" href="#reglages-controleur/securite" data-sub="securite" data-icon="shield-key-outline"><span data-i18n="page.ctl.tab.security">Security</span></a>
+        <a role="tab" href="#reglages-controleur/systeme" data-sub="systeme" data-icon="console"><span data-i18n="page.ctl.tab.system">System</span></a>
+      </nav>
+      <!-- Général: the firmware, then the Position and the touch panel's Écran (on its right from 1000px, below it on a phone) -->
+      <div class="cols controller" id="sub-general" data-subpanel="general" role="tabpanel" hidden>
+        <div class="stack col">
+        <!-- Firmware: the version it runs, ESPHome's, its updates (updates.yaml), its uptime and chip temperature.
+             Here and below, each section is piscine-card's (variant: controller, app.js), as in Home Assistant's card. -->
+        <div class="stack" id="fwStack" hidden>
+          <h2 class="heading" data-icon="chip"><span data-i18n="card.sec.firmware">Firmware</span></h2>
+          <div id="fwHost"></div>
         </div>
-        <!-- Compteur d'eau (setup.js, fill-meter.yaml): the meter on the fill line, its test and its alarm -->
-        <div class="stack" id="fillStack" hidden>
-          <h2 class="heading" data-icon="water"><span data-i18n="setup.fill.heading">Water meter</span></h2>
-          <div class="card">
-            <h2 data-icon="water-check"><span data-i18n="page.fill.heading">Filling</span></h2>
-            <div class="body"><div id="fillBody"></div><div id="fillAlarm"></div></div>
-          </div>
         </div>
+        <div class="stack col">
+        <!-- Position: where the pool is, for the sun and the local time (device-settings.yaml) -->
         <div class="stack" id="posStack" hidden>
           <h2 class="heading" data-icon="map-marker-outline"><span data-i18n="card.sec.position">Position</span></h2>
-          <div class="card">
-            <h2 data-icon="white-balance-sunny"><span data-i18n="page.pos.title">Sun and local time</span></h2>
-            <div class="body" id="posBody"></div>
-          </div>
+          <div id="posHost"></div>
         </div>
-        <!-- Écran: the touch panel of the S3 build (app.js, local-panel.yaml); hidden on a controller without one -->
+        <!-- Écran: the touch panel of the S3 build (local-panel.yaml); hidden on a controller without one -->
         <div class="stack" id="screenStack" hidden>
-          <h2 class="heading" data-icon="monitor"><span data-i18n="page.screen.heading">Screen</span></h2>
-          <div class="card">
-            <h2 data-icon="gesture-tap"><span data-i18n="page.screen.title">Touch panel</span></h2>
-            <div class="body"><div class="rows" id="screenRows"></div></div>
-          </div>
+          <h2 class="heading" data-icon="monitor"><span data-i18n="card.sec.screen">Screen</span></h2>
+          <div id="screenHost"></div>
         </div>
-        <!-- Firmware: the version it runs, ESPHome's, and its updates (the controller's own update entity, updates.yaml) -->
-        <div class="stack">
-          <h2 class="heading" data-icon="chip"><span data-i18n="card.sec.firmware">Firmware</span></h2>
-          <div class="card">
-            <h2 data-icon="tag-outline"><span data-i18n="page.fw.version">Version</span></h2>
-            <div class="body"><div class="rows" id="fwRows"></div></div>
-          </div>
         </div>
       </div>
-
-      <div class="stack col">
-        <div class="stack" id="accStack" hidden>
-          <h2 class="heading" data-icon="shield-key-outline"><span data-i18n="setup.acc.heading">Access</span></h2>
-          <div class="card">
-            <h2 data-icon="lock"><span data-i18n="setup.acc.title">Passwords</span></h2>
-            <div class="body" id="accBody"></div>
-          </div>
+      <!-- Sondes: each temperature probe, then the water meter -->
+      <div class="cols controller" id="sub-sondes" data-subpanel="sondes" role="tabpanel" hidden>
+        <div class="stack col">
+        <!-- Sondes: each detected probe, its reading, its role and, once it has one, its offset (device-settings.yaml) -->
+        <div class="stack" id="probeStack" hidden>
+          <h2 class="heading" data-icon="thermometer-lines"><span data-i18n="card.sec.probes">Probes</span></h2>
+          <div id="probeHost"></div>
         </div>
+        </div>
+        <div class="stack col">
+        <!-- Compteur d'eau (fill-meter.yaml): the meter on the fill line, its test and its alarm -->
+        <div class="stack" id="fillStack" hidden>
+          <h2 class="heading" data-icon="water"><span data-i18n="card.sec.water_meter">Water meter</span></h2>
+          <div id="fillHost"></div>
+        </div>
+        </div>
+      </div>
+      <!-- Sécurité: Home Assistant's key, then the passwords -->
+      <div class="cols controller" id="sub-securite" data-subpanel="securite" role="tabpanel" hidden>
+        <div class="stack col">
         <div class="stack" id="haStack" hidden>
           <h2 class="heading" data-icon="home-assistant">Home Assistant</h2>
+          <!-- The encryption key (setup.js): paste, generate, forget; this page's own -->
           <div class="card">
-            <h2 data-icon="key-variant"><span data-i18n="setup.ha.title">Encryption key</span></h2>
             <div class="body" id="haBody"></div>
           </div>
         </div>
+        </div>
+        <div class="stack col">
+        <!-- Accès: the passwords, logging out every device, then (the page's own) this browser -->
+        <div class="stack" id="accStack" hidden>
+          <h2 class="heading" data-icon="shield-key-outline"><span data-i18n="card.sec.access">Access</span></h2>
+          <div id="accHost"></div>
+        </div>
+        </div>
+      </div>
+      <!-- Système: Wi-Fi, then the Journal, Redémarrer and Réinitialiser -->
+      <div class="cols controller" id="sub-systeme" data-subpanel="systeme" role="tabpanel" hidden>
+        <div class="stack col">
         <!-- Wi-Fi: from wifi-setup.yaml; app.js hides it on a firmware without those entities. -->
         <div class="stack" id="wifiStack">
           <h2 class="heading" data-icon="wifi">Wi-Fi</h2>
@@ -193,6 +204,8 @@
             </div>
           </div>
         </div>
+        </div>
+        <div class="stack col">
         <!-- Journal: what the controller logs while this page is open (app.js) -->
         <div class="stack">
           <h2 class="heading" data-icon="console"><span data-i18n="page.log.heading">Log</span></h2>
@@ -211,20 +224,15 @@
             <div class="log" id="log" role="log" aria-live="off"></div>
           </div>
         </div>
-        <!-- Redémarrer: the controller's restart button (device-settings.yaml), confirmed first (setup.js) -->
+        <!-- Redémarrer, then Réinitialiser: each confirmed first (device-settings.yaml) -->
         <div class="stack" id="restartStack" hidden>
-          <h2 class="heading" data-icon="restart"><span data-i18n="setup.restart.heading">Restart</span></h2>
-          <div class="card">
-            <h2 data-icon="restart"><span data-i18n="setup.restart.title">Restart the controller</span></h2>
-            <div class="body" id="restartBody"></div>
-          </div>
+          <h2 class="heading" data-icon="restart"><span data-i18n="card.sec.restart">Restart</span></h2>
+          <div id="restartHost"></div>
         </div>
         <div class="stack" id="resetStack" hidden>
-          <h2 class="heading" data-icon="restore"><span data-i18n="setup.reset.heading">Reset</span></h2>
-          <div class="card">
-            <h2 data-icon="restart-alert"><span data-i18n="setup.reset.title">Factory settings</span></h2>
-            <div class="body" id="resetBody"></div>
-          </div>
+          <h2 class="heading" data-icon="restore"><span data-i18n="card.sec.reset">Reset</span></h2>
+          <div id="resetHost"></div>
+        </div>
         </div>
       </div>
     </section>

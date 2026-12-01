@@ -11,11 +11,6 @@
     },
     "refused": "Refusé par le contrôleur ({error})",
     "press": "Appuyer",
-    "yes": "Oui",
-    "no": "Non",
-    "uptime": {
-      "d": "{d} j {h} h {m} min"
-    },
     "pw": {
       "label": "Mot de passe",
       "show": "Afficher",
@@ -61,12 +56,6 @@
       "forced_nolimit": "Vitesse forcée sans limite",
       "forced_30": "Depuis plus de 30 min"
     },
-    "pos": {
-      "title": "Soleil et heure locale"
-    },
-    "probes": {
-      "title": "Rôle et décalage de chaque sonde"
-    },
     "wifi": {
       "connection": "Connexion",
       "join_title": "Rejoindre un réseau",
@@ -106,61 +95,6 @@
       "pw_short": "Mot de passe : 8 caractères minimum, ou vide pour un réseau ouvert.",
       "confirm_switch": "Le contrôleur va quitter « {from} » pour « {to} ». Cette page perdra la liaison : retrouvez-le ensuite sur {url}. Continuer ?"
     },
-    "screen": {
-      "heading": "Écran",
-      "title": "Écran tactile",
-      "lang": "Langue de l'écran",
-      "lang_sub": "La langue des textes sur l'écran du contrôleur",
-      "theme": "Thème de l'écran",
-      "theme_sub": "Sombre ou clair. Le sombre convient à l'ombre et à la nuit ; le clair se lit mieux en plein jour.",
-      "theme_opt": {
-        "dark": "Sombre",
-        "light": "Clair"
-      },
-      "sleep": "Mise en veille après",
-      "sleep_sub": "Sans contact. Un toucher ou le bouton Auto le rallume.",
-      "ignored": "Touchers ignorés en veille",
-      "ignored_sub": "Depuis le dernier redémarrage. Un nombre qui augmente sans cesse signale de la condensation sur la vitre."
-    },
-    "fw": {
-      "version": "Version",
-      "new_version": "la nouvelle version",
-      "rebooting": "Redémarrage du contrôleur sur la nouvelle version…",
-      "installing": "Installation de {version}… Le contrôleur redémarre ensuite (environ 1 min).",
-      "pending_fill": "{version} s'installera à la fin du remplissage en cours.",
-      "pending_override": "{version} s'installera à la fin de la vitesse forcée.",
-      "checking": "Vérification de la dernière version…",
-      "error_check": "La vérification a échoué : pas de réseau, ou aucune version publiée pour l'instant.",
-      "error_install": "L'installation de {version} a échoué ; le contrôleur garde {installed}.",
-      "available": "{version} disponible (installée : {installed}).",
-      "up_to_date": "À jour : {installed} est la dernière version.",
-      "not_checked_every": "Pas encore vérifiée : le contrôleur vérifie toutes les {every}.",
-      "not_checked": "Pas encore vérifiée.",
-      "confirm_install": "Installer {version} ? Le contrôleur le télécharge, l'installe puis redémarre (environ 1 min) ; la pompe reprend ensuite son plan. Pendant une vitesse forcée ou un remplissage, il attend qu'ils se terminent.",
-      "install_requested": "Installation demandée",
-      "updated": "Firmware mis à jour : {version}",
-      "auto": "Installer automatiquement",
-      "auto_sub": "Une version trouvée par la vérification périodique s'installe seule, après une vitesse forcée ou un remplissage en cours. Celle trouvée avec « Vérifier » attend « Installer ».",
-      "interval": "Vérifier les mises à jour",
-      "interval_sub": "Le contrôleur demande la dernière version publiée sur GitHub.",
-      "steps": {
-        "requested": "Demandée",
-        "download": "Téléchargement",
-        "reboot": "Redémarrage",
-        "installed": "Installée"
-      },
-      "inst": {
-        "done": "{version} installée : le contrôleur a redémarré dessus.",
-        "wait_fill": "Attend la fin du remplissage en cours.",
-        "wait_override": "Attend la fin de la vitesse forcée.",
-        "rebooting": "Redémarrage sur {version}…",
-        "verifying": "Vérification du firmware, puis redémarrage…",
-        "downloading": "Téléchargement de {version}",
-        "connecting": "Connexion au serveur des versions…",
-        "failed": "Échec : le contrôleur garde {version}.",
-        "its_version": "sa version"
-      }
-    },
     "log": {
       "heading": "Journal",
       "title": "Messages du contrôleur",
@@ -176,6 +110,20 @@
         "one": "{count} ligne",
         "other": "{count} lignes"
       }
+    },
+    "ctl": {
+      "tabs": "Sections des réglages du contrôleur",
+      "tab": {
+        "general": "Général",
+        "probes": "Sondes",
+        "security": "Sécurité",
+        "system": "Système"
+      }
+    },
+    "acc": {
+      "logout": "Se déconnecter de ce navigateur",
+      "logout_sub": "Cette page redemande le mot de passe ici ; les autres appareils restent connectés.",
+      "logout_btn": "Se déconnecter"
     }
   },
   "login": {
@@ -189,9 +137,7 @@
     "locked": "Trop d'essais : nouvel essai possible dans {wait}."
   },
   "setup": {
-    "save": "Enregistrer",
     "set": "défini",
-    "unset": "non défini",
     "step": {
       "page_password": {
         "name": "Mot de passe",
@@ -229,68 +175,6 @@
       "pool_temperature": "une mesure de la sonde du bassin",
       "sun": "le lever et le coucher du soleil"
     },
-    "pw": {
-      "new": "Nouveau mot de passe",
-      "confirm": "Confirmer",
-      "min": "8 caractères au moins.",
-      "others_relog": "Les autres appareils devront se reconnecter avec ; celui-ci le fait de lui-même.",
-      "short": "Mot de passe : 8 caractères au moins.",
-      "long": "Mot de passe : 64 caractères au plus.",
-      "differ": "Les deux saisies diffèrent.",
-      "not_confirmed": "Le contrôleur n'a pas confirmé le mot de passe.",
-      "page_changed": "Mot de passe de la page changé : les autres appareils devront se reconnecter.",
-      "ota_changed": "Mot de passe OTA changé."
-    },
-    "pos": {
-      "lat": "Latitude (°)",
-      "lon": "Longitude (°)",
-      "rounded": "Arrondies à 0,01° (environ 1 km) : assez pour le soleil, sans situer la maison. Nord et est positifs. Sur une carte, un appui long sur la piscine donne ses coordonnées.",
-      "other_posix": "Autre : chaîne POSIX…",
-      "posix": "Chaîne POSIX",
-      "iana": "Nom (IANA, affiché)",
-      "browser_unlisted": "Ce navigateur est sur {zone}, absent de la liste : choisissez un fuseau à la même heure, ou saisissez sa chaîne POSIX (la colonne « TZ » de la base des fuseaux).",
-      "name_display": "Le nom ne sert qu'à l'affichage ; le contrôleur applique la chaîne POSIX.",
-      "posix_invalid": "Chaîne POSIX invalide.",
-      "iana_invalid": "Nom IANA invalide (Zone/Ville).",
-      "preset": "Préréglé d'après ce navigateur.",
-      "keeps_both": "Le contrôleur garde les deux : {zone}, qu'il affiche, et la chaîne POSIX qu'il applique, {posix}.",
-      "sun_intro": "Avec la latitude et la longitude, le contrôleur calcule le lever et le coucher du soleil, d'où il place la filtration.",
-      "polar_day": "Avec ces valeurs, aujourd'hui : jour polaire. Vérifiez le signe de la latitude.",
-      "polar_night": "Avec ces valeurs, aujourd'hui : nuit polaire. Vérifiez le signe de la latitude.",
-      "sun": "Avec ces valeurs, aujourd'hui : lever {rise}, coucher {set}. S'ils sont loin des vôtres, vérifiez les signes et le fuseau.",
-      "bad_degrees": "Latitude entre -90 et 90, longitude entre -180 et 180, en degrés décimaux.",
-      "bad_posix": "Fuseau horaire : chaîne POSIX invalide.",
-      "bad_name": "Nom du fuseau : Zone/Ville, comme Asia/Kolkata.",
-      "tz_refused": "Le contrôleur a refusé ce fuseau : sa chaîne POSIX ne passe pas son analyse.",
-      "not_confirmed": "Le contrôleur n'a pas confirmé la position.",
-      "from_ha": "Ou depuis Home Assistant : carte Piscine › Réglages contrôleur › Position.",
-      "same": "Rien n'a changé",
-      "saved": "Position enregistrée : plan du jour recalculé"
-    },
-    "probes": {
-      "scanning": "Recherche des sondes sur le bus 1-Wire…",
-      "role_of": "Rôle de la sonde {address}",
-      "unused": "Non utilisée",
-      "none": "Aucune sonde n'a répondu sur le bus 1-Wire. Vérifiez le câblage, puis relancez la détection.",
-      "hint": "Pour les reconnaître, tenez-en une dans la main : en une minute elle prend plusieurs degrés. {pool} (sur le retour du filtre) est indispensable, le plan et le hors gel en dépendent ; les deux autres sont facultatives.",
-      "rescan": "Relancer la détection",
-      "no_answer": "pas de réponse",
-      "trend_up": "↗ se réchauffe",
-      "trend_down": "↘ refroidit",
-      "moved": "{role} : sonde {probe} ; {previous} n'a plus de rôle",
-      "found": {
-        "one": "{count} sonde trouvée",
-        "other": "{count} sondes trouvées"
-      },
-      "found_none": "Aucune sonde trouvée",
-      "offset_hint": "Pour étalonner une sonde, déplacez son curseur jusqu'à ce que sa mesure corresponde à celle d'un thermomètre de référence : vers la droite si la sonde mesure trop bas. Le décalage reste attaché à la sonde, même quand elle change de rôle.",
-      "offset_aria": "Décalage de la sonde {role}, en °C",
-      "offset_down": "Diminuer le décalage de {step} °C",
-      "offset_up": "Augmenter le décalage de {step} °C",
-      "offset_shows": "Le contrôleur affiche {shown}",
-      "offset_set": "Décalage de la sonde {role} : {offset} °C",
-      "pad": "Local technique"
-    },
     "fill": {
       "heading": "Compteur d'eau",
       "optional": "facultatif",
@@ -316,30 +200,10 @@
           "sub": "Moins de {litres} L en {minutes} min : vérifiez le câblage, puis relancez le test."
         }
       },
-      "pulse": {
-        "never": "jamais",
-        "today": "aujourd'hui à {time}",
-        "yesterday": "hier à {time}",
-        "date": "le {date} à {time}"
-      },
       "on_toast": "Compteur d'eau activé",
       "off_toast": "Compteur d'eau désactivé : rien n'est compté",
       "listening_toast": "À l'écoute : ouvrez le robinet de remplissage ({litres} L en {minutes} min)",
-      "detect": "Détecter le compteur",
       "listening": "À l'écoute…",
-      "test": "Tester",
-      "switch_aria": "Compteur d'eau sur le remplissage",
-      "switch": "Compteur sur le remplissage",
-      "on_sub": "Il compte l'eau ajoutée (Contrôle › Remplissage) et alarme si un remplissage dure trop.",
-      "off_sub": "Rien n'est compté : ni Remplissage, ni alarme. Pour une piscine sans compteur sur sa conduite de remplissage.",
-      "last_pulse": "Dernière impulsion",
-      "last_pulse_sub": "Le dernier litre compté",
-      "alarm": "Alarme après",
-      "alarm_sub": "Un remplissage plus long déclenche l'alarme : ici, et Home Assistant prévient toutes les 15 min jusqu'à « Acquitter ». 0 = jamais.",
-      "alarm_aria": "Alarme après, en minutes",
-      "alarm_bad": "Alarme après : un nombre de minutes, de {min} à {max}",
-      "alarm_set": "Alarme après {min} min de remplissage",
-      "alarm_none": "Plus d'alarme de remplissage",
       "wz_none": "Pas de compteur d'eau",
       "wz_none_sub": "Rien n'est compté. Pour en ajouter un : Réglages contrôleur › Compteur d'eau.",
       "wz_detected": "Compteur détecté",
@@ -351,7 +215,6 @@
       "have_not": "Pas de compteur"
     },
     "ha": {
-      "title": "Clé de chiffrement",
       "step1": "Dans Home Assistant : <b>Paramètres › Appareils et services</b>. Le contrôleur y apparaît tout seul, « Découvert » : ESPHome, Pool Controller (sinon : « Ajouter une intégration » › ESPHome › pool-controller.local).",
       "step2": "<b>Ajouter</b>, puis valider. Home Assistant génère la clé et l'envoie au contrôleur : rien à copier, rien à garder.",
       "waiting": "En attente de Home Assistant",
@@ -390,51 +253,7 @@
       "key_unset": "non définie"
     },
     "acc": {
-      "heading": "Accès",
-      "title": "Mots de passe",
-      "change": "Changer",
-      "page": "Mot de passe de la page",
-      "page_sub": "Cette page le demande pour s'ouvrir, puis chaque navigateur reste connecté jusqu'à 6 h sans s'en servir. Il protège aussi le point d'accès, qui reste ouvert.",
-      "ota": "Mot de passe OTA",
-      "ota_sub": "Pour envoyer un firmware depuis un ordinateur (make ota). Tiré au hasard au premier démarrage tant que vous n'en choisissez pas ; les mises à jour de cette page et de Home Assistant n'en ont pas besoin.",
-      "write_only": "Écrits seulement : le contrôleur ne les montre jamais, il dit seulement s'ils sont définis.",
-      "sessions": "Connexions",
-      "logout_hint": "« Se déconnecter » : cette page redemandera le mot de passe ici.",
-      "logout_all_hint": "« Déconnecter tous les appareils » : chacun devra le redonner, celui-ci compris. Pour un téléphone perdu, ou prêté.",
-      "logout": "Se déconnecter",
-      "logout_all": "Déconnecter tous les appareils"
-    },
-    "restart": {
-      "heading": "Redémarrer",
-      "title": "Redémarrer le contrôleur",
-      "row": "Redémarrer maintenant",
-      "row_sub": "Tout est gardé. La pompe s'arrête le temps du redémarrage (environ 30 s), puis le contrôleur reprend en Auto : une vitesse forcée prend fin.",
-      "ask": "Redémarrer…",
-      "aria": "Confirmer le redémarrage",
-      "confirm": "Redémarrer le contrôleur maintenant ? Cette page se reconnecte d'elle-même.",
-      "yes": "Redémarrer",
-      "toast": "Le contrôleur redémarre (environ 30 s)"
-    },
-    "reset": {
-      "heading": "Réinitialiser",
-      "title": "Réglages d'usine",
-      "row": "Réinitialiser le contrôleur",
-      "row_sub": "Efface les accès, le Wi-Fi et la clé ; garde les sondes, la position et le fuseau, donc le plan et le hors gel.",
-      "ask": "Réinitialiser…",
-      "aria": "Confirmer la réinitialisation",
-      "confirm": "Effacer les accès et redémarrer ?",
-      "wiped": "Seront effacés :",
-      "wiped_pw": "les mots de passe de la page et OTA ;",
-      "wiped_wifi": "le réseau Wi-Fi enregistré ;",
-      "wiped_key": "la clé de chiffrement : Home Assistant perd la liaison.",
-      "kept": "Restent :",
-      "kept_probes": "le rôle des sondes, la position et le fuseau : le plan de filtration et le hors gel continuent ;",
-      "kept_settings": "les réglages (filtration, hors gel, compteur d'eau, mises à jour) et l'historique gardé ici (7 derniers jours, remplissage) ;",
-      "kept_fw": "le firmware.",
-      "kept_fw_v": "le firmware ({version}).",
-      "after": "Le contrôleur redémarre sur son point d'accès « {ssid} », ouvert : connectez-y un téléphone et ouvrez http://192.168.4.1. L'installation ne redemande que ce qui est effacé : un mot de passe, le Wi-Fi, puis Home Assistant.",
-      "yes": "Effacer et redémarrer",
-      "toast": "Réinitialisation : le contrôleur efface ses accès et redémarre…"
+      "page": "Mot de passe de la page"
     },
     "wz1": {
       "after_reset": "Ce contrôleur a été réinitialisé. Il a gardé le rôle de ses sondes, sa position et son fuseau : le plan de filtration et le hors gel continuent. Il lui faut de nouveau {needs}.",

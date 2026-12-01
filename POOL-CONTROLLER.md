@@ -118,49 +118,6 @@ These GPIOs are the published firmware's: the install page installs them
 as they are. Other pins mean building it yourself (README, Development
 builds).
 
-### ESP32-S3 board (in progress)
-
-The touch-panel build (`pool-controller-s3.yaml`, plan:
-[docs/plans/s3-panel.md](docs/plans/s3-panel.md)) runs on an
-ESP32-S3-DevKitC-1 N16R8 clone with an IPEX antenna connector: 16 MB
-flash, 8 MB octal PSRAM. The display's wiring is under
-[Local touch panel](#local-touch-panel).
-
-| Signal | S3 GPIO | WROOM |
-|---|---|---|
-| Relays V1 / V2 / V3 / Run | 4 / 5 / 6 / 7 | 26 / 25 / 14 / 27 |
-| OneWire probes | 15 | 4 |
-| Water meter | 16 | 33 |
-| Auto button | 17 | — |
-| Display and touch | 1, 2, 8–12, 14, 18, 21 | — |
-
-The WROOM's pins don't carry over: 33 is an octal-PSRAM pin on the S3.
-Never wire 0, 3, 45, 46 (boot straps), 19, 20 (USB), 26–37 (flash and
-PSRAM) or 43, 44 (the serial log). Spare: 13, 39–42, 47.
-
-- **Antenna:** fit the pigtail and an external dipole, and never run the
-  board without it. On some modules the IPEX connector is the only antenna
-  (a shield covers the whole module, no printed antenna); on others it sits
-  behind a 0 Ω select resistor next to a printed antenna, to move with a
-  solder blob.
-- **Relays:** the same 8-channel board, wired to the pump as above
-  (`COM`/`NO`, the JD-VCC jumper in place); only its inputs move: IN1–IN4
-  to GPIO 4, 5, 6 and 7, its VCC to the 5 V supply and its GND to the
-  board's. GPIO 4–7 are no boot straps and float until the firmware drives
-  them, so the active-low inputs stay off and the relays open while the S3
-  starts or is flashed.
-- **Probes:** the same three DS18B20 on one daisy-chained bus, data to
-  GPIO15 with the ~4.7 kΩ pull-up to 3.3 V. Press Rescan Probes and give
-  each its role, as on the WROOM.
-- **Auto button:** a momentary switch between GPIO17 and GND (internal
-  pull-up, debounced). A press puts Manual Override back to `Auto`, logged
-  under the `panel` tag. It's in the board's hardware block, not the panel,
-  so it works with the screen asleep, or with the touch controller
-  unplugged or dead.
-- **Flashing over USB:** the first flash may need BOOT held while pressing
-  RST. After a flash, esptool's reset can leave the board in download
-  mode: press RST once.
-
 ### Relay sequencing
 
 Every speed change goes through a break-before-make sequence
@@ -244,9 +201,9 @@ version can trail the card's.
   check finds, it installs.
 - **On request.** « Check » (« Vérifier ») (Check for Update) looks now, but never
   installs by itself, Auto Update or not; « Install » (« Installer ») then installs: on
-  the controller's page (« Controller settings » (« Réglages contrôleur ») › Firmware), in Home Assistant
+  the controller's page (« Controller settings » › « General » › Firmware (« Réglages contrôleur » › « Général »)), in Home Assistant
   (Settings › Updates, the **Firmware** update entity) or in the pool card
-  (« Controller settings » (« Réglages contrôleur ») › Firmware). With `on_request` (« À la demande »)
+  (« Controller settings » › « General » › Firmware (« Réglages contrôleur » › « Général »)). With `on_request` (« À la demande »)
   nothing is checked on a schedule.
 - **The gate.** Every install, Home Assistant's included, waits while a
   Manual Override or a fill runs (a reboot would end the override, and lose
@@ -264,7 +221,9 @@ version can trail the card's.
   the next scheduled check.
 - The install downloads in one go and reboots: the page and Home Assistant
   lose the controller for a minute or so, and the pump keeps its plan
-  through the reboot.
+  through the reboot. The page and the pool card follow it step by step under
+  « Update » (« Mise à jour »): requested (and what it waits for), the download with its
+  percentage, the restart, then « Installed » (« Installée »).
 
 Not gated: `make ota` from a checkout, a developer's own call (README,
 Development builds). A controller running such a build should have Auto
@@ -272,8 +231,9 @@ Update off, or the next release replaces it.
 
 ## Factory reset
 
-« Controller settings » (« Réglages contrôleur ») › « Reset » (« Réinitialiser ») on the controller's page (or the **Factory
-Reset** button), after a confirmation. A selective erase, not ESPHome's:
+« Controller settings » › « System » › « Reset » (« Réglages contrôleur » › « Système » › « Réinitialiser ») on the controller's
+page or in the pool card (or the **Factory Reset** button), after a confirmation that lists what is erased and
+what is kept. A selective erase, not ESPHome's:
 
 - **erased**: the page and OTA passwords, the saved Wi-Fi, the API key
   (Home Assistant loses the link);
@@ -283,7 +243,8 @@ Reset** button), after a confirmation. A selective erase, not ESPHome's:
 
 It reboots into setup mode on its open hotspot `pool-controller`: join it
 and open http://192.168.4.1, where the wizard asks only for what was
-erased (a page password, the Wi-Fi, then Home Assistant). To start from a
+erased (a page password, the Wi-Fi, then Home Assistant); a page that still reaches the controller opens the wizard
+by itself. To start from a
 blank board instead, install it again from the install page, which erases
 everything.
 
@@ -296,30 +257,6 @@ timezone, probe roles), and it comes back set up and still paired with
 Home Assistant, with nothing to do on the page. Then it updates like any
 other. See the README.
 
-## Moving to a new board
-
-A replacement board (a spare, or the ESP32-S3 with its touch panel) starts
-with none of the old one's settings and history. Everything a person reads
-on the old one can be written to the new one, while both are on the
-network, the old one only read:
-
-- the settings, through their own entities, then **Apply Filtration
-  Config**;
-- the fill water, through **Fill Water Import** (one line of Fill Water
-  Days, one of Fill Water Months);
-- the 7-day history and today's running values, through **History
-  Import**, in this order: `daily:` (Daily History), then `plan:`,
-  `outdoor:` and `pad:` (Daily Plan, Outdoor and Equipment Pad History),
-  then `today:`. Each line is the old controller's string after its tag,
-  and the new one then shows the same strings.
-
-Passwords, the API key and Wi-Fi are write-only and set again by the
-setup wizard. `make transfer` does all of it in that order, then reads
-everything back and fails on any difference; see the README's « Moving a
-controller to a new board ». A probe role moves only once its probe is on
-the new board's bus (Rescan Probes): until the probes are moved, pick them
-on the new board's page afterwards.
-
 ## Location & clock
 
 The autonomous filtration schedule needs today's sunrise/sunset and true
@@ -328,7 +265,10 @@ settings of the controller (see [Controller settings](#controller-settings)),
 never compiled in: together they reveal the pool's approximate location.
 
 - **Latitude / Longitude** — decimal degrees, rounded to 0.01° (about 1 km),
-  given to ESPHome's `sun:` component for today's sunrise/sunset.
+  given to ESPHome's `sun:` component for today's sunrise/sunset. Typed on the
+  controller's page, in its setup wizard or in the pool card (« Controller settings » › « General » › Position
+  (« Réglages contrôleur » › « Général »)), with today's sunrise and sunset as a check; the card can also take
+  Home Assistant's own.
 - **Timezone** — a POSIX TZ string (`CET-1CEST,M3.5.0,M10.5.0/3`), applied
   to the clock at boot and when it changes; the page and the pool card
   convert the IANA zone (Europe/Paris) and also store it as **Timezone
@@ -356,7 +296,7 @@ network) and kept in its NVS, which a firmware update never touches.
   reboot, and logs out every browser; the page that set it logs back in
   with it.
 - **Logout All Devices** — ends every login session: each browser,
-  this one included, gets the login screen. On the page: « Controller settings » (« Réglages contrôleur ») › « Access » (« Accès ») › « Log out all devices » (« Déconnecter tous les appareils »).
+  this one included, gets the login screen. On the page: « Controller settings » › « Security » › « Access » (« Réglages contrôleur » › « Sécurité » › « Accès ») › « Log out every device » (« Déconnecter tous les appareils »).
 - **OTA Password** — guards plaintext firmware uploads (`make ota`). A
   random one is made at first boot, so OTA is never open; set your own to
   upload from a checkout.
@@ -390,8 +330,8 @@ network) and kept in its NVS, which a firmware update never touches.
   calibrate. Set it with a slider on the controller's
   page, in « Controller settings » › « Probes » (« Réglages contrôleur » ›
   « Sondes »), under each probe that has a role, with − / + by a tenth; in the
-  card's « Settings » › « Probes » (« Réglages » › « Sondes ») under each
-  reading, or on Home Assistant's device page.
+  pool card's « Controller settings » › « Probes » (« Réglages contrôleur » › « Sondes ») the same way,
+  or on Home Assistant's device page.
 - **Factory Reset** — forgets the page and OTA passwords, the page's login
   sessions, the API key and the saved Wi-Fi, keeps everything else (probe roles and offsets, position, timezone,
   filtration and freeze settings, history), and reboots into setup mode on
@@ -409,7 +349,7 @@ network) and kept in its NVS, which a firmware update never touches.
   [fill-meter.yaml](fill-meter.yaml)) — whether the fill-line water meter
   is there (on by default), how long a fill may run before the alarm (60
   min by default, `0` = never), and its pulse test. On the controller's
-  page in « Controller settings » (« Réglages contrôleur ») › « Water meter » (« Compteur d'eau »), in Home Assistant under the
+  page and in the pool card in « Controller settings » › « Probes » › « Water meter » (« Réglages contrôleur » › « Sondes » › « Compteur d'eau »), in Home Assistant also under the
   device's Configuration. See [Fill meter](#fill-meter).
 
 Page Password, OTA Password and API Key are write-only: the controller never
@@ -622,31 +562,6 @@ Re-evaluated every 30 seconds, highest priority wins:
      yesterday, `refused:no_clock`); the log says it in English. Before
      1.11.0 it was French (`importé : 30 jours`).
      A 30-day line is at most 191 characters, within a text entity's 255.
-   - **History Import** (config, write-only, not on the device's page)
-     fills the 7-day record and today's running values from another
-     controller's, when a board is replaced (see [Moving to a new
-     board](#moving-to-a-new-board)). It takes one line: a tag, then the
-     other controller's own string —
-     - `daily:` + Daily History: the record's days, hours and water
-       min/max. Refused when the record already holds a newer day;
-     - `plan:` + Daily Plan History, `outdoor:` + Daily Outdoor History,
-       `pad:` + Daily Equipment Pad History: for days already in the record
-       (import `daily:` first). Each is that series' whole truth: a day the
-       line leaves out becomes unknown;
-     - `today:2026-11-26 filtration=192 water=25.1/26.0 outdoor=-2.0/8.5
-       fill=40` (Filtration Hours Today in minutes, the Min/Max Today pairs,
-       Fill Water Today; optional `pad=`; `-` for unknown), only when the
-       date is the controller's today.
-
-     Hours read back to within a minute (the sensors print hundredths of an
-     hour), temperatures exactly. Anything off refuses the whole line, which
-     then changes nothing. Its state is a code: `imported:daily:7`,
-     `imported:plan:7`, `imported:outdoor:7`, `imported:pad:7`,
-     `imported:today`, else why it was refused (`refused:format`,
-     `refused:tag`, `refused:date` — also a day not in the record —,
-     `refused:value`, `refused:too_many`, `refused:future`,
-     `refused:record_ahead`, `refused:not_today`, `refused:no_clock`); the
-     log says it in English.
    - **Firmware Version** (diagnostic) is the commit of this repo the
      firmware was compiled from, as `git describe --tags --always --dirty`
      says it: `v1.3.0`, `v1.3.0-4-g1a2b3c4` (4 commits after that tag),
@@ -658,7 +573,7 @@ Re-evaluated every 30 seconds, highest priority wins:
    - **Uptime** (diagnostic, seconds since the last restart) and **Chip
      Temperature** (diagnostic, the ESP32's die temperature, every 60 s)
      show under Firmware, on the controller's page and in the card's
-     « Controller settings » (« Réglages contrôleur »), with the time of the
+     « Controller settings » › « General » (« Réglages contrôleur » › « Général »), with the time of the
      last restart. Chip Temperature is the chip's own undocumented sensor:
      a few degrees off, and on some ESP32 revisions it reads nothing at all
      (the entity stays `unknown`; the UIs say « No reading » (« Aucune
@@ -1002,7 +917,7 @@ How the login works ([components/page_login](components/page_login),
     in use stays logged in;
   - they survive a reboot or a firmware update, so nobody is logged out by
     Auto Update.
-- **Logging out:** « Log out » (« Se déconnecter ») (« Controller settings » (« Réglages contrôleur ») › « Access » (« Accès »)) ends
+- **Logging out:** « Log out » (« Se déconnecter ») (« Controller settings » › « Security » › « Access » (« Réglages contrôleur » › « Sécurité » › « Accès »)) ends
   this browser's session. Logout All Devices, a new Page Password or
   Factory Reset end them all.
 - **Brute force:** after 5 wrong passwords in a row, the controller refuses
@@ -1022,10 +937,11 @@ card's own:
 |---|---|
 | **Control** (« Contrôle », `#controle`) | The pool card's panel (pump state, today's plan timeline, the pool's temperature over the last 7 days, Auto/Manual (« Auto » / « Manuel »), forced speed and duration, and the long-fill alarm's banner with « Acknowledge » (« Acquitter »)), and « Filling » (« Remplissage »): the fill water from the device's own record (Fill Water Today, Days, Months): today, this month, the flow, litres by day over 30 days or by month over 12 (the pool card's water variant). With Fill Meter off, no « Filling » (« Remplissage »): Filtration takes the width |
 | **Settings** (« Réglages », `#reglages`) | Today's plan in detail, the device's sensors, « Filtration and freeze protection » (« Filtration et hors gel »): the filtration settings with their Apply gate, boost pulses and freeze-protection threshold (the pool card's settings variant, as in Home Assistant), the last 7 days (Daily History) |
-| **Controller settings** (« Réglages contrôleur », `#reglages-controleur`) | Wi-Fi: the connection and its statistics, joining another network (see "Wi-Fi and the fallback hotspot" below). Position, « Probes » (« Sondes »), « Water meter » (« Compteur d'eau ») (Fill Meter « Yes » (« Oui ») | « No » (« Non »); while on, the pulse test « Test » (« Tester ») with Fill Meter Status, the last pulse, « Alarm after » (« Alarme après ») in minutes, 0 = never; see [Fill meter](#fill-meter)). « Screen » (« Écran »), only on a controller with the touch panel (the ESP32-S3 build, [docs/plans/s3-panel.md](docs/plans/s3-panel.md)): Panel Language shown as each language's name (English, Français, Español), « Screen theme » (« Thème de l'écran », Panel Theme: « Dark » | « Light » (« Sombre » | « Clair »)), « Screen off after » (« Mise en veille après », Panel Sleep After, 15 s to 10 min) and « Touches ignored while asleep » (« Touchers ignorés en veille », Panel Ignored Touches: a count that keeps rising points to condensation). Finishing the setup wizard sets Panel Language to the page's language. Firmware: the version it runs, ESPHome's, its updates (« Check » (« Vérifier »), « Install » (« Installer »), Auto Update, the check interval, Update Status, « Cancel the request » (« Annuler la demande »); see [Updates](#updates)), then « Running for » (« En marche depuis ») with the last restart, and the « Microcontroller temperature » (« Température du microcontrôleur »). « Access » (« Accès ») (page and OTA passwords), Home Assistant, « Reset » (« Réinitialiser ») (see [Controller settings](#controller-settings)). Its live log (« Log » (« Journal »)). |
+| **Controller settings** (« Réglages contrôleur », `#reglages-controleur`) | Four sub-tabs (`#reglages-controleur/general`, `/sondes`, `/securite`, `/systeme`), two columns on a wide screen; one whose sections the firmware doesn't have is not shown. Firmware, Position, the probes, the water meter, the passwords, « Restart » (« Redémarrer ») and « Reset » (« Réinitialiser ») are the pool card's own sections (its `controller` variant), the same rows and controls as in Home Assistant's card. « General » (« Général »): Firmware (the version it runs, ESPHome's, its updates: « Check » (« Vérifier »), « Install » (« Installer »), Auto Update, the check interval, Update Status, « Cancel the request » (« Annuler la demande »), an install step by step; see [Updates](#updates); then « Running for » (« En marche depuis ») with the last restart, and the « Microcontroller temperature » (« Température du microcontrôleur »)) beside Position (latitude and longitude typed, the time zone from a list or as a POSIX string, today's sunrise and sunset as a check, « Save » (« Enregistrer »)), and under it « Screen » (« Écran »), only on a controller with the touch panel (the ESP32-S3 build, [docs/plans/s3-panel.md](docs/plans/s3-panel.md)): « Screen language » (« Langue de l'écran », Panel Language, each language by its own name: English, Français, Español), « Screen theme » (« Thème de l'écran », Panel Theme: « Dark » | « Light » (« Sombre » | « Clair »)), « Screen off after » (« Mise en veille après », Panel Sleep After, 15 s to 10 min) and « Touches ignored while asleep » (« Touchers ignorés en veille », Panel Ignored Touches: a count that keeps rising points to condensation). Finishing the setup wizard sets Panel Language to the page's language. « Probes » (« Sondes »): each probe, its role and its offset (a slider with − / +), beside « Water meter » (« Compteur d'eau ») (Fill Meter on or off; while on, the pulse test « Test » (« Tester ») with Fill Meter Status, the last pulse, « Alarm after » (« Alarme après ») in minutes, 0 = never; see [Fill meter](#fill-meter)). « Security » (« Sécurité »): Home Assistant (the encryption key, this page's own) beside « Access » (« Accès ») (the page and OTA passwords, each typed twice, « Log out every device » (« Déconnecter tous les appareils ») and « Log out of this browser » (« Se déconnecter de ce navigateur »)). « System » (« Système »): Wi-Fi (the connection and its statistics, joining another network; see "Wi-Fi and the fallback hotspot" below) beside its live log (« Log » (« Journal »)), « Restart » (« Redémarrer ») and « Reset » (« Réinitialiser ») (see [Controller settings](#controller-settings)). |
 
-The tabs' old addresses still land: `#avance` on Settings (Réglages), `#controleur` and
-`#wifi` on Controller settings (Réglages contrôleur), `#remplissage` on Control (Contrôle) at its Filling (Remplissage).
+The tabs' old addresses still land: `#avance` on Settings (Réglages), `#controleur` on Controller settings
+(Réglages contrôleur), `#wifi` on Controller settings › System (Réglages contrôleur › Système), `#remplissage` on Control
+(Contrôle) at its Filling (Remplissage).
 
 The `sorting_groups:` under `web_server:` (Pump, Today's Plan, Filtration
 Settings, Sensors, Wi-Fi) and each entity's `web_server: {sorting_group_id,
@@ -1099,103 +1015,6 @@ From [wifi-setup.yaml](wifi-setup.yaml), a package of the firmware:
   15 min without Wi-Fi, unless someone is connected to the hotspot.
 - Diagnostic entities, in HA too: WiFi Mode, Signal, SSID, BSSID, IP and
   MAC Address, Networks Nearby, Disconnects, Hotspot Clients, Clock Source.
-
-## Local touch panel
-
-The ESP32-S3 build (`pool-controller-s3.yaml`, in progress:
-[docs/plans/s3-panel.md](docs/plans/s3-panel.md)) has a 3.5″ touchscreen
-on the box, so the pump can be read and driven there without a phone. It
-writes the same entities the page and Home Assistant write, so freeze
-protection, the override's timeout and the relays' sequencing apply as
-they do from anywhere else. Its texts follow **Panel Language** (English,
-French or Spanish), and its colours **Panel Theme** (dark or light).
-
-**The home screen:**
-- The status bar: the time, then a badge when freeze protection is
-  forcing Low (« Freeze protection », « Hors-gel »), when a fill has run
-  too long (« Fill running too long », « Remplissage trop long ») and when
-  the controller has no Wi-Fi (« No Wi-Fi », « Pas de Wi-Fi »). Tap it for
-  **Status**.
-- The mode card: in Auto, the speed now and the plan's next change
-  (« Medium until 16:00 », « Moyenne jusqu'à 16:00 »); in manual, the speed
-  and the time left (« High · 1 h 12 min left · Auto at 15:32 »), or « no
-  time limit ».
-- Five tiles: Water, Equipment pad, Outdoor, Fill today, Fill this month
-  (this month's closed days plus today, as Fill Water Months counts them).
-  The fill tiles are hidden while Fill Meter is off. A probe with no
-  reading shows « — ».
-
-**Change** (« Changer ») opens the pump-mode sheet, on the current mode and
-the current Manual Override Timeout:
-1. Pick Auto, Off, Low, Medium or High (« Auto », « Arrêt », « Basse »,
-   « Moyenne », « Haute »).
-2. For a speed or Off, pick how long, « For » (« Pendant »): 30 min, 1 h,
-   2 h or Never (« Jamais »). The hint under it says what happens: back to
-   Auto at what time, or with Never, that a restart returns to Auto (and,
-   for Off, that freeze protection still starts the pump).
-3. **Apply** (« Appliquer ») writes Manual Override Timeout, then Manual
-   Override (Auto writes Manual Override only), and logs both under the
-   `panel` tag. **Cancel** (« Annuler ») writes nothing.
-
-**Status** (« État »): the Wi-Fi network and signal, the IP address with a
-QR code of the controller's page (scan it to open the page on a phone), the
-firmware version, how long it has been running, Update Status and Setup
-State. **Back** (« Retour ») returns home.
-
-**Sleep and the Auto button.**
-- After **Panel Sleep After** (default 60 s, 15–600 s) with no touch, the
-  backlight goes off and the panel pauses. A sheet left open is discarded:
-  nothing is written.
-- A touch on a sleeping screen only wakes it: it never presses what is under
-  the finger. Each one counts in **Panel Ignored Touches**; five within
-  10 minutes log a warning, since condensation on the glass shows as
-  touches nobody made.
-- The **Auto button** beside the screen sets Auto at any time, whatever the
-  screen does (asleep, fogged, unplugged): it is wired to the board, not to
-  the touch controller. It also wakes the screen and discards an open
-  sheet.
-
-**Its entities** (the S3 build only):
-
-| Entity | Type | What |
-|---|---|---|
-| Panel Language | select (config) | `en`, `fr` or `es`; a change relabels the panel at once. The setup wizard sets it to the page's language; after that it is set on its own, in « Controller settings › Screen » (« Réglages contrôleur › Écran »): the page's own language switch doesn't change it |
-| Panel Theme | select (config) | `dark` (the default) or `light`; a change recolours the panel at once. Set it from Home Assistant, or in « Controller settings › Screen » (« Réglages contrôleur › Écran »), shown as « Dark » / « Light » (« Sombre » / « Clair ») |
-| Panel Sleep After | number (config) | Seconds with no touch before the screen sleeps, 15–600, default 60 |
-| Panel Ignored Touches | sensor (diagnostic) | Touches that only woke the screen, since boot |
-
-**Wiring the screen** (a 3.5″ SPI display, ST7796U with an FT6336U touch
-controller, Elecrow DLS30035B1 or its clones; 14-pin header, numbered from
-VCC):
-
-| Display pin | ESP32-S3 | Note |
-|---|---|---|
-| 1 VCC | 5Vin | The module runs on 5 V and converts its own levels |
-| 2 GND | GND | |
-| 3 LCD_CS | GPIO10 | |
-| 4 LCD_RST | GPIO8 | |
-| 5 LCD_RS (DC) | GPIO9 | |
-| 6 SDI (MOSI) | GPIO11 | |
-| 7 SCK | GPIO12 | SPI at 80 MHz |
-| 8 LED | GPIO14 | Backlight, PWM |
-| 9 SDO (MISO) | — | Unconnected: nothing is read back |
-| 10 CTP_SCL | GPIO2 | |
-| 11 CTP_RST | GPIO18 | |
-| 12 CTP_SDA | GPIO1 | |
-| 13 CTP_INT | GPIO21 | |
-| 14 SD_CS | 3V3 | Keeps the micro-SD slot (unused) off the bus |
-
-- **Power:** on the DevKitC-style S3 boards, a diode separates the USB's
-  5 V from the 5Vin pin. Powered by the 5 V supply on 5Vin, the board and
-  the screen both run. On USB alone (a bench), 5Vin stays dead and the
-  screen dark, unless the board's IN-OUT pads are bridged; with that bridge,
-  never connect the 5 V supply and USB at the same time.
-- **Orientation:** landscape, with the header on the left seen from the
-  front. The boot log's `FT6336U touch driver failed to start` is harmless:
-  the driver asks the chip too early after its reset, and touch works.
-- **If touch doesn't answer:** `tools/spike/s3-touch.yaml` scans the touch
-  bus and counts the INT pulses. Pulses when you touch but nothing on the
-  bus means an SDA or SCL wire is bad, not the controller.
 
 ## Changing the freeze-protection threshold
 
@@ -1286,8 +1105,8 @@ was counting keeps counting after the update). Off:
 - the entities stay (ESPHome can't remove them at run time): the pool card
   and the controller's page hide « Filling » (« Remplissage ») instead.
 
-On the controller's page it is in « Controller settings » (« Réglages contrôleur ») › « Water meter » (« Compteur d'eau »); in
-Home Assistant under the device's Configuration (not in the pool card).
+On the controller's page and in the pool card it is in « Controller settings » › « Probes » › « Water meter » (« Réglages contrôleur » › « Sondes » › « Compteur d'eau »);
+in Home Assistant also under the device's Configuration.
 
 **Detecting the meter.** It is a dry contact with a pull-up, so it has no
 address, and it reads the same unplugged or idle: only a pulse proves it is
