@@ -253,16 +253,17 @@ you set `local: true` back).
   They come from `local-panel.yaml`. `make mock-ui-check` checks the
   layout with them too, and `pool-controller-s3.yaml` (the mock follows
   packages included by packages).
-- **The last hour of logs** of the ESP32-S3 build (`components/log_history`):
+- **The last 24 hours of logs** of the ESP32-S3 build (`components/log_history`):
   `MOCK_LOG_HISTORY=1 make mock-webui` (`--log-history`), or
   `make mock-webui CONFIG=pool-controller-s3.yaml` (its `log_history:` block
-  turns it on), serves `GET /log/history[?after=N]` with about a minute of
-  lines from before the mock started and then every line it logs, so the log
-  card in « Controller settings » shows them in front of the live ones, with
-  its « earlier / live » divider and the note that the controller keeps the
-  last hour until it restarts. `curl -X POST localhost:8080/__mock/reboot`
-  starts the history afresh. Without it (the default, as on the WROOM) the
-  route is a 404 and the log is live only, as before.
+  turns it on), serves `GET /log/history[?after=N]` with two boots to start
+  with (the older one ended by a power cut) and then every line the mock logs,
+  so the log card in « Controller settings » shows them in front of the live
+  ones, with its « Controller restarted » and « earlier / live » dividers and
+  the note that the controller keeps the last 24 hours, restarts included.
+  `curl -X POST localhost:8080/__mock/reboot` starts a new boot (the history
+  goes on). Without it (the default, as on the WROOM) the route is a 404 and
+  the log is live only, as before.
 - An entity the simulation doesn't know (e.g. one you just added) still
   shows up, with a static value. `make mock-ui-check` marks it
   `[static: not simulated]`. Add it to the `N` map in `mock_server.py` to make
