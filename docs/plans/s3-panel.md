@@ -245,6 +245,16 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
   - The S3 keeps the messages it logs (at the logger's level, INFO) for one hour, in a ring buffer in PSRAM capped at 512 KB, and the controller's page shows them when it opens, before the live log.
   - In RAM: a restart or a power cut loses them, and the page says so. Flash would wear for a convenience.
   - The WROOM has no PSRAM and too little heap for an hour: it keeps the live log only, and its page stays as it is.
+  - Settled while building S16 (2026-12-01):
+    - **A line the page holds twice is told by its uptime and its text.** web_server sends each live `log` event with `millis()` as its event id, so the history stores the same number as `up` (a uint32, as `millis()`), and the page matches `(up, line)` (±2 ms: the two read the clock one after the other), each copy used once, so a repeated message keeps its repeats.
+    - **`seq` starts at a random base each boot (below 2^30), and an `after` above the newest seq returns everything.** A page that reconnects to a restarted controller holds a seq of the last boot: with a base per boot it gets the whole new history, not a wrong slice, and needs no clock or uptime to notice the restart.
+    - **GET /log/history has its own route class in page_login (`Route::HISTORY`)**: gated like every route, but not an activity, so a page that fetches it by itself on each connect doesn't keep a session alive past its idle limit (as `/events`).
+    - **No PSRAM at boot: the component logs an error and stays off** (no fallback to internal RAM, which would starve the controller): the endpoint is a 404, and the page behaves as on a firmware without it. The config refuses to build without `psram:`.
+    - **The component sets up after page_login's gate and before web_server starts listening** (priority `WIFI - 0.5`), so its handler comes after the gate and is added before the server runs. The lines logged earlier in the boot are not kept.
+    - **The page keeps 6000 lines when a history exists** (500 as before without): about an hour of INFO lines.
+    - **The divider reads « Earlier above, live below »** (« Avant au-dessus, en direct en dessous », « Antes arriba, en directo abajo »): a bare « Earlier » before the live lines would read as labelling them.
+    - **Lines logged before the clock was set** have `utc` null; the page dates them from the nearest line that has one, by their uptimes (and, on a controller whose clock was never set, from its uptime now).
+    - **The mock serves it when its config has a `log_history:` block** (so `CONFIG=pool-controller-s3.yaml`), or with `--log-history` (`MOCK_LOG_HISTORY=1`); the WROOM's config answers 404.
 - **Forgetting the Home Assistant key while Home Assistant is connected** was asked at the same time. It concerns every build, so it ships on main (1.21.0) and reaches this branch with main.
 
 ## Open questions (each settled in its WP, then moved to Decisions)
@@ -396,8 +406,9 @@ Each line is tagged, because Daily History and Daily Plan History share a format
 
 **The log history (S16, S3 build)**
 - `components/log_history/`, a `log_history:` block in `pool-controller-s3.yaml` only: every message the logger prints (its level, INFO), with its uptime in ms and, once the clock is set, its UTC time.
-- Kept for 1 h, in PSRAM, at most 512 KB: the oldest messages go first when either limit is reached.
-- `GET /log/history` on the controller's web server, behind the page's login like `/events` (open in setup mode, like the rest of the page). It answers the lines oldest first, streamed in chunks (no copy of the whole buffer in internal RAM), as JSON lines: `{"seq":N,"up":<ms>,"utc":<s or null>,"lvl":<0–7>,"line":"<the line as the live log sends it>"}`. `?after=N` returns only the newer ones.
+- Kept for 1 h, in PSRAM, at most 512 KB: the oldest messages go first when either limit is reached. Config: `log_history: {max_age: 1h, max_size: 512kB}` (these are the defaults; 1 min–24 h, 16 kB–4 MB). A line is cut at 512 bytes, as the live log's.
+- `seq` counts up by 1 from a base each boot picks at random; `?after=N` with an N above the newest seq is another boot's and answers everything. `up` is a uint32 (`millis()`, which the live `log` event also carries as its event id), `lvl` the logger's level (1 error … 7 very verbose).
+- `GET /log/history` (page_login: its own route class, gated, not an activity) on the controller's web server, behind the page's login like `/events` (open in setup mode, like the rest of the page). It answers the lines oldest first, streamed in chunks (no copy of the whole buffer in internal RAM), as JSON lines: `{"seq":N,"up":<ms>,"utc":<s or null>,"lvl":<0–7>,"line":"<the line as the live log sends it>"}`. `?after=N` returns only the newer ones.
 - A firmware without it answers 404: the page shows the live log only, as before.
 - The page fetches it once the event stream is open, puts its lines before the live ones, drops the live lines it already holds, and stamps each with the controller's time in the page's locale (`fmt`).
 
@@ -818,13 +829,13 @@ S14, S15 and S16 need no new wiring: each is checked in the preview or the mock,
 - [ ] **Docs:** POOL-CONTROLLER.md « Local touch panel » and « Local web UI », the card's header comment, `local-panel.yaml`'s header.
 
 #### S16: the last hour of logs
-- [ ] `components/log_history/` (contract): the ring buffer in a header with no ESPHome dependency, tested in `tools/tests/log_history_test.cpp` (added to `FIRMWARE_TESTS`): age and size limits, `after=`, ordering, a message longer than the buffer. The component: the logger listener, the PSRAM allocation, `GET /log/history` streamed in chunks behind `page_login`.
-- [ ] `pool-controller-s3.yaml` adds `log_history:`; the WROOM's config is unchanged (A2).
-- [ ] The page (`app.js`, `esphome-hass.js`): fetches the history once the stream opens and again after a reconnect (`?after=` the last one held), merges without duplicates, stamps each line with the controller's time, a « Earlier » divider before the live lines; « Clear » clears the view only. A note under the log while the history exists: the controller keeps the last hour until it restarts. Keys in `webui/i18n-page/{en,fr,es}.json`; `webui/test/` covers the merge.
-- [ ] The mock serves `/log/history` (a minute of lines) and, with its WROOM flag, 404s.
-- [ ] Bench: A19.
+- [x] `components/log_history/` (contract): the ring buffer in a header with no ESPHome dependency, tested in `tools/tests/log_history_test.cpp` (added to `FIRMWARE_TESTS`): age and size limits, `after=`, ordering, a message longer than the buffer. The component: the logger listener, the PSRAM allocation, `GET /log/history` streamed in chunks behind `page_login`.
+- [x] `pool-controller-s3.yaml` adds `log_history:`; the WROOM's config is unchanged (A2).
+- [x] The page (`app.js`, `esphome-hass.js`): fetches the history once the stream opens and again after a reconnect (`?after=` the last one held), merges without duplicates, stamps each line with the controller's time, a « Earlier » divider before the live lines; « Clear » clears the view only. A note under the log while the history exists: the controller keeps the last hour until it restarts. Keys in `webui/i18n-page/{en,fr,es}.json`; `webui/test/` covers the merge.
+- [x] The mock serves `/log/history` (a minute of lines) and, with its WROOM flag, 404s.
+- [ ] Bench: A19. Built and checked off the board (2026-12-01): `make firmware-test` (the ring: age, size, `after=`, chunks, a message bigger than the buffer, a model check through many wraps), `make webui-test` (parse, stamp, merge), the mock at 390 px in en, fr and es (history, divider, note; WROOM config = 404, log unchanged; a reboot refetches without duplicates), `make build-s3` (flash +3.8 kB, static RAM +48 B, 512 kB PSRAM at run time) and the WROOM's config byte for byte the same. What only the bench can show: PSRAM really allocated and filled, the stream under load on the board, the time stamps against the SNTP clock, the 401 without a session.
 - [ ] Done when A19 holds.
-- [ ] **Docs:** POOL-CONTROLLER.md « Local web UI », README's mock flags if any are added, the component's header.
+- [x] **Docs:** POOL-CONTROLLER.md « Local web UI », README's mock flags if any are added, the component's header.
 
 ### Release
 
