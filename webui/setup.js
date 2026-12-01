@@ -232,7 +232,10 @@ export function mountSetup({ hass, E, ui }) {
     if (!wz.open) toast(t("setup.ha.key_generated"));
     return true;
   }
-  /** « Ajouter à Home Assistant »: the controller forgets its key, and Home Assistant sets one when it adds it. */
+  /**
+   * « Ajouter à Home Assistant » (not connected) or « Réinitialiser la clé » (connected): the controller forgets its key,
+   * and Home Assistant sets one when it adds it (again).
+   */
   async function forgetKey() {
     view.forget = false;
     if (!(await keyChange(() => hass.press(E.forgetKey), false, "setup.ha.forget_failed"))) return;
@@ -255,12 +258,13 @@ export function mountSetup({ hass, E, ui }) {
       : keyOrigin === "generated" ? [t("setup.ha.state_unused"), "", t("setup.ha.state_unused_sub")]
       : [t("setup.ha.state_unlinked"), "warn", t("setup.ha.state_unlinked_sub")];
     let html = row("key-variant", t("setup.ha.key_row"), t("setup.ha.key_set"), by) + row("home-assistant", "Home Assistant", state, sub, cls);
-    if (!linked()) {
-      html += view.forget
-        ? `<div class="inl"><p class="hint">${t("setup.ha.forget_hint")}</p>
-          <div class="rowbtns"><button type="button" class="btn" data-act="ha-forget-no">${t("common.cancel")}</button><button type="button" class="btn fill" data-act="ha-forget-yes"${view.busy ? " disabled" : ""}>${t("setup.ha.forget")}</button></div></div>`
-        : `<div class="rowbtns">${lineBtn("ha-forget", "home-assistant", t("setup.ha.add"))}</div>`;
-    }
+    // Not connected: forgetting the key is how Home Assistant gets to add the controller. Connected: a reset (a new Home
+    // Assistant, a key that leaked), which cuts Home Assistant off until it adds the controller again: said first.
+    const on = linked();
+    html += view.forget
+      ? `<div class="inl"><p class="hint">${t(on ? "setup.ha.reset_hint" : "setup.ha.forget_hint")}</p>
+        <div class="rowbtns"><button type="button" class="btn" data-act="ha-forget-no">${t("common.cancel")}</button><button type="button" class="btn fill${on ? " danger" : ""}" data-act="ha-forget-yes"${view.busy ? " disabled" : ""}>${t("setup.ha.forget")}</button></div></div>`
+      : `<div class="rowbtns">${on ? lineBtn("ha-forget", "key-remove", t("setup.ha.reset")) : lineBtn("ha-forget", "home-assistant", t("setup.ha.add"))}</div>`;
     return html;
   }
   /** Réglages contrôleur › Home Assistant: the key, this page's own (Home Assistant's card only says whether it is set). */

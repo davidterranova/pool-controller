@@ -253,6 +253,8 @@
       "forget_hint": "The controller forgets its key and waits for Home Assistant, which will set one when adding it (Settings › Devices & services). Until then, any device on the network can talk to it: do it right away.",
       "forget": "Forget the key",
       "add": "Add to Home Assistant",
+      "reset": "Reset the key",
+      "reset_hint": "The controller forgets its key, and Home Assistant loses the connection at once: the controller shows as unavailable there. To connect it again, delete the controller in Home Assistant (Settings › Devices & services › ESPHome), then add it again: Home Assistant sets a new key. Until then, any device on the network can talk to the controller: do it right away.",
       "key_set": "set",
       "key_unset": "not set"
     },

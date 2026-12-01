@@ -253,6 +253,8 @@
       "forget_hint": "Le contrôleur oublie sa clé et attend Home Assistant, qui en définira une en l'ajoutant (Paramètres › Appareils et services). D'ici là, n'importe quel appareil du réseau peut lui parler : faites-le dans la foulée.",
       "forget": "Oublier la clé",
       "add": "Ajouter à Home Assistant",
+      "reset": "Réinitialiser la clé",
+      "reset_hint": "Le contrôleur oublie sa clé : Home Assistant le perd aussitôt et l'affiche indisponible. Pour le reconnecter, supprimez le contrôleur dans Home Assistant (Paramètres › Appareils et services › ESPHome), puis ajoutez-le de nouveau : Home Assistant définit une nouvelle clé. D'ici là, n'importe quel appareil du réseau peut lui parler : faites-le tout de suite.",
       "key_set": "définie",
       "key_unset": "non définie"
     },

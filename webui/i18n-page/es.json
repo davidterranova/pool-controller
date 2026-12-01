@@ -253,6 +253,8 @@
       "forget_hint": "El controlador olvida su clave y espera a Home Assistant, que establecerá una al añadirlo (Ajustes › Dispositivos y servicios). Hasta entonces, cualquier dispositivo de la red puede comunicarse con él: hazlo de inmediato.",
       "forget": "Olvidar la clave",
       "add": "Añadir a Home Assistant",
+      "reset": "Restablecer la clave",
+      "reset_hint": "El controlador olvida su clave: Home Assistant lo pierde al instante y lo muestra como no disponible. Para volver a conectarlo, elimina el controlador en Home Assistant (Ajustes › Dispositivos y servicios › ESPHome) y vuelve a añadirlo: Home Assistant establecerá una clave nueva. Hasta entonces, cualquier dispositivo de la red puede comunicarse con él: hazlo de inmediato.",
       "key_set": "definida",
       "key_unset": "no definida"
     },
