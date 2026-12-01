@@ -79,6 +79,20 @@ psram:
   mode: octal
   speed: 80MHz
 
+# The last hour of logs, kept in PSRAM for the page to show when it opens
+# (components/log_history, docs/plans/s3-panel.md S16): the S3 build only, as
+# the WROOM has no PSRAM. Lost on a restart. Both limits are the defaults,
+# spelled out: the oldest line goes at 1 h or at 512 KB, whichever comes first.
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [log_history]
+
+log_history:
+  max_age: 1h
+  max_size: 512kB
+
 wifi:
   ap:
     # pool-controller.yaml's hotspot is « pool-controller »: the bench board's
