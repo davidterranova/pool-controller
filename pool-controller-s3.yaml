@@ -68,6 +68,9 @@ esp32:
   board: esp32-s3-devkitc-1
   variant: esp32s3
   flash_size: 16MB
+  # ESPHome's 16 MB table with 6 MB app slots and the log history's partition
+  # (partitions-s3.csv): written by a USB flash only, never by an OTA.
+  partitions: partitions-s3.csv
   framework:
     type: esp-idf
     advanced:
@@ -79,10 +82,11 @@ psram:
   mode: octal
   speed: 80MHz
 
-# The last hour of logs, kept in PSRAM for the page to show when it opens
-# (components/log_history, docs/plans/s3-panel.md S16): the S3 build only, as
-# the WROOM has no PSRAM. Lost on a restart. Both limits are the defaults,
-# spelled out: the oldest line goes at 1 h or at 512 KB, whichever comes first.
+# The last 24 h of logs, kept in the `loghist` flash partition (3.5 MB) for the
+# page to show when it opens, restarts and power cuts included
+# (components/log_history, docs/plans/s3-panel.md S16): the S3 build only; the
+# WROOM's flash and config are untouched. The default retention, spelled out:
+# the oldest line goes at 24 h or when the partition is full.
 external_components:
   - source:
       type: local
@@ -90,8 +94,7 @@ external_components:
     components: [log_history]
 
 log_history:
-  max_age: 1h
-  max_size: 512kB
+  max_age: 24h
 
 wifi:
   ap:
