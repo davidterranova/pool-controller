@@ -22,6 +22,7 @@ test("the HA card's icons are in the page's set (the page draws the card with it
   const card = read("home-assistant/piscine-card.js");
   const names = [
     ...card.matchAll(/_icon\("([a-z0-9-]+)"\)/g), // this._icon("download")
+    ...[...card.matchAll(/_icon\([^)"]*\?([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/"([a-z0-9-]+)"/g)]), // _icon(show ? "eye-off" : "eye")
     ...card.matchAll(/\bicon:\s*"([a-z0-9-]+)"/g), // { key, icon: "timer-check-outline" }
     ...card.matchAll(/\brow\("([a-z0-9-]+-[a-z0-9-]+|download|autorenew)",/g), // « Firmware »'s row(icon, label, …)
     ...card.matchAll(/\brow\("[a-zA-Z]+",\s*"([a-z0-9-]+)"/g), // « Position »'s row(key, icon, …)

@@ -119,47 +119,35 @@
       <!-- Général: the firmware, then the Position (on its right from 1000px, below it on a phone) -->
       <div class="cols controller" id="sub-general" data-subpanel="general" role="tabpanel" hidden>
         <div class="stack col">
-        <!-- Firmware: the version it runs, ESPHome's, and its updates (the controller's own update entity, updates.yaml) -->
-        <div class="stack">
+        <!-- Firmware: the version it runs, ESPHome's, its updates (updates.yaml), its uptime and chip temperature.
+             Here and below, each section is piscine-card's (variant: controller, app.js), as in Home Assistant's card. -->
+        <div class="stack" id="fwStack" hidden>
           <h2 class="heading" data-icon="chip"><span data-i18n="card.sec.firmware">Firmware</span></h2>
-          <div class="card">
-            <h2 data-icon="tag-outline"><span data-i18n="page.fw.version">Version</span></h2>
-            <div class="body"><div class="rows" id="fwRows"></div></div>
-          </div>
+          <div id="fwHost"></div>
         </div>
         </div>
         <div class="stack col">
-        <!-- Position: where the pool is, for the sun and the local time (setup.js, device-settings.yaml) -->
+        <!-- Position: where the pool is, for the sun and the local time (device-settings.yaml) -->
         <div class="stack" id="posStack" hidden>
           <h2 class="heading" data-icon="map-marker-outline"><span data-i18n="card.sec.position">Position</span></h2>
-          <div class="card">
-            <h2 data-icon="white-balance-sunny"><span data-i18n="page.pos.title">Sun and local time</span></h2>
-            <div class="body" id="posBody"></div>
-          </div>
+          <div id="posHost"></div>
         </div>
         </div>
       </div>
       <!-- Sondes: each temperature probe, then the water meter -->
       <div class="cols controller" id="sub-sondes" data-subpanel="sondes" role="tabpanel" hidden>
         <div class="stack col">
-        <!-- Sondes, then Position below (setup.js, device-settings.yaml): the wizard's steps 4 and 3, at hand -->
+        <!-- Sondes: each detected probe, its reading, its role and, once it has one, its offset (device-settings.yaml) -->
         <div class="stack" id="probeStack" hidden>
           <h2 class="heading" data-icon="thermometer-lines"><span data-i18n="card.sec.probes">Probes</span></h2>
-          <!-- Each detected probe: its reading, its role and, once it has one, its offset (setup.js, probesHTML) -->
-          <div class="card">
-            <h2 data-icon="thermometer"><span data-i18n="page.probes.title">Each probe's role and offset</span></h2>
-            <div class="body" id="probeBody"></div>
-          </div>
+          <div id="probeHost"></div>
         </div>
         </div>
         <div class="stack col">
-        <!-- Compteur d'eau (setup.js, fill-meter.yaml): the meter on the fill line, its test and its alarm -->
+        <!-- Compteur d'eau (fill-meter.yaml): the meter on the fill line, its test and its alarm -->
         <div class="stack" id="fillStack" hidden>
-          <h2 class="heading" data-icon="water"><span data-i18n="setup.fill.heading">Water meter</span></h2>
-          <div class="card">
-            <h2 data-icon="water-check"><span data-i18n="page.fill.heading">Filling</span></h2>
-            <div class="body"><div id="fillBody"></div><div id="fillAlarm"></div></div>
-          </div>
+          <h2 class="heading" data-icon="water"><span data-i18n="card.sec.water_meter">Water meter</span></h2>
+          <div id="fillHost"></div>
         </div>
         </div>
       </div>
@@ -168,19 +156,17 @@
         <div class="stack col">
         <div class="stack" id="haStack" hidden>
           <h2 class="heading" data-icon="home-assistant">Home Assistant</h2>
+          <!-- The encryption key (setup.js): paste, generate, forget; this page's own -->
           <div class="card">
-            <h2 data-icon="key-variant"><span data-i18n="setup.ha.title">Encryption key</span></h2>
             <div class="body" id="haBody"></div>
           </div>
         </div>
         </div>
         <div class="stack col">
+        <!-- Accès: the passwords, logging out every device, then (the page's own) this browser -->
         <div class="stack" id="accStack" hidden>
-          <h2 class="heading" data-icon="shield-key-outline"><span data-i18n="setup.acc.heading">Access</span></h2>
-          <div class="card">
-            <h2 data-icon="lock"><span data-i18n="setup.acc.title">Passwords</span></h2>
-            <div class="body" id="accBody"></div>
-          </div>
+          <h2 class="heading" data-icon="shield-key-outline"><span data-i18n="card.sec.access">Access</span></h2>
+          <div id="accHost"></div>
         </div>
         </div>
       </div>
@@ -233,20 +219,14 @@
             <div class="log" id="log" role="log" aria-live="off"></div>
           </div>
         </div>
-        <!-- Redémarrer: the controller's restart button (device-settings.yaml), confirmed first (setup.js) -->
+        <!-- Redémarrer, then Réinitialiser: each confirmed first (device-settings.yaml) -->
         <div class="stack" id="restartStack" hidden>
-          <h2 class="heading" data-icon="restart"><span data-i18n="setup.restart.heading">Restart</span></h2>
-          <div class="card">
-            <h2 data-icon="restart"><span data-i18n="setup.restart.title">Restart the controller</span></h2>
-            <div class="body" id="restartBody"></div>
-          </div>
+          <h2 class="heading" data-icon="restart"><span data-i18n="card.sec.restart">Restart</span></h2>
+          <div id="restartHost"></div>
         </div>
         <div class="stack" id="resetStack" hidden>
-          <h2 class="heading" data-icon="restore"><span data-i18n="setup.reset.heading">Reset</span></h2>
-          <div class="card">
-            <h2 data-icon="restart-alert"><span data-i18n="setup.reset.title">Factory settings</span></h2>
-            <div class="body" id="resetBody"></div>
-          </div>
+          <h2 class="heading" data-icon="restore"><span data-i18n="card.sec.reset">Reset</span></h2>
+          <div id="resetHost"></div>
         </div>
         </div>
       </div>
