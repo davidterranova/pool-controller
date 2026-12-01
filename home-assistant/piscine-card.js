@@ -123,6 +123,14 @@
  * « Contrôle » has no link to them.
  *
  *   type: custom:piscine-card
+ *   variant: controller  # one section of « Réglages contrôleur », without its heading (the host's)
+ *   section: firmware    # firmware | position | probes | meter | access | restart | reset
+ *   title: …             # optional: a heading, for a dashboard
+ * The same section units draw the panel's sub-tabs (CTL_SECTIONS), so the two can't differ. The controller's page and
+ * its wizard embed them (plan: docs/plans/shared-controller-settings.md), with `icons` as for `variant: settings`. The
+ * card hides while the firmware has none of the section's entities.
+ *
+ *   type: custom:piscine-card
  *   variant: settings    # the controller's settings: the rows of its own page (Réglages › Filtration et hors gel)
  * Home Assistant's entities card cuts a long name short on a phone and has no line for a description; these
  * rows wrap both. The device's page runs this same variant, with `icons` (name -> SVG path) where HA has
@@ -819,7 +827,7 @@ a.btn { display:inline-flex; align-items:center; text-decoration:none; }
 .days .dfoot { margin:8px 0 0; font-size:12px; color:var(--muted); }
 
 /* variant: settings — the controller's settings, rows as on its own page; names and descriptions wrap */
-:host([variant=settings]) { container-type:inline-size; }
+:host([variant=settings]), :host([variant=controller]) { container-type:inline-size; }
 ha-card.set-card { display:block; color:var(--fg); }
 ha-card.set-card.plain { background:var(--card); border:1px solid var(--ha-card-border-color,var(--line)); border-radius:var(--ha-card-border-radius,12px); }
 .set-h { display:flex; align-items:center; gap:10px; margin:0; padding:16px 16px 4px; font-size:20px; font-weight:400; }
@@ -925,6 +933,55 @@ const waterPane = (t) => `
     <div class="chart" id="wChart" tabindex="0" role="img" aria-label="${t("card.water.title")}"><svg id="wSvg" aria-hidden="true"></svg><div class="ttip" id="wTip" hidden></div><div class="empty" id="wEmpty" hidden></div></div>
     <div class="tl-leg" id="wLeg"></div>`;
 
+/**
+ * « Réglages contrôleur »'s sections: the panel's sub-tabs draw them all, `variant: controller` one (`section:`). Each
+ * has its <section> (hidden while the firmware lacks its entities), heading, body, and the methods that wire and draw
+ * it, the same for both: the controller's page and its wizard embed the shared ones (SHARED_SECTIONS), so there is one
+ * implementation of each.
+ */
+const CTL_SECTIONS = {
+  firmware: { id: "fwSec", head: "card.sec.firmware", wire: "_wireUpdate", render: "_renderUpdate",
+    body: () => `<div id="updRows"></div><div id="fwDiag"></div>` },
+  position: { id: "posSec", head: "card.sec.position", wire: "_wirePos", render: "_renderPos",
+    body: (t) => `<div id="posRows"></div><p class="posnote">${t("card.pos.note")}</p>` },
+  probes: { id: "roleSec", head: "card.sec.probes", wire: "_wireProbes", render: "_renderRoles",
+    body: (t) => `<div id="roleRows"></div><p class="posnote">${t("card.probe.note")}</p>` },
+  meter: { id: "meterSec", head: "card.sec.water_meter", wire: "_wireMeter", render: "_renderMeter",
+    body: () => `<div id="meterRows"></div><div id="meterAlarm"></div>` },
+  ha: { id: "haSec", head: "card.sec.home_assistant", render: "_renderHa", body: () => `<div id="haRows"></div>` },
+  access: { id: "accSec", head: "card.sec.access", wire: "_wireAccess", render: "_renderAcc", body: () => `<div id="accRows"></div>` },
+  wifi: { id: "wifiSec", head: "card.sec.wifi", render: "_renderWifi", body: () => `<div id="wifiRows"></div>` },
+  log: { id: "logSec", head: "card.sec.log", render: "_renderLog", body: () => `<div id="logRows"></div>` },
+  restart: { id: "restartSec", head: "card.sec.restart", wire: "_wireRestart", render: "_renderRestart", body: (t) => `
+          <div class="erow"><span class="ic" id="restartIc"></span><span class="name"><span>${t("card.restart.row")}</span><small>${t("card.restart.sub")}</small></span>
+            <button class="btn" id="restartBtn">${t("card.restart.button")}</button></div>
+          <div class="confirm" id="restartCf" role="alertdialog" aria-label="${t("card.restart.aria")}" hidden>
+            <span>${t("card.restart.confirm")}</span>
+            <button class="no" id="restartNo">${t("common.cancel")}</button>
+            <button class="yes" id="restartYes">${t("card.restart.yes")}</button>
+          </div>` },
+  reset: { id: "resetSec", head: "card.sec.reset", wire: "_wireReset", render: "_renderReset", body: (t) => `
+          <div class="erow"><span class="ic" id="resetIc"></span><span class="name"><span>${t("card.reset.row")}</span><small>${t("card.reset.sub")}</small></span>
+            <button class="btn danger" id="resetBtn">${t("card.reset.button")}</button></div>
+          <div class="confirm" id="resetCf" role="alertdialog" aria-label="${t("card.reset.aria")}" hidden>
+            <span>${t("card.reset.confirm")}</span>
+            <button class="no" id="resetNo">${t("common.cancel")}</button>
+            <button class="yes" id="resetYes">${t("card.reset.yes")}</button>
+          </div>` },
+};
+/** The sub-tabs, as on the controller's page: two columns of sections each (one on a phone). */
+const CTL_SUBS = { general: [["firmware"], ["position"]], probes: [["probes"], ["meter"]], security: [["ha"], ["access"]], system: [["wifi"], ["log", "restart", "reset"]] };
+/**
+ * The sections `variant: controller` draws. Home Assistant (the key), Wi-Fi and the log stay the page's own there:
+ * it manages the key, joins networks and shows the live log itself.
+ */
+const SHARED_SECTIONS = ["firmware", "position", "probes", "meter", "access", "restart", "reset"];
+/** A section, hidden until it draws; its heading only where the card owns it (the panel). */
+const ctlSection = (t, key, head = true) => {
+  const S = CTL_SECTIONS[key];
+  return `<section id="${S.id}" hidden>${head ? `<h4 class="sp-h">${t(S.head)}</h4>` : ""}${S.body(t)}</section>`;
+};
+
 const panelHtml = (t) => `
 <div class="panel">
   <div class="sh-head">
@@ -952,58 +1009,11 @@ const panelHtml = (t) => `
   </div>
   <div class="ctlpane" role="tabpanel">
     <div class="subtabs" role="tablist" id="subtabs" aria-label="${t("card.sub.aria")}">
-      ${["general", "probes", "security", "system"].map((k) => `<button role="tab" data-sub="${k}" aria-selected="false">${t(`card.sub.${k}`)}</button>`).join("")}
+      ${Object.keys(CTL_SUBS).map((k) => `<button role="tab" data-sub="${k}" aria-selected="false">${t(`card.sub.${k}`)}</button>`).join("")}
     </div>
-    <div class="ctlsub" data-sub="general">
-      <div class="sp-col">
-        <section id="fwSec" hidden><h4 class="sp-h">${t("card.sec.firmware")}</h4><div id="updRows"></div><div id="fwDiag"></div></section>
-      </div>
-      <div class="sp-col">
-        <section id="posSec" hidden><h4 class="sp-h">${t("card.sec.position")}</h4><div id="posRows"></div>
-          <p class="posnote">${t("card.pos.note")}</p></section>
-      </div>
-    </div>
-    <div class="ctlsub" data-sub="probes">
-      <div class="sp-col">
-        <section id="roleSec" hidden><h4 class="sp-h">${t("card.sec.probes")}</h4><div id="roleRows"></div>
-          <p class="posnote">${t("card.probe.note")}</p></section>
-      </div>
-      <div class="sp-col">
-        <section id="meterSec" hidden><h4 class="sp-h">${t("card.sec.water_meter")}</h4><div id="meterRows"></div><div id="meterAlarm"></div></section>
-      </div>
-    </div>
-    <div class="ctlsub" data-sub="security">
-      <div class="sp-col">
-        <section id="haSec" hidden><h4 class="sp-h">${t("card.sec.home_assistant")}</h4><div id="haRows"></div></section>
-      </div>
-      <div class="sp-col">
-        <section id="accSec" hidden><h4 class="sp-h">${t("card.sec.access")}</h4><div id="accRows"></div></section>
-      </div>
-    </div>
-    <div class="ctlsub" data-sub="system">
-      <div class="sp-col">
-        <section id="wifiSec" hidden><h4 class="sp-h">${t("card.sec.wifi")}</h4><div id="wifiRows"></div></section>
-      </div>
-      <div class="sp-col">
-        <section id="logSec" hidden><h4 class="sp-h">${t("card.sec.log")}</h4><div id="logRows"></div></section>
-        <section id="restartSec" hidden><h4 class="sp-h">${t("card.sec.restart")}</h4>
-          <div class="erow"><span class="ic" id="restartIc"></span><span class="name"><span>${t("card.restart.row")}</span><small>${t("card.restart.sub")}</small></span>
-            <button class="btn" id="restartBtn">${t("card.restart.button")}</button></div>
-          <div class="confirm" id="restartCf" role="alertdialog" aria-label="${t("card.restart.aria")}" hidden>
-            <span>${t("card.restart.confirm")}</span>
-            <button class="no" id="restartNo">${t("common.cancel")}</button>
-            <button class="yes" id="restartYes">${t("card.restart.yes")}</button>
-          </div></section>
-        <section id="resetSec" hidden><h4 class="sp-h">${t("card.sec.reset")}</h4>
-          <div class="erow"><span class="ic" id="resetIc"></span><span class="name"><span>${t("card.reset.row")}</span><small>${t("card.reset.sub")}</small></span>
-            <button class="btn danger" id="resetBtn">${t("card.reset.button")}</button></div>
-          <div class="confirm" id="resetCf" role="alertdialog" aria-label="${t("card.reset.aria")}" hidden>
-            <span>${t("card.reset.confirm")}</span>
-            <button class="no" id="resetNo">${t("common.cancel")}</button>
-            <button class="yes" id="resetYes">${t("card.reset.yes")}</button>
-          </div></section>
-      </div>
-    </div>
+    ${Object.entries(CTL_SUBS).map(([k, cols]) => `<div class="ctlsub" data-sub="${k}">${cols.map((col) => `
+      <div class="sp-col">${col.map((sec) => ctlSection(t, sec)).join("")}</div>`).join("")}
+    </div>`).join("\n    ")}
   </div>
   <div class="plan">
     <div class="plan-h"><p class="lbl">${t("card.sec.plan")}</p><span class="num" id="planSum"></span></div>
@@ -1090,6 +1100,14 @@ const settingsHtml = (t) => `
   <div class="toast" id="toast" role="status"></div>
 </ha-card>`;
 
+/** variant: controller, one section of « Réglages contrôleur »; its heading is the host's (a `title:` draws one). */
+const controllerHtml = (t, c) => `
+<ha-card class="set-card ctl-card" id="setCard">
+  ${c.title ? `<h2 class="set-h"><span>${esc(c.title)}</span></h2>` : ""}
+  <div class="set">${ctlSection(t, c.section, false)}</div>
+  <div class="toast" id="toast" role="status"></div>
+</ha-card>`;
+
 const waterHtml = (t) => `
 <ha-card class="water-card" id="waterCard"><div class="water">${waterPane(t)}</div><div class="toast" id="toast" role="status"></div></ha-card>`;
 
@@ -1105,7 +1123,8 @@ const tileHtml = (t) => `
 class PiscineCard extends HTMLElement {
   setConfig(config) {
     const variant = config.variant || "tile";
-    if (!["tile", "panel", "settings", "water"].includes(variant)) throw new Error("variant must be tile, panel, settings or water");
+    if (!["tile", "panel", "settings", "water", "controller"].includes(variant)) throw new Error("variant must be tile, panel, settings, water or controller");
+    if (variant === "controller" && !SHARED_SECTIONS.includes(config.section)) throw new Error(`section must be ${SHARED_SECTIONS.join(", ")}`);
     let language = config.language ?? null;
     if (language !== null && !LANGS.includes(language)) {
       console.warn(`piscine-card: language "${language}" ignored (${LANGS.join(", ")}); the Home Assistant user's language applies`);
@@ -1114,7 +1133,8 @@ class PiscineCard extends HTMLElement {
     this._config = { variant, layout: config.layout || "horizontal", popup_hash: config.popup_hash || "#piscine", more_path: config.more_path || null,
       recorder: config.recorder !== false, title: config.title, icons: config.icons || null, // title: card.tab.settings when not set
       settings_tab: config.settings_tab !== false, // `temperatures` (before 1.8.0): accepted, ignored
-      controller_light: config.controller_light !== false, health: { ...HEALTH, ...(config.controller_health || {}) }, language };
+      controller_light: config.controller_light !== false, health: { ...HEALTH, ...(config.controller_health || {}) }, language,
+      section: variant === "controller" ? config.section : null };
     this._localeKey = null;
     this._setLocale(this._hass);
     this._mapped = config.entities || {};
@@ -1196,13 +1216,15 @@ class PiscineCard extends HTMLElement {
   _use() { T = this._t; F = this._fmt; }
   /** Draws everything again, in a new language: the HTML and every cache of what was drawn. */
   _rebuild() {
-    Object.assign(this, { _built: false, _setRows: [], _paneRows: [], _sects: [], _posDrawn: "", _fwDiagDrawn: "", _tDrawn: "", _wDrawn: "", _daysDrawn: "" });
+    Object.assign(this, { _built: false, _setRows: [], _paneRows: [], _sects: [], _posDrawn: "", _fwDiagDrawn: "", _tDrawn: "", _wDrawn: "", _daysDrawn: "",
+      _probesDrawn: "", _meterDrawn: "", _haDrawn: "", _accDrawn: "", _wifiDrawn: "", _logDrawn: "", _rsIcon: null, _rstIcon: false, _roleOff: {} });
     this._upd.drawn = "";
   }
 
   getCardSize() {
     if (this._config.variant === "water" && this._hass && this._fillOff()) return 0;
-    return { panel: 15, settings: 9, water: 6 }[this._config.variant] || 1;
+    if (this._config.variant === "controller" && this._built && this._$(CTL_SECTIONS[this._config.section].id).hidden) return 0;
+    return { panel: 15, settings: 9, water: 6, controller: 4 }[this._config.variant] || 1;
   }
   getGridOptions() {
     if (this._config.variant !== "tile") return { columns: "full", rows: "auto" };
@@ -1603,6 +1625,12 @@ class PiscineCard extends HTMLElement {
         : esc(t(h.posix ? "card.pos.ha" : "card.pos.ha_nozone", { lat: deg(h.lat), lon: deg(h.lon), zone: h.iana || t("card.pos.ha_tz_unset") }))}</small></span>`
         + `<button class="btn" data-act="pos-ha"${same || !this._online() ? " disabled" : ""}>${t("card.pos.use")}</button></div>` : "");
     if (html !== this._posDrawn) { this._posDrawn = html; this._$("posRows").innerHTML = html; }
+  }
+  _wirePos() {
+    this._$("posRows").addEventListener("click", (ev) => {
+      const b = ev.target.closest('button[data-act="pos-ha"]');
+      if (b && !b.disabled) this._posFromHa(b);
+    });
   }
   /** Writes hass.config's position, and its zone when TZ_POSIX has it: Timezone (POSIX, applied) and Timezone Name together. */
   _posFromHa(btn) {
@@ -2248,6 +2276,18 @@ class PiscineCard extends HTMLElement {
     this._$("setIcon").innerHTML = this._icon("tune-vertical");
     this._wireSettingRows();
   }
+  /* ---------- variant: controller ---------- */
+  _wireController() {
+    if (!customElements.get("ha-card")) this._$("setCard").classList.add("plain"); // the device's page: no HA around
+    const S = CTL_SECTIONS[this._config.section];
+    if (S.wire) this[S.wire]();
+  }
+  /** Draws the section; the card hides while the firmware has nothing for it (as `variant: water` without a meter). */
+  _updateController() {
+    const S = CTL_SECTIONS[this._config.section];
+    this[S.render]();
+    this.style.display = this._$(S.id).hidden ? "none" : "";
+  }
   _refused(err) { console.error("piscine-card:", err); this._toast(this._t("common.refused", { error: (err && err.message) || err }), true); }
   /** Presses a button entity, the button busy meanwhile, then says `ok`. */
   _press(btn, key, ok) {
@@ -2346,13 +2386,8 @@ class PiscineCard extends HTMLElement {
         this._paneRows.push(r);
       }
     }
-    this._wireRestart();
-    this._wireCtl();
-    this._wireUpdate();
-    this._$("posRows").addEventListener("click", (ev) => {
-      const b = ev.target.closest('button[data-act="pos-ha"]');
-      if (b && !b.disabled) this._posFromHa(b);
-    });
+    this._wireSubtabs();
+    for (const S of Object.values(CTL_SECTIONS)) if (S.wire) this[S.wire]();
   }
   /** Sondes: a probe's offset, as a settings slider under its reading; its line says what the probe itself reads. */
   _offsetRow(host, def, sect) {
@@ -2377,7 +2412,7 @@ class PiscineCard extends HTMLElement {
     this._$("restartYes").addEventListener("click", () => { ask(false); this._press(btn, "restart", this._t("card.restart.ok")); });
   }
   /* ---------- panel, « Réglages contrôleur »: sub-tabs Général, Sondes, Sécurité, Système (the controller's own page's) ---------- */
-  _wireCtl() {
+  _wireSubtabs() {
     this.shadowRoot.querySelectorAll("#subtabs button").forEach((b) => {
       b.addEventListener("click", () => { this._sub = b.dataset.sub; this._update(); });
       b.addEventListener("keydown", (e) => {
@@ -2387,9 +2422,14 @@ class PiscineCard extends HTMLElement {
         n.focus(); n.click();
       });
     });
-    const send = (domain, service, data, ok) => this._hass.callService(domain, service, data)
+  }
+  /** A service call from a section: `ok` said when it is accepted, the refusal otherwise; then the card redraws. */
+  _send(domain, service, data, ok) {
+    return this._hass.callService(domain, service, data)
       .then(() => ok && this._toast(ok), (err) => this._refused(err)).finally(() => this._update());
-    // Sondes: one row per probe on the bus, its role picked there (as the page); a role's offset under its probe
+  }
+  /** Sondes: one row per probe on the bus, its role picked there (as the page); a role's offset under its probe. */
+  _wireProbes() {
     const host = this._$("roleRows"), list = document.createElement("div");
     list.id = "probeList";
     host.appendChild(list);
@@ -2403,9 +2443,11 @@ class PiscineCard extends HTMLElement {
       + `<button class="btn">${this._t("card.probe.rescan_btn")}</button>`;
     rescan.querySelector("button").addEventListener("click", (ev) => this._press(ev.currentTarget, "rescanProbes", this._t("card.probe.rescan_ok")));
     host.appendChild(rescan);
-    // Compteur d'eau: on/off, its test, its alarm (a slider, as the other numbers)
+  }
+  /** Compteur d'eau: on/off, its test, its alarm. */
+  _wireMeter() {
     this._$("meterRows").addEventListener("change", (ev) => {
-      if (ev.target.dataset.act === "fill") send("switch", ev.target.checked ? "turn_on" : "turn_off", { entity_id: this._e.fillEnabled });
+      if (ev.target.dataset.act === "fill") this._send("switch", ev.target.checked ? "turn_on" : "turn_off", { entity_id: this._e.fillEnabled });
     });
     this._$("meterRows").addEventListener("click", (ev) => {
       const b = ev.target.closest('button[data-act="detect"]');
@@ -2431,7 +2473,9 @@ class PiscineCard extends HTMLElement {
         .finally(() => { ok.classList.remove("busy"); this._update(); });
     });
     this._$("meterAlarm").appendChild(alarm);
-    // Sécurité: a password changed in place, write-only; every login ended
+  }
+  /** Sécurité › Accès: a password changed in place, write-only; every login ended. */
+  _wireAccess() {
     const acc = this._$("accRows");
     acc.addEventListener("click", (ev) => {
       const b = ev.target.closest("button[data-act]");
@@ -2444,11 +2488,13 @@ class PiscineCard extends HTMLElement {
         if (v.length < 8) { this._toast(this._t("card.acc.too_short", { min: 8 }), true); input.focus(); return; }
         const key = this._acc === "page" ? "pagePassword" : "otaPassword";
         this._acc = null; this._accDrawn = "";
-        send("text", "set_value", { entity_id: this._e[key], value: v }, this._t(key === "pagePassword" ? "card.acc.saved_page" : "card.acc.saved_ota"));
+        this._send("text", "set_value", { entity_id: this._e[key], value: v }, this._t(key === "pagePassword" ? "card.acc.saved_page" : "card.acc.saved_ota"));
       } else if (act === "logout-all") this._press(b, "logoutAll", this._t("card.acc.logout_all_ok"));
     });
     acc.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.matches("input")) acc.querySelector('[data-act="pw-save"]')?.click(); });
-    // Système › Réglages d'usine: asks first (7 s to answer), as Redémarrer
+  }
+  /** Système › Réglages d'usine: asks first (7 s to answer), as Redémarrer. */
+  _wireReset() {
     const btn = this._$("resetBtn"), cf = this._$("resetCf");
     const ask = (open) => {
       clearTimeout(this._rstTimer);
@@ -2479,10 +2525,7 @@ class PiscineCard extends HTMLElement {
       b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
     });
     this._$("subtabs").hidden = Object.values(shown).filter(Boolean).length < 2;
-    if (this._sub === "general") { this._renderPos(); this._renderUpdate(); }
-    if (this._sub === "probes") { this._renderRoles(); this._renderMeter(); }
-    if (this._sub === "security") { this._renderHa(); this._renderAcc(); }
-    if (this._sub === "system") { this._renderWifi(); this._renderRestart(); this._renderReset(); }
+    for (const key of CTL_SUBS[this._sub].flat()) this[CTL_SECTIONS[key].render]();
   }
   /** Sondes: a probe's new role ("" = none). The firmware frees the role's previous probe, and this one's old role. */
   _setRole(address, roleKey) {
@@ -2612,7 +2655,7 @@ class PiscineCard extends HTMLElement {
       + `<small>${t("card.acc.logout_all_sub")}</small></span><button class="btn" data-act="logout-all"${online ? "" : " disabled"}>${t("card.acc.logout_all_btn")}</button></div>`;
     if (html !== this._accDrawn) { this._accDrawn = html; this._$("accRows").innerHTML = html; }
   }
-  /** Système › Wi-Fi as the controller sees it (read-only: joining another network is the controller's page's), the log's link. */
+  /** Système › Wi-Fi as the controller sees it (read-only: joining another network is the controller's page's). */
   _renderWifi() {
     const t = this._t, ssid = this._s("wifiSsid"), sig = this._n("wifiSignal"), ip = this._s("ip");
     const has = ["wifiSsid", "wifiSignal", "wifiBssid", "ip", "mac", "disconnects"].some((k) => this._st(k));
@@ -2631,6 +2674,10 @@ class PiscineCard extends HTMLElement {
         + `<p class="posnote">${page ? t("card.wifi.join_note_link", { link: `<a href="${esc(page)}#wifi" target="_blank" rel="noopener">${esc(ip)}</a>` }) : t("card.wifi.join_note")}</p>`;
       if (html !== this._wifiDrawn) { this._wifiDrawn = html; this._$("wifiRows").innerHTML = html; }
     }
+  }
+  /** Système › Journal: a link to the controller's page, where the live log runs. */
+  _renderLog() {
+    const t = this._t, ip = this._s("ip"), page = isSet(ip) ? `http://${ip}/` : null;
     this._$("logSec").hidden = !page;
     if (page) {
       const html = `<div class="erow"><span class="ic">${this._icon("console")}</span><span class="name"><span>${t("card.log.row")}</span><small>${t("card.log.sub")}</small></span>`
@@ -2721,9 +2768,10 @@ class PiscineCard extends HTMLElement {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this._use();
     const v = this._config.variant;
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style>${{ panel: panelHtml, settings: settingsHtml, water: waterHtml, tile: tileHtml }[v](this._t)}`;
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style>${{ panel: panelHtml, settings: settingsHtml, water: waterHtml, tile: tileHtml, controller: controllerHtml }[v](this._t, this._config)}`;
     this._built = true;
-    if (v === "panel") this._wirePanel(); else if (v === "settings") this._wireSettings(); else if (v === "water") this._wireWater(); else this._wireTile();
+    if (v === "panel") this._wirePanel(); else if (v === "settings") this._wireSettings(); else if (v === "water") this._wireWater();
+    else if (v === "controller") this._wireController(); else this._wireTile();
   }
 
   /** Where the light leads: `more_path`, else the controller's device page in Home Assistant (null without a device id). */
@@ -2909,6 +2957,7 @@ class PiscineCard extends HTMLElement {
     if (v === "panel") { this._loadHistory(); this._trackLive(); this._updatePanel(); }
     else if (v === "settings") this._updateSettings();
     else if (v === "water") { this.style.display = this._fillOff() ? "none" : ""; this._renderWater(); }
+    else if (v === "controller") this._updateController();
     else this._updateTile();
   }
 

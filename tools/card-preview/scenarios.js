@@ -5,7 +5,7 @@
  *
  * A scenario: {id, name, note, states, offline (minutes the link has been down), quiet (minutes without a message),
  * recorder ("full", "empty": no statistics yet, "error"), press ({button key: states it sets when pressed}),
- * tab (the panel's tab in screenshots: pump, settings, controller), config (merged into every card's config)}.
+ * tab (the panel's tab in screenshots: pump, settings, controller; sections: each `variant: controller` alone), config (merged into every card's config)}.
  * Add one when the card learns a new state: `make card-preview-check` loads them all.
  */
 import { hm, dayKey, stamp, today, seasonal } from "./fake-hass.js";
@@ -108,6 +108,7 @@ export const SCENARIOS = [
   { id: "normal", name: "Journée normale", note: "Auto, le plan tourne, le contrôleur parle" },
   { id: "normal-settings", name: "Réglages", note: "L'onglet « Réglages » d'une journée normale", tab: "settings" },
   { id: "normal-controller", name: "Réglages contrôleur", note: "Position et firmware", tab: "controller" },
+  { id: "sections", name: "Sections partagées", note: "variant: controller : chaque section seule, comme la page du contrôleur les intègre", tab: "sections" },
   { id: "manual", name: "Manuel High, retour à l'heure", note: "Override High depuis 20 min, retour en Auto dans 40 min",
     states: { override: { s: "High", ago: 20 }, commanded: "High", endsAt: () => at(40) } },
   { id: "stuck", name: "Override sans limite", note: "Arrêt forcé depuis 45 min, sans retour automatique : l'alerte",

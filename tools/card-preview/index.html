@@ -4,8 +4,9 @@
   (fake-hass.js), in the situations of scenarios.js. `make card-preview` serves it; `make card-shots` and
   `make card-preview-check` drive it headless (shoot.mjs).
 
-  ?s=<scenario>&w=<panel width>&theme=light|dark&tab=pump|settings|controller, and &shot for the bare tile and
-  panel the screenshots take. Entity ids are a fresh install's: the dashboard's map (dashboard.tmpl.yaml, &pool, the same in every language), then the
+  ?s=<scenario>&w=<panel width>&theme=light|dark&tab=pump|settings|controller|sections, and &shot for the bare tile and
+  panel the screenshots take. tab=sections draws, instead of the panel, each section of « Réglages contrôleur » alone
+  (`variant: controller`), as the controller's page embeds them. Entity ids are a fresh install's: the dashboard's map (dashboard.tmpl.yaml, &pool, the same in every language), then the
   card's own defaults for what that map leaves out.
 -->
 <html lang="fr">
@@ -131,11 +132,11 @@ function log(kind, what, data) {
   while ($("log").children.length > 40) $("log").lastChild.remove();
 }
 
-/** One piscine-card, in a titled slot. */
-function card(host, title, config, width) {
+/** One piscine-card, in a titled slot (`titled`: in the screenshots too). */
+function card(host, title, config, width, titled = false) {
   const slot = document.createElement("div");
   if (width) slot.style.width = `${width}px`;
-  if (!shot) slot.innerHTML = `<h3>${title}</h3>`;
+  if (!shot || titled) slot.innerHTML = `<h3>${title}</h3>`;
   const c = document.createElement("piscine-card");
   c.setConfig({ entities: pool, ...config });
   if (config.variant === "panel") { const d = document.createElement("div"); d.className = "dialog"; d.append(c); slot.append(d); }
@@ -159,8 +160,12 @@ function render() {
   const top = document.createElement("div"); top.className = "row"; main.append(top);
   const cards = [card(top, "tile", { variant: "tile", ...cfg }, Math.min(view.w, 360))];
   if (!shot) cards.push(card(top, "tile vertical", { variant: "tile", layout: "vertical", ...cfg }, 130));
-  const panel = card(main, `panel (${view.w} px)`, { variant: "panel", ...cfg }, view.w);
-  cards.push(panel);
+  const tab = view.tab || sc.tab;
+  // the shared sections, each its own card (the page's « Réglages contrôleur » and wizard), or the panel
+  const SECTIONS = ["firmware", "position", "probes", "meter", "access", "restart", "reset"];
+  const panel = tab === "sections" ? null : card(main, `panel (${view.w} px)`, { variant: "panel", ...cfg }, view.w);
+  if (panel) cards.push(panel);
+  else for (const section of SECTIONS) cards.push(card(main, `variant: controller, section: ${section}`, { variant: "controller", section, ...cfg }, view.w, true));
   if (!shot) {
     const more = document.createElement("div"); more.className = "row"; main.append(more);
     cards.push(card(more, "variant: water", { variant: "water", ...cfg }, 390), card(more, "variant: settings", { variant: "settings", ...cfg }, 390));
@@ -168,8 +173,7 @@ function render() {
   const hass = new FakeHass({ ids, specs: statesOf(sc), scenario: sc, dark: view.theme === "dark", lang: view.lang, log,
     onChange: () => { const h = hass.snapshot(); for (const c of cards) c.hass = h; } });
   hass.onChange();
-  const tab = view.tab || sc.tab;
-  if (tab && tab !== "pump") panel.shadowRoot.querySelector(`#tabs [data-tab="${tab}"]`)?.click();
+  if (panel && tab && tab !== "pump") panel.shadowRoot.querySelector(`#tabs [data-tab="${tab}"]`)?.click();
   Object.assign(window.preview, { hass, panel, cards, scenario: sc.id });
   // the recorder answers after 200 ms; the charts draw on the next update
   window.preview.ready = new Promise((ok) => { clearTimeout(done); done = setTimeout(ok, 700); });
