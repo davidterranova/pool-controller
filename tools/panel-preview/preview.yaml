@@ -56,6 +56,10 @@ esphome:
             // Panel Sleep After is restored (the host keeps it between runs): a run that asks for none gets the default.
             int sleep_s = preview::env_int("PANEL_SLEEP_S");
             id(panel_sleep_s) = sleep_s > 0 ? sleep_s : 60;
+            // A restored global outlives a run on the host: each run starts at PANEL_BRIGHTNESS, else 100 %, before
+            // local-panel.yaml's boot publishes it and lights the backlight.
+            int bright = preview::env_int("PANEL_BRIGHTNESS");
+            id(panel_brightness) = bright >= 10 && bright <= 100 ? bright : 100;
             id(panel_language).make_call().set_option(preview::lang()).perform();
             id(panel_theme_select).make_call().set_option(preview::theme()).perform();
     # Once LVGL has drawn: the screen asked for, its labels for the check, then « ready » for the screenshot.
@@ -122,6 +126,9 @@ light:
     output: panel_backlight_output
     restore_mode: ALWAYS_ON
     default_transition_length: 0s
+    # Linear: Panel Brightness is the PWM duty, so its 10 % floor stays readable (ESPHome's default gamma, 2.8,
+    # would make it 0.2 %).
+    gamma_correct: 1.0
 
 binary_sensor:
   # As the S3's: a press sets Auto.
@@ -266,6 +273,8 @@ interval:
             id(panel_language).make_call().set_option(c.substr(5)).perform();
           } else if (c.rfind("theme ", 0) == 0) {
             id(panel_theme_select).make_call().set_option(c.substr(6)).perform();
+          } else if (c.rfind("brightness ", 0) == 0) {
+            id(panel_brightness_number).make_call().set_value(atof(c.substr(11).c_str())).perform();
           } else if (c.rfind("pin ", 0) == 0) {
             // As the page writes Panel PIN: four digits, or « off » for "".
             std::string v = c.substr(4);

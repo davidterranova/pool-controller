@@ -8,6 +8,7 @@
 //   PANEL_SCREEN     home, sheet, status or one of the PIN pad's (pin, pin-typing, pin-wrong, pin-locked; default: home)
 //   PANEL_PIN        the screen PIN set (four digits; default: none, and 1234 for the pad's screens)
 //   PANEL_THEME      dark or light (Panel Theme; default: dark)
+//   PANEL_BRIGHTNESS Panel Brightness at start, in % (10–100); 100 without it
 //   PANEL_SLEEP_S    Panel Sleep After, in seconds, set past the number's 15 s minimum so a flow sleeps quickly
 //   PANEL_LEFT_S     seconds left on the scenario's override, so a flow sees it expire
 // Once drawn, it logs every label on the screen (`[preview] label: …`), an error for two labels that overlap, then
@@ -15,6 +16,7 @@
 //
 // Commands, one per line on the program's stdin (shoot.py's flows): `dump` (the labels again, then `dumped`),
 // `auto` (the Auto button: pressed, released), `lang <code>` (Panel Language), `theme <code>` (Panel Theme),
+// `brightness <%>` (Panel Brightness).
 // `pin <four digits | off>` (Panel PIN, as the page writes it), `pinset` (logs Panel PIN Set's state), `reset` (what
 // Factory Reset adds on the panel).
 //

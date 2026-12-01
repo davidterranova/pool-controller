@@ -713,6 +713,8 @@
         "dark": "Sombre",
         "light": "Clair"
       },
+      "brightness": "Luminosité de l'écran",
+      "brightness_sub": "L'intensité de l'écran allumé. En veille, il reste éteint.",
       "sleep": "Mise en veille après",
       "sleep_sub": "Sans contact. Un toucher ou le bouton Auto le rallume.",
       "ignored": "Touchers ignorés en veille",

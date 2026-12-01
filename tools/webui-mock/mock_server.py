@@ -31,7 +31,7 @@ pool-controller-s3.yaml includes pool-controller.yaml, which includes wifi-setup
 and the others. --extra loads one more package the same way, for designing against
 entities the firmware doesn't have yet.
 --panel adds the S3 build's touch panel (docs/plans/s3-panel.md): Panel Language,
-Panel Theme, Panel Sleep After, Panel Ignored Touches and the screen PIN (Panel PIN, write-only: it takes four
+Panel Theme, Panel Brightness, Panel Sleep After, Panel Ignored Touches and the screen PIN (Panel PIN, write-only: it takes four
 digits or nothing, and its state stays empty; Panel PIN Set says whether one is set), from local-panel.yaml beside
 the config.
 The page shows its « Screen » section (« Écran ») only with them.
@@ -432,13 +432,14 @@ F = {
 P = {
     "lang": "Panel Language",
     "sleep": "Panel Sleep After",
+    "brightness": "Panel Brightness",
     "theme": "Panel Theme",
     "ignored": "Panel Ignored Touches",
     "pin": "Panel PIN",
     "pin_set": "Panel PIN Set",
 }
 # No PIN by default; Panel PIN is write-only, so its state is "" whatever is set.
-PANEL_DEFAULTS = {P["lang"]: "en", P["theme"]: "dark", P["sleep"]: 60.0, P["ignored"]: 3.0, P["pin"]: "", P["pin_set"]: False}
+PANEL_DEFAULTS = {P["lang"]: "en", P["theme"]: "dark", P["sleep"]: 60.0, P["brightness"]: 100.0, P["ignored"]: 3.0, P["pin"]: "", P["pin_set"]: False}
 SIMULATED = (set(N.values()) | set(W.values()) | set(S.values()) | set(U.values()) | set(F.values())
              | set(P.values()))
 

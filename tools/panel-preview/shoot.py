@@ -7,10 +7,11 @@ With --check it fails when a run shows a dictionary key instead of its text, « 
 couldn't find (`no text for …`, panel_ui.h's on_missing), logs an error, never gets ready, or exits early.
 
 Flows (--check, or --flows alone): the panel used as a person would, by taps on the screen (xdotool) and the
-preview's commands (preview.h: the Auto button, a language, a dump of the labels), each step checked against the
+preview's commands (preview.h: the Auto button, a language, a theme, a brightness, a dump of the labels), each step checked against the
 log: Apply writes the timeout then the override, Cancel and sleep discard the sheet, a touch on a sleeping screen
 only wakes it, the screen sleeps after Panel Sleep After, the Auto button sets Auto and wakes it, the override
-expires back to Auto, Panel Language relabels at once, Panel Theme recolours at once. docs/plans/s3-panel.md, A4.
+expires back to Auto, Panel Language relabels at once, Panel Theme recolours at once, Panel Brightness lights the
+screen at its level, and Status' − / + change it. docs/plans/s3-panel.md, A4.
 The screen PIN (A18): « Change » asks for it on the pad, five wrong PINs lock it, the right one after the lock opens the
 sheet, sleep relocks and discards a half-typed PIN, Status and the Auto button never ask, Panel PIN takes four digits or
 nothing, Factory Reset forgets it. The pad's shots (pin, pin-typing, pin-wrong, pin-locked) are of the `auto` scenario only.
@@ -163,6 +164,7 @@ AT = {
     "30": (68, 155), "60": (182, 155), "120": (296, 155), "never": (410, 155),
     "cancel": (276, 282), "apply": (406, 282),
     "back": (406, 282),
+    "bright_down": (164, 282), "bright_up": (302, 282),
     "tile": (240, 270),
     # the PIN pad: its keys (3 across from x 228, 74 wide, 8 apart; 4 down from y 46, 58 high, 6 apart), Cancel
     "k1": (265, 75), "k2": (347, 75), "k3": (429, 75),
@@ -254,6 +256,21 @@ FLOWS = [
         ("send", "theme light"), ("expect", r"Panel Theme: light"), ("expect", r"Theme applied: light"),
         ("label", r"^Change$"),
         ("send", "theme dark"), ("expect", r"Theme applied: dark"),
+    ]),
+    ("Panel Brightness lights the screen at its level, at once and on wake", "auto", {"PANEL_SLEEP_S": "3"}, [
+        ("send", "brightness 40"), ("expect", r"Panel Brightness: 40 %"), ("expect", r"backlight 40 %"),
+        ("expect", r"Sleep after 3 s"), ("expect", r"backlight 0 %"),
+        ("send", "brightness 70"), ("expect", r"Panel Brightness: 70 %"), ("wait", 0.3),
+        ("absent", r"backlight 70 %"),
+        ("tap", "tile"), ("expect", r"Wake: backlight on"), ("expect", r"backlight 70 %"),
+    ]),
+    ("Status' − / + set Panel Brightness by 10, within 10–100 %", "auto", {}, [
+        ("tap", "bar"), ("wait", 0.3), ("label", r"^Brightness$"), ("label", r"^100\xa0%$"),
+        ("tap", "bright_up"), ("wait", 0.3), ("absent", r"Panel Brightness: 1[01]0 %"),
+        ("tap", "bright_down"), ("expect", r"Panel Brightness: 90 %"), ("expect", r"backlight 90 %"),
+        ("tap", "bright_down"), ("expect", r"Panel Brightness: 80 %"), ("label", r"^80\xa0%$"),
+        ("send", "brightness 10"), ("expect", r"Panel Brightness: 10 %"), ("wait", 0.3), ("label", r"^10\xa0%$"),
+        ("tap", "bright_down"), ("wait", 0.3), ("absent", r"Panel Brightness: 0 %"), ("label", r"^10\xa0%$"),
     ]),
     # ---- the screen PIN (A18). 1234 is the PIN; 0000 is wrong. A wrong PIN is logged without its digits.
     ("a right PIN opens the sheet; the pad asked first", "auto", {"PANEL_PIN": "1234"}, [

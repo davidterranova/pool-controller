@@ -46,7 +46,7 @@ class CheckTest(unittest.TestCase):
                     for digit in arg:
                         self.assertIn(f"k{digit}", shoot.AT, title)
                 if kind == "send":
-                    self.assertIn(arg.split(" ")[0], {"dump", "auto", "lang", "theme", "pin", "pinset", "reset"}, title)
+                    self.assertIn(arg.split(" ")[0], {"dump", "auto", "lang", "theme", "pin", "pinset", "reset", "brightness"}, title)
 
     def test_the_pads_keys_sit_on_the_grid_local_panel_draws(self):
         # 3 across from x 228 (74 wide, 8 apart), 4 down from y 46 (58 high, 6 apart): the centres

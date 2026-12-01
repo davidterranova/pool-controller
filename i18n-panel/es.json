@@ -12,7 +12,8 @@
     "unit": {
       "celsius": "°C",
       "litre": "L",
-      "dbm": "dBm"
+      "dbm": "dBm",
+      "percent": "%"
     },
     "home": {
       "change": "Cambiar",
@@ -63,6 +64,7 @@
       "signal": "Señal",
       "ip": "Dirección IP",
       "scan": "Escanee para abrir la página del controlador",
+      "brightness": "Brillo",
       "update": {
         "label": "Actualización",
         "installing": "Instalando",

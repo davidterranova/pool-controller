@@ -713,6 +713,8 @@
         "dark": "Dark",
         "light": "Light"
       },
+      "brightness": "Screen brightness",
+      "brightness_sub": "How bright the screen is while lit. Asleep, it stays off.",
       "sleep": "Screen off after",
       "sleep_sub": "Without a touch. A touch or the Auto button turns it back on.",
       "ignored": "Touches ignored while asleep",
