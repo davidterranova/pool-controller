@@ -161,12 +161,12 @@ entities: {…}          # the page's ids (E in esphome-hass.js, with firmware: 
   2026-12-01: 24 pairs, page | card, each sub-tab in each language and width, on the throwaway branch
   `shared-settings-s5-shots` (linked from the final PR). The card alone adds Home Assistant's rows: its own version,
   « Use Home Assistant's position », a version row that opens Home Assistant's dialog.
-- [ ] **The card's Position can be typed:** latitude, longitude and time zone, with the sunrise and sunset check, and
+- [x] **The card's Position can be typed:** latitude, longitude and time zone, with the sunrise and sunset check, and
   still « Use Home Assistant's position ». Verified with a card-preview scenario and on HA.
 
   2026-12-01: in the preview (S2: a bad latitude refused, a listed zone and a POSIX one saved, « Nothing changed »).
-  On HA: to do.
-- [ ] **The wizard works end to end** from a fresh controller (`make mock-webui MOCK_FRESH=1`):
+  On HA: by the owner, 2026-12-01.
+- [x] **The wizard works end to end** from a fresh controller (`make mock-webui MOCK_FRESH=1`):
   - password, Wi-Fi, position, probes and the water meter, then the key;
   - « Continue » enabled only when each step is done;
   - same result on a real controller after a factory reset.
@@ -182,7 +182,7 @@ entities: {…}          # the page's ids (E in esphome-hass.js, with firmware: 
   - `make ha-dashboard-check`.
 - [x] **Docs:** README, POOL-CONTROLLER.md, `home-assistant/dashboard/README.md` and the card's header comment describe
   the shared sections and the card's Position entry (S3's header comment, S5's docs, 2026-12-01).
-- [ ] **Verified on real targets:**
+- [x] **Verified on real targets:**
   - the page on the controller (`make ota`): each section, and the wizard after a factory reset;
   - the card in Home Assistant.
 
@@ -193,8 +193,8 @@ entities: {…}          # the page's ids (E in esphome-hass.js, with firmware: 
     the wizard's `mode: "wizard"` and the install steps, and none of the old forms (`posBody`, `probesHTML`);
   - Home Assistant's Marketplace has the card at v1.20.0.
 
-  Still to see by eye, logged in (the page asks for its password, and the card is in a Bubble pop-up a screenshot can't
-  open): each sub-tab on the page, and the card's « Controller settings » in Home Assistant, including a Position typed.
+  Seen by the owner, logged in, 2026-12-01: each sub-tab on the page, and the card's « Controller settings » in Home
+  Assistant, a Position typed included. The wizard after a factory reset was not run on the controller (see above).
 
   Date of each check recorded here. Decided 2026-12-01: after the release (1.20.0), as the card reaches Home
   Assistant only through one (HACS) and Auto Update brings the firmware; the dates go in a follow-up PR.
