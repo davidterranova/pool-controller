@@ -135,7 +135,10 @@ display:
     cs_pin: ${display_cs_pin}
     dc_pin: ${display_dc_pin}
     reset_pin: ${display_reset_pin}
-    data_rate: 80MHz
+    # 40 MHz, measured on the bench (S14): at 80 MHz, a redraw while the
+    # backlight dims (its PWM's noise) sometimes came out garbled, a button
+    # in the wrong colour.
+    data_rate: 40MHz
     # The IPS panel shows inverted colours without it (S6: the light theme
     # came out black).
     invert_colors: true
