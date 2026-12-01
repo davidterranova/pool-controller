@@ -175,58 +175,6 @@
       "pool_temperature": "une mesure de la sonde du bassin",
       "sun": "le lever et le coucher du soleil"
     },
-    "pw": {
-      "new": "Nouveau mot de passe",
-      "confirm": "Confirmer",
-      "min": "8 caractères au moins.",
-      "others_relog": "Les autres appareils devront se reconnecter avec ; celui-ci le fait de lui-même.",
-      "short": "Mot de passe : 8 caractères au moins.",
-      "long": "Mot de passe : 64 caractères au plus.",
-      "differ": "Les deux saisies diffèrent.",
-      "not_confirmed": "Le contrôleur n'a pas confirmé le mot de passe.",
-      "page_changed": "Mot de passe de la page changé : les autres appareils devront se reconnecter.",
-      "ota_changed": "Mot de passe OTA changé."
-    },
-    "pos": {
-      "lat": "Latitude (°)",
-      "lon": "Longitude (°)",
-      "rounded": "Arrondies à 0,01° (environ 1 km) : assez pour le soleil, sans situer la maison. Nord et est positifs. Sur une carte, un appui long sur la piscine donne ses coordonnées.",
-      "other_posix": "Autre : chaîne POSIX…",
-      "posix": "Chaîne POSIX",
-      "iana": "Nom (IANA, affiché)",
-      "browser_unlisted": "Ce navigateur est sur {zone}, absent de la liste : choisissez un fuseau à la même heure, ou saisissez sa chaîne POSIX (la colonne « TZ » de la base des fuseaux).",
-      "name_display": "Le nom ne sert qu'à l'affichage ; le contrôleur applique la chaîne POSIX.",
-      "posix_invalid": "Chaîne POSIX invalide.",
-      "iana_invalid": "Nom IANA invalide (Zone/Ville).",
-      "preset": "Préréglé d'après ce navigateur.",
-      "keeps_both": "Le contrôleur garde les deux : {zone}, qu'il affiche, et la chaîne POSIX qu'il applique, {posix}.",
-      "sun_intro": "Avec la latitude et la longitude, le contrôleur calcule le lever et le coucher du soleil, d'où il place la filtration.",
-      "polar_day": "Avec ces valeurs, aujourd'hui : jour polaire. Vérifiez le signe de la latitude.",
-      "polar_night": "Avec ces valeurs, aujourd'hui : nuit polaire. Vérifiez le signe de la latitude.",
-      "sun": "Avec ces valeurs, aujourd'hui : lever {rise}, coucher {set}. S'ils sont loin des vôtres, vérifiez les signes et le fuseau.",
-      "bad_degrees": "Latitude entre -90 et 90, longitude entre -180 et 180, en degrés décimaux.",
-      "bad_posix": "Fuseau horaire : chaîne POSIX invalide.",
-      "bad_name": "Nom du fuseau : Zone/Ville, comme Asia/Kolkata.",
-      "tz_refused": "Le contrôleur a refusé ce fuseau : sa chaîne POSIX ne passe pas son analyse.",
-      "not_confirmed": "Le contrôleur n'a pas confirmé la position."
-    },
-    "probes": {
-      "scanning": "Recherche des sondes sur le bus 1-Wire…",
-      "role_of": "Rôle de la sonde {address}",
-      "unused": "Non utilisée",
-      "none": "Aucune sonde n'a répondu sur le bus 1-Wire. Vérifiez le câblage, puis relancez la détection.",
-      "hint": "Pour les reconnaître, tenez-en une dans la main : en une minute elle prend plusieurs degrés. {pool} (sur le retour du filtre) est indispensable, le plan et le hors gel en dépendent ; les deux autres sont facultatives.",
-      "rescan": "Relancer la détection",
-      "no_answer": "pas de réponse",
-      "trend_up": "↗ se réchauffe",
-      "trend_down": "↘ refroidit",
-      "moved": "{role} : sonde {probe} ; {previous} n'a plus de rôle",
-      "found": {
-        "one": "{count} sonde trouvée",
-        "other": "{count} sondes trouvées"
-      },
-      "found_none": "Aucune sonde trouvée"
-    },
     "fill": {
       "heading": "Compteur d'eau",
       "optional": "facultatif",

@@ -6,11 +6,13 @@
  *     Wi-Fi → position and time zone → probes → Home Assistant, one step per missing item, opened at
  *     the first one. A step is done when Setup State no longer lists its item, so a page reopened
  *     after joining the home network, or after a factory reset, resumes where it should.
+ *   - Steps 1, 3 and 4 draw piscine-card's sections in `mode: wizard` (the page password, the position, the probes'
+ *     roles), the same as Réglages contrôleur's and Home Assistant's card (docs/plans/shared-controller-settings.md);
+ *     the wizard keeps its flow: the steps, their words, « Continuer », step 2's Wi-Fi and step 5's key.
  *   - Réglages contrôleur › Sécurité › Home Assistant: the encryption key (paste, generate, forget). The tab's other
- *     sections are piscine-card's own (variant: controller, app.js), as in Home Assistant's card; the wizard's steps
- *     still draw their forms here until they embed those sections too (docs/plans/shared-controller-settings.md, S4).
+ *     sections are piscine-card's own (variant: controller, app.js).
  *   - A new Page Password ends every login session (docs/plans/page-login.md), this page's too: the page logs in
- *     again with it at once (login.js), in the wizard as in Accès (app.js).
+ *     again with it at once (login.js, through EspHass.textWriter: app.js), in the wizard as in Accès.
  *   - The fill meter (fill-meter.yaml) is optional, so not a Setup State item: the wizard's step 4 asks about it
  *     (« J'ai un compteur » runs its pulse test, « Pas de compteur » turns it off) without ever blocking a step.
  *   - A factory reset, from this page or Home Assistant, wipes the page password: Setup State asking for it again
@@ -24,13 +26,9 @@
  * Setup State. app.js mounts this with its own helpers and calls the returned update on every change.
  */
 import {
-  SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, shortAddress, probeTrend,
+  SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, shortAddress,
   validApiKey, WAITING_FOR, FILL_DETECT, fillStatus,
 } from "./setup-model.js";
-import {
-  TIMEZONES, posixOf, validPosix, validZoneName, browserZone, clockIn,
-  passwordProblem, parseDegrees, degreesInput, sunTimes,
-} from "./settings-model.js";
 import { t, fmt, andList, onLang } from "./page-i18n.js";
 
 /** The steps, in Setup State's order (SETUP_ITEMS): their short name (the step list) and title, setup.step.<item>. */
@@ -49,11 +47,8 @@ const AP_SSID = "pool-controller";
 const HOME_URL = "http://pool-controller.local";
 /** How long a write may take to show in Setup State: the firmware republishes it right after each one. */
 const CONFIRM_MS = 3000;
-/** Detected Probes readings kept per probe, for its trend (every minute on the device). */
-const READINGS_KEPT = 12;
-const trendText = (trend) => (trend ? t(`setup.probes.trend_${trend}`) : "");
 
-export function mountSetup({ hass, E, login, ui }) {
+export function mountSetup({ hass, E, ui }) {
   const { icon, esc, toast, fmt1, bars } = ui;
   const $ = (id) => document.getElementById(id);
   const st = (id) => hass.states[id];
@@ -64,11 +59,9 @@ export function mountSetup({ hass, E, login, ui }) {
   const refused = (e) => toast(t("page.refused", { error: e.message }), true);
 
   const wz = { open: false, step: 1, seen: false, afterReset: false, joinedFromHotspot: false };
-  const view = { forget: false, paste: null, busy: false, scanUntil: 0 };
+  const view = { forget: false, paste: null, busy: false };
   let keyOrigin = null; // "paste" | "generated": how this page set the API key, for the wording only
-  const readings = new Map(); // probe address -> its last readings
-  let probesSeen = "", lastMode = null, lastMissing = null;
-  const browserTz = browserZone();
+  let lastMode = null, lastMissing = null;
   const joinHome = $("joinForm").parentNode; // step 2 borrows the Réglages contrôleur tab's network list and form
 
   /* ------------------------------------------------------------ device state */
@@ -79,9 +72,6 @@ export function mountSetup({ hass, E, login, ui }) {
   const roleAddress = (key) => (text(E[key]) && s(E[key]) !== NO_PROBE ? s(E[key]) : null);
   const probes = () => parseDetectedProbes(s(E.detectedProbes));
   const linked = () => s(E.haLink) === "on";
-  const scanning = () => Date.now() < view.scanUntil;
-  /** Whether the page's language writes decimals with a comma (« 43,30 »): how the position's fields show. */
-  const comma = () => fmt().number(1.5).includes(",");
   const deg = (v) => (Number.isFinite(v) ? `${fmt().number(v, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}°` : "—");
   /** The controller's « HH:MM » in the page's time format. */
   const hm = (v) => {
@@ -114,198 +104,39 @@ export function mountSetup({ hass, E, login, ui }) {
       const el = host.querySelector(`form[data-form="${form}"] [name="${name}"]`);
       if (el && el.value !== value) el.value = value;
     }
-    host.querySelectorAll('form[data-form="pos"]').forEach(posHints);
     return true;
   }
   const row = (ic, label, value, sub = "", cls = "") => `<div class="erow"><span class="ic">${icon(ic)}</span>
     <span class="name"><span>${label}</span>${sub ? `<small>${sub}</small>` : ""}</span><span class="val${cls ? ` ${cls}` : ""}">${value}</span></div>`;
-  const tag = (label, cls = "") => `<span class="stag${cls ? ` ${cls}` : ""}">${label}</span>`;
   const hero = (cls, ic, title, sub) => `<div class="wz-hero ${cls}"><span class="ic">${icon(ic)}</span><span><b>${title}</b><small>${sub}</small></span></div>`;
   const lineBtn = (act, ic, label, extra = "") => `<button type="button" class="btn line" data-act="${act}"${extra}>${icon(ic)}<span>${label}</span></button>`;
 
-  /* ------------------------------------------------------------ passwords (page, OTA) */
+  /* ------------------------------------------------------------ the steps' sections: piscine-card's */
 
-  /** The wizard's step 1: the page password, typed twice. */
-  const pwForm = () => `<form class="form" data-form="pw" autocomplete="off">
-    <label>${t("page.pw.label")}<span class="pw"><input name="pw" type="password" maxlength="64" autocomplete="new-password">
-      <button type="button" class="btn" data-act="eye" title="${t("page.pw.show")}" aria-label="${t("page.pw.show_aria")}">${icon("eye")}</button></span></label>
-    <label>${t("setup.pw.confirm")}<input name="pw2" type="password" maxlength="64" autocomplete="new-password"></label>
-  </form>`;
-
-  /** Sends the page password once and clears the form; true when the controller took it. */
-  async function savePassword(form) {
-    const pw = form.elements.pw.value, problem = passwordProblem(pw, form.elements.pw2.value);
-    if (problem) {
-      toast(t(`setup.pw.${problem}`), true);
-      form.elements[pw.length < 8 || pw.length > 64 ? "pw" : "pw2"].focus();
-      return false;
-    }
-    form.reset(); // sent once, never kept nor shown again
-    try {
-      // A new Page Password ends every session, this page's too: it logs in again with it, so nothing asks for it.
-      // Should that fail, the login screen says why.
-      if (!(await login.changePassword(() => hass.setText(E.pagePassword, pw), pw))) return false;
-    } catch (e) {
-      refused(e);
-      return false;
-    }
-    if (!(await confirmed("page_password"))) {
-      toast(t("setup.pw.not_confirmed"), true);
-      return false;
-    }
-    return true;
-  }
-
-  /* ------------------------------------------------------------ position and time zone */
-
-  /** The zone the form starts on: the controller's, else this browser's (from the table, or by hand). */
-  function tzPick() {
-    const posix = text(E.timezone), name = text(E.timezoneName);
-    if (posix) return posixOf(name) === posix ? { sel: name, posix: "", name: "" } : { sel: "__posix", posix, name };
-    return posixOf(browserTz) ? { sel: browserTz, posix: "", name: "" } : { sel: "__posix", posix: "", name: browserTz };
-  }
-  /** The dropdown: the preset list, plus the zone picked when posixOf() knows it and the list doesn't. */
-  const zoneChoices = (sel) => {
-    const names = TIMEZONES.map(([iana]) => iana);
-    return sel !== "__posix" && !names.includes(sel) ? [sel, ...names] : names;
-  };
-  /** The wizard's step 3: the position and the time zone, written by « Continuer ». */
-  function posForm() {
-    const p = tzPick(), c = comma();
-    return `<form class="form" data-form="pos" autocomplete="off">
-      <div class="two"><label>${t("setup.pos.lat")}<input name="lat" inputmode="decimal" value="${degreesInput(n(E.latitude), c)}" placeholder="${c ? "48,85" : "48.85"}" autocomplete="off"></label>
-        <label>${t("setup.pos.lon")}<input name="lon" inputmode="decimal" value="${degreesInput(n(E.longitude), c)}" placeholder="${c ? "2,35" : "2.35"}" autocomplete="off"></label></div>
-      <p class="hint">${t("setup.pos.rounded")}</p>
-      <label>${t("card.pos.tz")}<select name="tz">${zoneChoices(p.sel).map((iana) => `<option${iana === p.sel ? " selected" : ""}>${esc(iana)}</option>`).join("")}
-        <option value="__posix"${p.sel === "__posix" ? " selected" : ""}>${t("setup.pos.other_posix")}</option></select></label>
-      <div class="two" data-posix${p.sel === "__posix" ? "" : " hidden"}>
-        <label>${t("setup.pos.posix")}<input name="posix" class="mono" maxlength="64" value="${esc(p.posix)}" placeholder="IST-5:30" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
-        <label>${t("setup.pos.iana")}<input name="iana" class="mono" maxlength="64" value="${esc(p.name)}" placeholder="Asia/Kolkata" spellcheck="false" autocapitalize="off" autocomplete="off"></label></div>
-      <p class="hint" data-tzhint></p>
-      <p class="hint" data-sun></p>
-    </form>`;
-  }
-  function posRead(f) {
-    const lat = parseDegrees(f.elements.lat.value), lon = parseDegrees(f.elements.lon.value);
-    const sel = f.elements.tz.value, own = sel === "__posix";
-    const posix = own ? f.elements.posix.value.trim() : posixOf(sel);
-    const name = own ? f.elements.iana.value.trim() : sel;
-    return { lat, lon, sel, own, posix, name,
-      okLat: lat !== null && Math.abs(lat) <= 90, okLon: lon !== null && Math.abs(lon) <= 180,
-      okTz: validPosix(posix), okName: validZoneName(name) };
-  }
-  /** The form's live hints: the zone kept, a zone typed by hand, and today's sunrise and sunset with these values. */
-  function posHints(f) {
-    const v = posRead(f), bad = (txt) => `<span class="bad">${txt}</span>`;
-    f.querySelector("[data-posix]").hidden = !v.own;
-    f.querySelector("[data-tzhint]").innerHTML = v.own
-      ? (browserTz && !posixOf(browserTz) ? `${t("setup.pos.browser_unlisted", { zone: `<b>${esc(browserTz)}</b>` })} ` : "")
-        + `${t("setup.pos.name_display")} `
-        + (v.posix && !v.okTz ? `${bad(t("setup.pos.posix_invalid"))} ` : "")
-        + (v.name && !v.okName ? bad(t("setup.pos.iana_invalid")) : "")
-      : `${!text(E.timezone) && v.sel === browserTz ? `${t("setup.pos.preset")} ` : ""}${t("setup.pos.keeps_both", { zone: `<b>${esc(v.sel)}</b>`, posix: `<span class="mono">${esc(v.posix)}</span>` })}`;
-    let sun = t("setup.pos.sun_intro");
-    if (v.okLat && v.okLon && v.okTz) {
-      const sunT = sunTimes(v.lat, v.lon), loc = fmt().locale;
-      sun = sunT.polar ? t(`setup.pos.polar_${sunT.polar}`)
-        : t("setup.pos.sun", { rise: `<b>${clockIn(sunT.rise, v.name, v.posix, loc)}</b>`, set: `<b>${clockIn(sunT.set, v.name, v.posix, loc)}</b>` });
-    }
-    f.querySelector("[data-sun]").innerHTML = sun;
-  }
   /**
-   * Writes what changed: Latitude, Longitude, then Timezone and Timezone Name together. The firmware's
-   * own parser has the last word on the POSIX string, so its echo is awaited. "same", "saved" or null.
+   * Steps 1, 3 and 4 draw piscine-card's sections in `mode: wizard`: the page password's form, the position, the probes'
+   * roles, the same as « Réglages contrôleur » and Home Assistant's card. Each element lives as long as the page, so
+   * what is typed survives a repaint: a step's HTML has a placeholder ([data-sec]) the element moves into. « Continuer »
+   * writes the password and the position (their save()); the wizard never reads their DOM, only their events.
    */
-  async function savePosition(f) {
-    const v = posRead(f);
-    const fail = (key) => (toast(t(key), true), null);
-    if (!v.okLat || !v.okLon) return fail("setup.pos.bad_degrees");
-    if (!v.okTz) return fail("setup.pos.bad_posix");
-    if (!v.okName) return fail("setup.pos.bad_name");
-    const changed = { lat: v.lat !== n(E.latitude), lon: v.lon !== n(E.longitude), tz: v.posix !== text(E.timezone), name: v.name !== text(E.timezoneName) };
-    if (!Object.values(changed).some(Boolean)) return "same";
-    try {
-      if (changed.lat) await hass.setNumber(E.latitude, v.lat);
-      if (changed.lon) await hass.setNumber(E.longitude, v.lon);
-      if (changed.tz) await hass.setText(E.timezone, v.posix);
-      if (changed.name) await hass.setText(E.timezoneName, v.name);
-    } catch (e) {
-      refused(e);
-      return null;
-    }
-    if (changed.tz && !(await until(() => text(E.timezone) === v.posix, 3000))) return fail("setup.pos.tz_refused");
-    if (!(await confirmed("position"))) return fail("setup.pos.not_confirmed");
-    return "saved";
+  const STEP_SECTION = { 1: "access", 3: "position", 4: "probes" };
+  const sections = {};
+  /** Each section's form, valid or not, as it last said (piscine-section-change); unknown until it is edited. */
+  const valid = {};
+  for (const section of Object.values(STEP_SECTION)) {
+    const el = document.createElement("piscine-card");
+    el.setConfig({ variant: "controller", section, mode: "wizard", icons: ui.icons, entities: ui.entities });
+    sections[section] = el;
   }
-
-  /* ------------------------------------------------------------ probes */
-
-  /** The wizard's step 4: each detected probe, its reading and its role. */
-  function probesHTML() {
-    if (scanning()) return `<div class="scan"><span class="ic">${icon("magnify-scan")}</span>${t("setup.probes.scanning")}</div>`;
-    const list = probes(), roleOf = (address) => ROLES.find((r) => roleAddress(r.key) === address);
-    const rows = list.map(({ address }) => {
-      const r = roleOf(address), a = esc(address);
-      return `<div class="probe${r ? " has" : ""}"><span class="ic">${icon("thermometer")}</span>
-        <span><span class="t num" data-ptemp="${a}"></span><span class="trend" data-ptrend="${a}"></span><small class="mono">${a}</small></span>
-        <select data-probe="${a}" aria-label="${t("setup.probes.role_of", { address: a })}"><option value="">${t("setup.probes.unused")}</option>
-          ${ROLES.map((x) => `<option value="${x.key}"${r === x ? " selected" : ""}>${t(x.label)}</option>`).join("")}</select></div>`;
-    }).join("");
-    return (list.length ? `<div class="probes">${rows}</div>` : `<p class="hint">${t("setup.probes.none")}</p>`)
-      + `<p class="hint">${t("setup.probes.hint", { pool: `<b>${t("card.read.pool")}</b>` })}</p>`
-      + `<div class="rowbtns">${lineBtn("rescan", "magnify", t("setup.probes.rescan"))}</div>`;
-  }
-  function recordReadings() {
-    const textNow = s(E.detectedProbes) || "";
-    if (textNow === probesSeen) return;
-    probesSeen = textNow;
-    for (const { address, celsius } of parseDetectedProbes(textNow)) {
-      const r = readings.get(address) || [];
-      r.push(celsius);
-      if (r.length > READINGS_KEPT) r.shift();
-      readings.set(address, r);
+  const isSection = (el) => Object.values(sections).includes(el);
+  const slot = (section) => `<div class="wz-sec" data-sec="${section}"></div>`;
+  /** Each step's section into its placeholder, fed while the wizard is open. */
+  function placeSections() {
+    for (const host of $("wzBody").querySelectorAll("[data-sec]")) {
+      const el = sections[host.dataset.sec];
+      if (el.parentNode !== host) host.appendChild(el);
     }
-  }
-  /** Live readings, patched in place: an open role select is never rebuilt under the finger. */
-  function patchProbes() {
-    for (const { address, celsius } of probes()) {
-      const reading = Number.isFinite(celsius) ? `${fmt1(celsius)} °C` : t("setup.probes.no_answer");
-      const trend = trendText(probeTrend(readings.get(address) || []));
-      document.querySelectorAll(`[data-ptemp="${CSS.escape(address)}"]`).forEach((el) => { if (el.textContent !== reading) el.textContent = reading; });
-      document.querySelectorAll(`[data-ptrend="${CSS.escape(address)}"]`).forEach((el) => { if (el.textContent !== trend) el.textContent = trend; });
-    }
-  }
-  /** One role per probe: the role that had this probe goes back to none, then the new one takes it. */
-  async function setRole(address, roleKey) {
-    const current = ROLES.find((r) => roleAddress(r.key) === address);
-    const role = ROLES.find((r) => r.key === roleKey);
-    const previous = role && roleAddress(role.key);
-    try {
-      if (current && current !== role) await hass.select(E[current.key], NO_PROBE);
-      if (role) await hass.select(E[role.key], address);
-    } catch (e) {
-      refused(e);
-      return;
-    }
-    if (role && previous && previous !== address) {
-      toast(t("setup.probes.moved", { role: t(role.label), probe: shortAddress(address), previous: shortAddress(previous) }));
-    }
-  }
-  async function rescan() {
-    view.scanUntil = Date.now() + 2500;
-    render();
-    try {
-      await hass.press(E.rescanProbes);
-    } catch (e) {
-      view.scanUntil = 0;
-      refused(e);
-      return;
-    }
-    setTimeout(() => {
-      const k = probes().length;
-      toast(k ? t("setup.probes.found", { count: k }) : t("setup.probes.found_none"), !k);
-      render();
-    }, 2600);
+    if (wz.open) for (const el of Object.values(sections)) el.hass = hass;
   }
 
   /* ------------------------------------------------------------ the fill meter (fill-meter.yaml) */
@@ -464,7 +295,7 @@ export function mountSetup({ hass, E, login, ui }) {
         ? `<p class="wz-intro">${t("setup.wz1.after_reset", { needs: andList(m.map(need)) })}</p>`
         : `<p class="wz-intro">${t("setup.wz1.new")}</p>`)
         + `<p class="hint">${t("setup.wz1.hotspot", { ssid: AP_SSID })}</p>
-        ${pwForm()}
+        ${slot("access")}
         <p class="hint">${t("setup.wz1.hint")}</p>
         ${m.includes("page_password") ? "" : `<p class="hint okl">${t("setup.wz1.set")}</p>`}`;
     }
@@ -488,10 +319,10 @@ export function mountSetup({ hass, E, login, ui }) {
         + `<p class="wz-intro">${t("setup.wz2.intro")}</p>`
         + `<p class="hint">${t("setup.wz2.lose_link", { item: '<span class="mono">wifi</span>' })}</p>`;
     }
-    if (step === 3) return `<p class="wz-intro">${t("setup.wz3.intro")}</p>${posForm()}`;
+    if (step === 3) return `<p class="wz-intro">${t("setup.wz3.intro")}</p>${slot("position")}`;
     if (step === 4) {
       const k = probes().length;
-      return (k ? `<p class="wz-intro">${t("setup.wz4.found", { count: k })}</p>` : "") + probesHTML()
+      return (k ? `<p class="wz-intro">${t("setup.wz4.found", { count: k })}</p>` : "") + slot("probes")
         + (hasFill() ? fillWizard() : "");
     }
     if (step === 5) {
@@ -531,7 +362,9 @@ export function mountSetup({ hass, E, login, ui }) {
   function stepNav(step, m) {
     if (step === 6) return `<span class="sp"></span><button type="button" class="btn fill" data-act="wz-finish">${t("setup.nav.open")}</button>`;
     const blocked = view.busy || !hass.connected
-      || (step === 2 && m.includes("wifi")) || (step === 4 && (!roleAddress("poolProbe") || scanning())) || (step === 5 && m.includes("api_key"));
+      || (step === 1 && m.includes("page_password") && valid.access !== true)
+      || (step === 2 && m.includes("wifi")) || (step === 3 && valid.position === false)
+      || (step === 4 && !roleAddress("poolProbe")) || (step === 5 && m.includes("api_key"));
     const last = !m.some((item) => item !== SETUP_ITEMS[step - 1]);
     return `${step > 1 ? `<button type="button" class="btn line" data-act="wz-back">${t("setup.nav.back")}</button>` : ""}<span class="sp"></span>
       <button type="button" class="btn fill" data-act="wz-next"${blocked ? " disabled" : ""}>${t(last ? "setup.nav.finish" : "setup.nav.next")}</button>
@@ -559,25 +392,22 @@ export function mountSetup({ hass, E, login, ui }) {
     chip.className = `chip ${!hass.connected ? "bad" : step <= 5 ? "" : "ok"}`;
     chip.textContent = t(!hass.connected ? "page.conn.lost" : step <= 5 ? "setup.nav.not_configured" : "setup.nav.configured");
     paint($("wzBody"), stepBody(step, m));
+    placeSections();
     paint($("wzNav"), stepNav(step, m));
   }
   async function wzNext() {
     if (view.busy) return;
-    const step = wz.step, form = $("wzBody").querySelector("form");
+    const step = wz.step;
     view.busy = true;
     render();
     try {
       if (step === 1) {
-        if (form.elements.pw.value || form.elements.pw2.value) {
-          if (!(await savePassword(form))) return;
-        } else if (isMissing("page_password")) {
-          toast(t("setup.wz1.choose"), true);
-          form.elements.pw.focus();
-          return;
-        }
+        const r = await sections.access.save(); // nothing typed: "same"
+        if (r === null) return;
+        if (r === "same" && isMissing("page_password")) return toast(t("setup.wz1.choose"), true);
       }
       if (step === 2 && isMissing("wifi")) return;
-      if (step === 3 && !(await savePosition(form))) return;
+      if (step === 3 && !(await sections.position.save())) return;
       if (step === 4 && !roleAddress("poolProbe")) return toast(t("setup.wz4.need_pool"), true);
       if (step === 4 && !(await confirmed("probes"))) return toast(t("setup.wz4.not_confirmed"), true);
       if (step === 5 && isMissing("api_key")) return;
@@ -618,13 +448,6 @@ export function mountSetup({ hass, E, login, ui }) {
         location.hash = "#controle";
         toast(t("setup.nav.configured_toast"));
         break;
-      case "eye": {
-        const input = b.parentNode.querySelector("input"), show = input.type === "password";
-        input.type = show ? "text" : "password";
-        b.innerHTML = icon(show ? "eye-off" : "eye");
-        b.title = t(show ? "page.pw.hide" : "page.pw.show");
-        return;
-      }
       case "key-paste": view.paste = b.dataset.ctx; break;
       case "key-cancel": view.paste = null; break;
       case "key-skip":
@@ -636,7 +459,6 @@ export function mountSetup({ hass, E, login, ui }) {
       case "ha-forget": view.forget = true; break;
       case "ha-forget-no": view.forget = false; break;
       case "ha-forget-yes": await forgetKey(); break;
-      case "rescan": return rescan();
       case "fill-yes": // the wizard: « J'ai un compteur » turns it on if needed, then tests it
         if (fillOn() || await setFill(true)) await fillTest();
         break;
@@ -654,19 +476,15 @@ export function mountSetup({ hass, E, login, ui }) {
     if (kind === "key") await saveKey(form);
     render();
   }
-  async function onChange(ev) {
-    const sel = ev.target.closest?.("select[data-probe]");
-    if (!sel) return;
-    await setRole(sel.dataset.probe, sel.value);
-    render();
-  }
   document.addEventListener("click", onClick);
   document.addEventListener("submit", onSubmit);
-  document.addEventListener("change", onChange);
-  document.addEventListener("input", (ev) => {
-    const form = ev.target.closest?.('form[data-form="pos"]');
-    if (form) posHints(form);
+  // The steps' sections: whether their form is ready (« Continuer »), and Enter in one, which runs it.
+  document.addEventListener("piscine-section-change", (ev) => {
+    if (!isSection(ev.target)) return;
+    valid[ev.detail.section] = ev.detail.valid;
+    render();
   });
+  document.addEventListener("piscine-section-submit", (ev) => { if (isSection(ev.target) && wz.open) wzNext(); });
 
   /* ------------------------------------------------------------ every change */
 
@@ -679,7 +497,6 @@ export function mountSetup({ hass, E, login, ui }) {
     renderWizard();
     renderSections();
     renderBanner();
-    patchProbes();
   }
   return function update() {
     if (!st(E.setupState)) return; // a firmware from before the settings: nothing to set up here
@@ -695,7 +512,6 @@ export function mountSetup({ hass, E, login, ui }) {
     // a factory reset (here or from Home Assistant) wiped the page password: the wizard asks for what it erased
     if (m && lastMissing && !lastMissing.includes("page_password") && m.includes("page_password") && !wz.open) openWizard(m);
     if (m) lastMissing = m;
-    recordReadings();
     render();
   };
 }

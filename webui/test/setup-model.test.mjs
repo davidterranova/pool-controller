@@ -2,11 +2,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, probeTrend, validApiKey, fillStatus,
+  SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, validApiKey, fillStatus,
 } from "../setup-model.js";
 import {
   TIMEZONES, posixOf, validPosix, validZoneName, posixStandardOffset, clockIn, passwordProblem, parseDegrees, degreesInput,
-  sunTimes, nudgeOffset, parseAlarmMinutes,
+  sunTimes, nudgeOffset, parseAlarmMinutes, probeTrend,
 } from "../settings-model.js";
 
 test("Setup State: configured, the missing items in the wizard's order, or unknown", () => {
