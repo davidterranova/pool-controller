@@ -65,14 +65,19 @@ The panel has three tabs, the controller's own page's, so the pop-up needs no da
   one opens Home Assistant's more-info, with its history), then « Filtration and freeze protection » (« Filtration et hors gel »), every
   setting with its Apply gate, and the last 7 days of filtration against the plan. On a screen, the plan and the probes on the left,
   the settings and the 7 days on the right, as on the controller's own page;
-- « Controller settings » (« Réglages contrôleur »), four sub-tabs as on the controller's own page: « Probes » (« Sondes »), each probe on
-  the bus with its role and its offset, and the water meter (on or off, its test, « Alarm after » (« Alarme après »)); « Security »
-  (« Sécurité »), the passwords and logging every device out; « System » (« Système »), the Wi-Fi, a link to the controller's page for
-  its log, « Restart » (« Redémarrer ») and « Factory settings » (« Réglages d'usine »); and « General » (« Général »): the controller's position and time zone, with « Use Home Assistant's position and time zone » (« Utiliser la position et le fuseau de Home Assistant ») (Home Assistant's location rounded to 0.01°, its zone as the controller's
+- « Controller settings » (« Réglages contrôleur »), four sub-tabs as on the controller's own page, which draws the same sections
+  (`variant: controller`): « Probes » (« Sondes »), each probe on
+  the bus with its role and its offset (a slider with − / +), and the water meter (on or off, its test, « Alarm after » (« Alarme
+  après »)); « Security » (« Sécurité »), the passwords (each typed twice, shown on demand) and logging every device out; « System »
+  (« Système »), the Wi-Fi, a link to the controller's page for its log, « Restart » (« Redémarrer ») and « Factory settings » (« Réglages
+  d'usine »), whose question says what it erases and what it keeps; and « General » (« Général »): the controller's position and time
+  zone, typed (latitude, longitude, the zone from a list or as a POSIX string, today's sunrise and sunset as a check, « Save »
+  (« Enregistrer »)) or with « Use Home Assistant's position and time zone » (« Utiliser la position et le fuseau de Home Assistant ») (Home Assistant's location rounded to 0.01°, its zone as the controller's
   Timezone Name and its POSIX string), then the firmware on its update entity (installed and latest
   version, a tap opening Home Assistant's own update dialog with the release notes, « Check » (« Vérifier »),
   « Install » (« Installer »), held by the firmware while a manual override or a fill runs: the card asks first, then
-  says it waits, and the wait can be cancelled; automatic updates, what a scheduled check finds, and how
+  says it waits, and the wait can be cancelled; then the install step by step: the download with its percentage, the
+  restart, « Installed » (« Installée »); automatic updates, what a scheduled check finds, and how
   often to check). A firmware without the update entity (before v1.4) has no firmware section.
 
 `settings_tab: false` drops both « Settings » (« Réglages ») tabs, and with them the tab bar. `temperatures` (before
