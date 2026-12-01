@@ -11,7 +11,7 @@ enum Lang : uint8_t { EN = 0, FR = 1, ES = 2 };
 inline constexpr int LANG_COUNT = 3;
 inline constexpr const char *LANG_CODES[LANG_COUNT] = {"en", "fr", "es"};
 
-inline constexpr int KEY_COUNT = 69;
+inline constexpr int KEY_COUNT = 71;
 
 // Sorted by byte, for panel_ui::find_key.
 inline constexpr const char *KEYS[KEY_COUNT] = {
@@ -55,6 +55,7 @@ inline constexpr const char *KEYS[KEY_COUNT] = {
     "panel.sheet.hint.until",
     "panel.sheet.title",
     "panel.status.back",
+    "panel.status.brightness",
     "panel.status.ip",
     "panel.status.network",
     "panel.status.not_connected",
@@ -84,6 +85,7 @@ inline constexpr const char *KEYS[KEY_COUNT] = {
     "panel.unit.celsius",
     "panel.unit.dbm",
     "panel.unit.litre",
+    "panel.unit.percent",
 };
 
 // TEXTS[key][lang], in KEYS' order: en, fr, es.
@@ -128,6 +130,7 @@ inline constexpr const char *TEXTS[KEY_COUNT][LANG_COUNT] = {
     {"{speed} until {time}, then back to Auto", "{speed} jusqu'à {time}, puis retour en Auto", "{speed} hasta las {time}, después vuelve a Auto"},  // panel.sheet.hint.until
     {"Pump mode", "Mode de la pompe", "Modo de la bomba"},  // panel.sheet.title
     {"Back", "Retour", "Volver"},  // panel.status.back
+    {"Brightness", "Luminosité", "Brillo"},  // panel.status.brightness
     {"IP address", "Adresse IP", "Dirección IP"},  // panel.status.ip
     {"Wi-Fi network", "Réseau Wi-Fi", "Red Wi-Fi"},  // panel.status.network
     {"Not connected", "Non connecté", "No conectado"},  // panel.status.not_connected
@@ -157,6 +160,7 @@ inline constexpr const char *TEXTS[KEY_COUNT][LANG_COUNT] = {
     {"°C", "°C", "°C"},  // panel.unit.celsius
     {"dBm", "dBm", "dBm"},  // panel.unit.dbm
     {"L", "L", "L"},  // panel.unit.litre
+    {"%", "%", "%"},  // panel.unit.percent
 };
 
 }  // namespace panel_i18n

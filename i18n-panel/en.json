@@ -11,7 +11,8 @@
     "unit": {
       "celsius": "°C",
       "litre": "L",
-      "dbm": "dBm"
+      "dbm": "dBm",
+      "percent": "%"
     },
     "home": {
       "change": "Change",
@@ -55,6 +56,7 @@
       "signal": "Signal strength",
       "ip": "IP address",
       "scan": "Scan to open the controller's page",
+      "brightness": "Brightness",
       "update": {
         "label": "Update",
         "installing": "Installing",

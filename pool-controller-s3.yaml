@@ -152,7 +152,10 @@ display:
     cs_pin: ${display_cs_pin}
     dc_pin: ${display_dc_pin}
     reset_pin: ${display_reset_pin}
-    data_rate: 80MHz
+    # 40 MHz, measured on the bench (S14): at 80 MHz, a redraw while the
+    # backlight dims (its PWM's noise) sometimes came out garbled, a button
+    # in the wrong colour.
+    data_rate: 40MHz
     # The IPS panel shows inverted colours without it (S6: the light theme
     # came out black).
     invert_colors: true
@@ -195,7 +198,11 @@ output:
   - platform: ledc
     id: panel_backlight_output
     pin: ${backlight_pin}
-    frequency: 20kHz
+    # 60 kHz, measured on the bench (S14): dimmed at 20 kHz and below, the
+    # PWM's noise drew vertical lines on the screen and the touch controller
+    # lost its sensitivity after a few touches. At 60 kHz the LEDC keeps
+    # 10 bits, ample for 10–100 % in 5 % steps.
+    frequency: 60kHz
 
 light:
   # The backlight, internal: the panel lights it on wake and turns it off on
@@ -206,6 +213,9 @@ light:
     internal: true
     restore_mode: ALWAYS_ON
     default_transition_length: 250ms
+    # Linear: Panel Brightness is the PWM duty, so its 10 % floor stays readable (ESPHome's default gamma, 2.8,
+    # would make it 0.2 %).
+    gamma_correct: 1.0
 
 binary_sensor:
   # The Auto button: a press sets Manual Override to Auto, whatever the panel

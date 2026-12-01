@@ -159,6 +159,7 @@ export const SCENARIOS = [
   // The ESP32-S3 build's touch panel (local-panel.yaml): Général › Écran, absent on a WROOM (every other scenario).
   { id: "touch-panel", name: "Écran tactile (S3)", note: "Langue, thème, mise en veille et touchers ignorés de l'écran du contrôleur", tab: "controller",
     states: { panelLang: { s: "fr", a: { options: ["en", "fr", "es"] } }, panelTheme: { s: "dark", a: { options: ["dark", "light"] } },
+      panelBrightness: { s: 70, a: { min: 10, max: 100, step: 5, mode: "slider", unit_of_measurement: "%", icon: "mdi:brightness-6" } },
       panelSleep: { s: 120, a: { min: 15, max: 600, step: 15, mode: "slider", unit_of_measurement: "s", icon: "mdi:sleep" } },
       panelIgnored: { s: "3", a: { state_class: "total_increasing" } } } },
   { id: "no-stats", name: "Pas encore de statistiques", note: "Le recorder n'a rien compilé : graphiques vides", recorder: "empty" },

@@ -43,7 +43,7 @@ class CheckTest(unittest.TestCase):
                     x, y = shoot.AT[arg]
                     self.assertTrue(0 <= x < shoot.WIDTH and 0 <= y < shoot.HEIGHT, f"{title}: {arg}")
                 if kind == "send":
-                    self.assertIn(arg.split(" ")[0], {"dump", "auto", "lang", "theme"}, title)
+                    self.assertIn(arg.split(" ")[0], {"dump", "auto", "lang", "theme", "brightness"}, title)
 
     def test_scenarios_come_from_preview_h(self):
         names = shoot.scenarios()
