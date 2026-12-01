@@ -186,6 +186,16 @@ entities: {…}          # the page's ids (E in esphome-hass.js, with firmware: 
   - the page on the controller (`make ota`): each section, and the wizard after a factory reset;
   - the card in Home Assistant.
 
+  2026-12-01, after the 1.20.0 release (Auto Update, then the owner's update in HACS):
+  - the controller runs v1.20.0 (Firmware Version, 15:55), back online in Auto, Setup State `configured`, Update
+    Status `up_to_date`;
+  - it serves the 1.20.0 page: its bundle (`/0.js`) has the shared sections (`fwHost` … `resetHost`), `textWriter`,
+    the wizard's `mode: "wizard"` and the install steps, and none of the old forms (`posBody`, `probesHTML`);
+  - Home Assistant's Marketplace has the card at v1.20.0.
+
+  Still to see by eye, logged in (the page asks for its password, and the card is in a Bubble pop-up a screenshot can't
+  open): each sub-tab on the page, and the card's « Controller settings » in Home Assistant, including a Position typed.
+
   Date of each check recorded here. Decided 2026-12-01: after the release (1.20.0), as the card reaches Home
   Assistant only through one (HACS) and Auto Update brings the firmware; the dates go in a follow-up PR.
 
