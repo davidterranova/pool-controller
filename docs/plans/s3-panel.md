@@ -234,7 +234,7 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
 - The transfer leaves it, like Panel Language: a setting of the panel itself.
 
 **2026-12-01: screen brightness, a screen PIN and the last hour of logs (asked by the owner; S14–S16)**
-- **Panel Brightness** (S14): a config number, 10–100 %, step 5, default 100 %, a slider in « Screen » (« Écran »). A wake lights the backlight at it; a change while lit applies at once; asleep stays dark. 10 % is the floor so the screen never looks dead while lit.
+- **Panel Brightness** (S14): a config number, 10–100 %, step 5, default 100 %, a slider in « Screen » (« Écran »). A wake lights the backlight at it; a change while lit applies at once; asleep stays dark. 10 % is the floor so the screen never looks dead while lit. The backlight is linear (`gamma_correct: 1.0`): the slider is the PWM duty, since ESPHome's default gamma (2.8) would turn 10 % into 0.2 % (S14).
 - **Panel PIN** (S15), settled with the owner: **it locks changes only.**
   - Readings, Status and the Auto button need no PIN: Auto is always safe, and the button stays « independent of the touch controller » (2026-11-21).
   - « Change » asks for the PIN before the sheet opens. Once typed, the panel stays unlocked until the screen sleeps.
@@ -798,13 +798,13 @@ Only S6 waits for the display.
 S14, S15 and S16 need no new wiring: each is checked in the preview or the mock, then on the bench screen. They touch different parts (S14 « Screen » and the backlight, S15 « Access » and the sheet, S16 the logger and the page's log), so they run in parallel; whoever merges second merges `feat/s3-panel` in.
 
 #### S14: Panel Brightness
-- [ ] `local-panel.yaml`: Panel Brightness (contract), restored global `panel_brightness`; `on_resume` and the boot light `panel_backlight` at it; a change while lit applies at once, asleep it doesn't light the screen. Log tag `panel`.
-- [ ] The preview's stand-in has the number, and logs the level it would light.
-- [ ] Card and page: « Brightness » (« Luminosité », « Brillo ») slider in « Screen », between the theme and Panel Sleep After; `SCREEN_KEYS` gains `panelBrightness`; keys in `home-assistant/i18n/{en,fr,es}.json`.
-- [ ] The mock has the entity; `make card-shots` at 390 px in the three languages.
+- [x] `local-panel.yaml`: Panel Brightness (contract), restored global `panel_brightness`; `on_resume` and the boot light `panel_backlight` at it; a change while lit applies at once, asleep it doesn't light the screen. Log tag `panel`.
+- [x] The preview's stand-in has the number, and logs the level it would light; `make panel-preview-check`'s flow « Panel Brightness lights the screen at its level, at once and on wake » (a `brightness <%>` command).
+- [x] Card and page: « Screen brightness » (« Luminosité de l'écran », « Brillo de la pantalla ») slider in « Screen », between the theme and Panel Sleep After; `SCREEN_KEYS` gains `panelBrightness`; keys in `home-assistant/i18n/{en,fr,es}.json`.
+- [x] The mock has the entity (`--panel`), so does the card preview's scenario; « Screen » at 390 px in the three languages; `make card-preview-check` passes.
 - [ ] Bench: A17's screen part.
 - [ ] Done when A17 holds.
-- [ ] **Docs:** POOL-CONTROLLER.md « Local touch panel », the card's header comment, `local-panel.yaml`'s header.
+- [x] **Docs:** POOL-CONTROLLER.md « Local web UI » (« Screen »), README's mock flag, the card's header comment, `local-panel.yaml`'s header. POOL-CONTROLLER.md has no « Local touch panel » section yet: S13 writes it, brightness included.
 
 #### S15: Panel PIN
 - [ ] `panel_ui.h`: `pin_guard` (the lockout: 5 wrong → 30 s, doubling up to 15 min, reset on a right PIN; unlocked until sleep), `valid_pin()`; tests in `tools/tests/panel_ui_test.cpp`.

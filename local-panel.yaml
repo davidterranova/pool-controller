@@ -32,8 +32,10 @@
 #   - The Auto button: the S3's hardware block sets Auto (it works whatever the panel does); here it also discards
 #     the sheet, shows Home and wakes the screen.
 #   - Panel Language relabels every widget at once; Panel Theme recolours them at once (panel_apply_theme).
+#   - The backlight lights at Panel Brightness at boot and on every wake; a change shows at once while lit, and a
+#     sleeping screen stays dark (panel_backlight_on).
 #   - Every text is redrawn every 5 s (the readings, the time left), on a language change, and after Apply.
-#   - Log tag `panel`: wake, sleep, every Apply with what it wrote, the Auto button, ignored touches and bursts.
+#   - Log tag `panel`: wake, sleep, Panel Brightness, every Apply with what it wrote, the Auto button, ignored touches and bursts.
 #
 # Texts: every one through panel_ui.h's T() / tr_prefix() from panel_i18n.h, never a literal
 # (.claude/rules/translations.md). panel_i18n.h is generated from i18n-panel/{en,fr,es}.json: make panel-i18n.
@@ -41,12 +43,14 @@
 # Entities (names are English and never renamed once published):
 #   Panel Language          select, config: en, fr, es (codes; the page shows the languages' names)
 #   Panel Sleep After       number, config: 15–600 s, step 15, default 60
+#   Panel Brightness        number, config: 10–100 %, step 5, default 100: the backlight while lit
 #   Panel Theme             select, config: dark, light (codes; the page shows « Dark » / « Light »), default dark
 #   Panel Ignored Touches   sensor, diagnostic: touches that only woke the screen, since boot
 # Stable globals, never renamed (an NVS key is the md5 of its global's id):
 #   panel_lang     uint8_t (panel_i18n::Lang), default en
 #   panel_sleep_s  uint16_t, seconds, default 60
 #   panel_theme    uint8_t (panel_ui::Theme), default dark
+#   panel_brightness  uint8_t, %, default 100
 
 esphome:
   # A list: pool-controller.yaml has its own. panel_ui.h includes panel_i18n.h, so both are copied.
@@ -65,6 +69,9 @@ esphome:
             id(panel_sleep_after).publish_state(id(panel_sleep_s));
             id(panel_theme_select).publish_state(panel_ui::theme_code(panel_ui::current_theme));
             id(panel_ignored_touches).publish_state(0);
+            id(panel_brightness_number).publish_state(id(panel_brightness));
+        # The backlight came on at 100 % (restore_mode ALWAYS_ON): Panel Brightness's level from the first frame.
+        - script.execute: panel_backlight_on
         - script.execute: panel_apply_theme
         - script.execute: panel_refresh
 
@@ -81,6 +88,10 @@ globals:
     type: uint8_t
     restore_value: true
     initial_value: '0'
+  - id: panel_brightness
+    type: uint8_t
+    restore_value: true
+    initial_value: '100'
 
 select:
   # The panel's language, as a code (en, fr, es): the page shows the languages' names (S5), and the setup wizard
@@ -141,6 +152,31 @@ number:
           id(panel_sleep_s) = (uint16_t) lroundf(x);
           id(panel_sleep_after).publish_state(id(panel_sleep_s));
           ESP_LOGI("panel", "Panel Sleep After: %u s", (unsigned) id(panel_sleep_s));
+      - script.execute: panel_settings_save
+  # The backlight's level while lit. 10 % is the floor: a lit screen never looks dead. A change shows at once while
+  # lit; asleep, the screen stays dark and wakes at the new level.
+  - platform: template
+    name: "Panel Brightness"
+    id: panel_brightness_number
+    icon: mdi:brightness-6
+    entity_category: config
+    unit_of_measurement: "%"
+    mode: slider
+    min_value: 10
+    max_value: 100
+    step: 5
+    lambda: 'return (float) id(panel_brightness);'
+    set_action:
+      - lambda: |-
+          id(panel_brightness) = (uint8_t) std::clamp<long>(lroundf(x), 10, 100);
+          id(panel_brightness_number).publish_state(id(panel_brightness));
+          ESP_LOGI("panel", "Panel Brightness: %u %%", (unsigned) id(panel_brightness));
+      - if:
+          condition:
+            not:
+              - lvgl.is_paused
+          then:
+            - script.execute: panel_backlight_on
       - script.execute: panel_settings_save
 
 sensor:
@@ -251,7 +287,7 @@ lvgl:
       then:
         - script.execute: panel_sleep
   on_resume:
-    - light.turn_on: panel_backlight
+    - script.execute: panel_backlight_on
     - logger.log: {level: INFO, tag: panel, format: "Wake: backlight on"}
   style_definitions:
     # LVGL's theme gives every container a dark text colour, which its labels inherit: the panel's containers set
@@ -982,6 +1018,13 @@ script:
     then:
       - script.execute: panel_refresh
       - lvgl.page.show: panel_status_page
+
+  # The backlight at Panel Brightness: at boot, on wake, and on a change while lit.
+  - id: panel_backlight_on
+    then:
+      - light.turn_on:
+          id: panel_backlight
+          brightness: !lambda 'return id(panel_brightness) / 100.0f;'
 
   # After Panel Sleep After with no touch.
   - id: panel_sleep

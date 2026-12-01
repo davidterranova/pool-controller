@@ -697,6 +697,8 @@
         "dark": "Oscuro",
         "light": "Claro"
       },
+      "brightness": "Brillo de la pantalla",
+      "brightness_sub": "La intensidad de la pantalla encendida. En reposo, sigue apagada.",
       "sleep": "Apagar la pantalla tras",
       "sleep_sub": "Sin tocarla. Un toque o el botón Auto la vuelve a encender.",
       "ignored": "Toques ignorados en reposo",

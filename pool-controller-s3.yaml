@@ -189,6 +189,9 @@ light:
     internal: true
     restore_mode: ALWAYS_ON
     default_transition_length: 250ms
+    # Linear: Panel Brightness is the PWM duty, so its 10 % floor stays readable (ESPHome's default gamma, 2.8,
+    # would make it 0.2 %).
+    gamma_correct: 1.0
 
 binary_sensor:
   # The Auto button: a press sets Manual Override to Auto, whatever the panel

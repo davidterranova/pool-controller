@@ -13,7 +13,8 @@
 // `[preview] ready`: shoot.py takes the screenshot then, and its check reads the labels.
 //
 // Commands, one per line on the program's stdin (shoot.py's flows): `dump` (the labels again, then `dumped`),
-// `auto` (the Auto button: pressed, released), `lang <code>` (Panel Language), `theme <code>` (Panel Theme).
+// `auto` (the Auto button: pressed, released), `lang <code>` (Panel Language), `theme <code>` (Panel Theme),
+// `brightness <%>` (Panel Brightness).
 //
 // shoot.py reads the scenario names from SCENARIOS below: one list.
 

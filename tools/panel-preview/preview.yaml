@@ -114,6 +114,9 @@ light:
     output: panel_backlight_output
     restore_mode: ALWAYS_ON
     default_transition_length: 0s
+    # Linear: Panel Brightness is the PWM duty, so its 10 % floor stays readable (ESPHome's default gamma, 2.8,
+    # would make it 0.2 %).
+    gamma_correct: 1.0
 
 binary_sensor:
   # As the S3's: a press sets Auto.
@@ -252,6 +255,8 @@ interval:
             id(panel_language).make_call().set_option(c.substr(5)).perform();
           } else if (c.rfind("theme ", 0) == 0) {
             id(panel_theme_select).make_call().set_option(c.substr(6)).perform();
+          } else if (c.rfind("brightness ", 0) == 0) {
+            id(panel_brightness_number).make_call().set_value(atof(c.substr(11).c_str())).perform();
           } else {
             ESP_LOGE("preview", "no command %s", c.c_str());
           }

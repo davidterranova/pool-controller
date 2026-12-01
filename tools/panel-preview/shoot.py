@@ -7,10 +7,11 @@ With --check it fails when a run shows a dictionary key instead of its text, « 
 couldn't find (`no text for …`, panel_ui.h's on_missing), logs an error, never gets ready, or exits early.
 
 Flows (--check, or --flows alone): the panel used as a person would, by taps on the screen (xdotool) and the
-preview's commands (preview.h: the Auto button, a language, a dump of the labels), each step checked against the
+preview's commands (preview.h: the Auto button, a language, a theme, a brightness, a dump of the labels), each step checked against the
 log: Apply writes the timeout then the override, Cancel and sleep discard the sheet, a touch on a sleeping screen
 only wakes it, the screen sleeps after Panel Sleep After, the Auto button sets Auto and wakes it, the override
-expires back to Auto, Panel Language relabels at once, Panel Theme recolours at once. docs/plans/s3-panel.md, A4.
+expires back to Auto, Panel Language relabels at once, Panel Theme recolours at once, Panel Brightness lights the
+screen at its level. docs/plans/s3-panel.md, A4.
 
 Runs in tools/panel-preview/Dockerfile's image, from the repo's root:
   python3 tools/panel-preview/shoot.py PROGRAM [--check] [--lang fr,es] [--only auto,off] [--screen home,sheet]
@@ -238,6 +239,13 @@ FLOWS = [
         ("send", "theme light"), ("expect", r"Panel Theme: light"), ("expect", r"Theme applied: light"),
         ("label", r"^Change$"),
         ("send", "theme dark"), ("expect", r"Theme applied: dark"),
+    ]),
+    ("Panel Brightness lights the screen at its level, at once and on wake", "auto", {"PANEL_SLEEP_S": "3"}, [
+        ("send", "brightness 40"), ("expect", r"Panel Brightness: 40 %"), ("expect", r"backlight 40 %"),
+        ("expect", r"Sleep after 3 s"), ("expect", r"backlight 0 %"),
+        ("send", "brightness 70"), ("expect", r"Panel Brightness: 70 %"), ("wait", 0.3),
+        ("absent", r"backlight 70 %"),
+        ("tap", "tile"), ("expect", r"Wake: backlight on"), ("expect", r"backlight 70 %"),
     ]),
     ("Status opens from the status bar, Back returns", "auto", {}, [
         ("tap", "bar"), ("wait", 0.3),
