@@ -6,7 +6,7 @@
  *   POST /{domain}/{name}/{action}?…   number set, select set, text set, button press, fan/switch turn_on|off,
  *                                       update install
  *   GET /login/session   whether this browser's login session is alive (and keeps it so)
- *   GET /log/history[?after=N]   the S3 build's last hour of logs (components/log_history), fetched when a stream
+ *   GET /log/history[?after=N]   the S3 build's last 24 h of logs (components/log_history), fetched when a stream
  *                                opens and merged in front of its log events (log-history.js); a 404 = none
  *
  * Once a Page Password is set, the controller answers 401 without a login session (docs/plans/page-login.md): a 401
@@ -188,8 +188,9 @@ export class EspHass extends EventTarget {
     this.lastEventAt = 0;
     this.connected = false;
     this.logs = []; // {t, level, tag, msg, raw, up, seq, live}: the controller's log, see log-history.js
-    this.logHistory = false; // the controller sent its last hour of logs (the S3 build; others answer 404)
+    this.logHistory = false; // the controller sent its last 24 h of logs (the S3 build; others answer 404)
     this.logSeq = 0; // the newest history line held: the next fetch asks for what comes after it
+    this.logBoot = null; // the controller's running boot, as the newest history line says
     this._logStart = 0; // where, in `logs`, the lines of the open stream begin
     this._logRun = 0; // the latest history fetch: an older one's answer is dropped
     this._noLogHistory = false;
@@ -236,7 +237,7 @@ export class EspHass extends EventTarget {
         this.uptimeAt = Date.now();
       }
       // A stream's first ping, the config, is its open: what the log holds from here on came from this stream, and
-      // the controller's last hour of logs is fetched for what came before (or while the page was away).
+      // the controller's last 24 h of logs is fetched for what came before (or while the page was away).
       if ("title" in data) {
         this._logStart = this.logs.length;
         this._loadLogHistory(Number(data.uptime) || 0);
@@ -388,7 +389,7 @@ export class EspHass extends EventTarget {
   }
 
   /**
-   * GET /log/history (components/log_history, the S3 build): the controller's last hour of logs, or, after a
+   * GET /log/history (components/log_history, the S3 build): the controller's last 24 h of logs, or, after a
    * reconnect, what came after the last line held (`?after=`). It goes in front of this stream's own lines, and
    * a line that is in both is kept once (log-history.js). A 404 is a firmware without it: asked no more, and the
    * page shows the live log only, as before. A refused or failed fetch is left: the next stream asks again.
@@ -417,9 +418,10 @@ export class EspHass extends EventTarget {
     this.logHistory = true;
     if (entries.length) {
       const t = stampEntries(entries, { nowMs, uptimeMs: uptimeS * 1000 });
-      const merged = mergeHistory(this.logs, this._logStart, entries.map((e, i) => fromHistory(e, t[i])));
+      const merged = mergeHistory(this.logs, this._logStart, entries.map((e, i) => fromHistory(e, t[i])), this.logBoot);
       this.logs = merged.lines;
       this._logStart = merged.liveStart;
+      this.logBoot = merged.boot;
       this.logSeq = entries[entries.length - 1].seq;
       this._trimLogs();
     }

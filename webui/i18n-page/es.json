@@ -108,7 +108,8 @@
       "none": "Aún no hay ninguna línea. El controlador solo envía los mensajes emitidos mientras la página está abierta (nivel INFO y superiores).",
       "none_shown": "Ninguna línea que mostrar aquí.",
       "earlier": "Antes arriba, en directo abajo",
-      "history_note": "El controlador guarda la última hora de mensajes hasta que se reinicie.",
+      "history_note": "El controlador guarda las últimas 24 horas de mensajes, incluidos los reinicios.",
+      "restart": "Controlador reiniciado",
       "count": {
         "one": "{count} línea",
         "other": "{count} líneas"

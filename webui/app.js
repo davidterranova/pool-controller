@@ -23,7 +23,7 @@ import { mountSetup } from "./setup.js";
 import { WAITING_FOR } from "./setup-model.js";
 import { mountLogin } from "./login.js";
 import { keepAlive } from "./session.js";
-import { dividerAt, logMax } from "./log-history.js";
+import { dividers, RENDER_MAX, LIVE_MAX } from "./log-history.js";
 import { t, fmt, setLang, onLang, pageLang, applyStatic, langSwitch } from "./page-i18n.js";
 
 const hass = new EspHass();
@@ -664,27 +664,28 @@ const LOG_FILTERS = { all: () => true, warn: (l) => l.level === "warn" || l.leve
 let logFilter = "all", logPaused = false;
 const logBox = $("log");
 function logLine(l) {
-  const d = new Date(l.t);
   const row = document.createElement("div");
   row.className = l.level;
-  row.innerHTML = `<span class="t">${fmt().time(d, { second: "2-digit" })}</span>` +
+  // A line of an earlier boot whose time can't be told has none: its time is not made up.
+  row.innerHTML = `<span class="t">${l.t === null ? "" : fmt().time(new Date(l.t), { second: "2-digit" })}</span>` +
     `${l.tag ? `<span class="tag">[${esc(l.tag)}]</span> ` : ""}${esc(l.msg)}`;
   return row;
 }
-/** The line between the controller's history and the lines that came live (the S3 build, log-history.js). */
-function earlierDivider() {
+/** A line across the log: « restart » where the controller restarted, « earlier » between its history and the lines that came live (log-history.js). */
+function logDivider(kind) {
   const row = document.createElement("div");
-  row.className = "earlier";
-  row.textContent = t("page.log.earlier");
+  row.className = `divider ${kind}`;
+  row.textContent = t(`page.log.${kind}`);
   return row;
 }
 function renderLog() {
   logBox.innerHTML = "";
-  const lines = hass.logs.filter(LOG_FILTERS[logFilter]);
+  let lines = hass.logs.filter(LOG_FILTERS[logFilter]);
+  if (lines.length > RENDER_MAX) lines = lines.slice(-RENDER_MAX); // the page keeps a day, the box draws the newest
   if (!lines.length) logBox.innerHTML = `<div class="none">${t(hass.logHistory ? "page.log.none_shown" : "page.log.none")}</div>`;
-  const divider = dividerAt(lines);
+  const marks = dividers(lines);
   lines.forEach((l, i) => {
-    if (i === divider) logBox.appendChild(earlierDivider());
+    for (const m of marks) if (m.index === i) logBox.appendChild(logDivider(m.kind));
     logBox.appendChild(logLine(l));
   });
   $("logCount").textContent = t("page.log.count", { count: hass.logs.length });
@@ -698,12 +699,12 @@ hass.addEventListener("log", (ev) => {
   if (logPaused) return;
   if (!LOG_FILTERS[logFilter](ev.detail)) return;
   // The first live line after a history: redrawn once, with the divider before it.
-  if (hass.logHistory && !logBox.querySelector(".earlier") && dividerAt(hass.logs.filter(LOG_FILTERS[logFilter])) >= 0) return renderLog();
+  if (hass.logHistory && !logBox.querySelector(".divider.earlier") && dividers(hass.logs.filter(LOG_FILTERS[logFilter]).slice(-RENDER_MAX)).some((m) => m.kind === "earlier")) return renderLog();
   const atEnd = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 24;
   logBox.querySelector(".none")?.remove();
   logBox.appendChild(logLine(ev.detail));
-  const rows = () => logBox.querySelectorAll(":scope > :not(.earlier)");
-  while (rows().length > logMax(hass.logHistory)) rows()[0].remove();
+  const rows = () => logBox.querySelectorAll(":scope > :not(.divider)");
+  while (rows().length > (hass.logHistory ? RENDER_MAX : LIVE_MAX)) rows()[0].remove();
   $("logCount").textContent = t("page.log.count", { count: hass.logs.length });
   if (atEnd) scrollLogToEnd();
 });

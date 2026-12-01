@@ -1,15 +1,15 @@
-// The log history's pure parts: reading /log/history, stamping its lines, and merging it with the live log.
+// The log history's pure parts: reading /log/history, stamping its lines, merging it with the live log, the dividers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  parseLine, parseHistory, stampEntries, fromHistory, fromLive, mergeHistory, dividerAt, normalise, logMax, LIVE_MAX,
-  HISTORY_MAX,
+  parseLine, parseHistory, stampEntries, fromHistory, fromLive, mergeHistory, dividers, normalise, logMax, LIVE_MAX,
+  HISTORY_MAX, RENDER_MAX,
 } from "../log-history.js";
 
-const merge = (logs, liveStart, fetched) => mergeHistory(logs, liveStart, fetched).lines;
+const merge = (logs, liveStart, fetched, knownBoot) => mergeHistory(logs, liveStart, fetched, knownBoot).lines;
 const GREEN = (s) => `\x1b[0;32m${s}\x1b[0m`;
-const entry = (seq, up, line, utc = null, lvl = 3) => ({ seq, up, utc, lvl, line });
-const hist = (seq, up, line, t = 0) => fromHistory(entry(seq, up, line), t);
+const entry = (seq, up, line, utc = null, boot = 1, lvl = 3) => ({ seq, boot, up, utc, lvl, line });
+const hist = (seq, up, line, boot = 1, t = 0) => fromHistory(entry(seq, up, line, null, boot), t);
 const live = (up, line, t = 0) => fromLive(line, String(up), t);
 const texts = (lines) => lines.map((l) => l.msg);
 
@@ -21,19 +21,20 @@ test("a line as ESPHome writes it: level, tag and message, colours dropped", () 
 
 test("the history body is read line by line, oldest first, a damaged line skipped", () => {
   const body =
-    `{"seq":1,"up":1000,"utc":1767225600,"lvl":3,"line":"a"}\n` +
-    `{"seq":2,"up":1500,"utc":null,"lvl":1,"line":"b \\"q\\" \\u001b[0m"}\n` +
+    `{"seq":1,"boot":4,"up":1000,"utc":1767225600,"lvl":3,"line":"a"}\n` +
+    `{"seq":2,"boot":4,"up":1500,"utc":null,"lvl":1,"line":"b \\"q\\" \\u001b[0m"}\n` +
     `not json\n` +
-    `{"seq":3,"up":"x","utc":null,"lvl":3,"line":"bad up"}\n` +
-    `{"seq":4,"up":2000,"utc":null,"lvl":3,"line":"cut sho`; // a response cut short
+    `{"seq":3,"boot":4,"up":"x","utc":null,"lvl":3,"line":"bad up"}\n` +
+    `{"seq":4,"boot":4,"up":2000,"utc":null,"lvl":3,"line":"cut sho`; // a response cut short
   assert.deepEqual(parseHistory(body), [
-    { seq: 1, up: 1000, utc: 1767225600, lvl: 3, line: "a" },
-    { seq: 2, up: 1500, utc: null, lvl: 1, line: 'b "q" \x1b[0m' },
+    { seq: 1, boot: 4, up: 1000, utc: 1767225600, lvl: 3, line: "a" },
+    { seq: 2, boot: 4, up: 1500, utc: null, lvl: 1, line: 'b "q" \x1b[0m' },
   ]);
   assert.deepEqual(parseHistory(""), []);
+  assert.equal(parseHistory(`{"seq":1,"up":5,"utc":null,"lvl":3,"line":"no boot field"}\n`)[0].boot, 0);
 });
 
-test("a line's time: its own UTC, else counted from the nearest line that has one", () => {
+test("a line's time: its own UTC, else counted from the nearest line of its boot that has one", () => {
   const utc = 1767225600; // seconds
   const e = [entry(1, 1000, "a"), entry(2, 2000, "b"), entry(3, 10000, "c", utc), entry(4, 12000, "d"), entry(5, 13500, "e")];
   const t = stampEntries(e, { nowMs: 0, uptimeMs: 0 });
@@ -44,10 +45,29 @@ test("a line's time: its own UTC, else counted from the nearest line that has on
   assert.equal(t[0], utc * 1000 - 9000);
 });
 
-test("a controller whose clock was never set: counted back from its uptime now, on the page's clock", () => {
-  const e = [entry(1, 1000, "a"), entry(2, 4000, "b")];
+test("uptimes of two boots are never compared: each boot is dated by its own lines", () => {
+  const u1 = 1767225600, u2 = u1 + 7200;
+  const e = [
+    entry(1, 500, "boot 1, before its clock", null, 1), entry(2, 9000, "boot 1", u1, 1),
+    entry(3, 400, "boot 2, before its clock", null, 2), entry(4, 8000, "boot 2", u2, 2), entry(5, 9000, "boot 2", null, 2),
+  ];
+  const t = stampEntries(e, { nowMs: 0, uptimeMs: 0 });
+  assert.equal(t[0], u1 * 1000 - 8500);
+  assert.equal(t[2], u2 * 1000 - 7600);
+  assert.equal(t[4], u2 * 1000 + 1000);
+});
+
+test("a controller whose clock was never set: the running boot is counted back from its uptime now", () => {
+  const e = [entry(1, 1000, "a", null, 3), entry(2, 4000, "b", null, 3)];
   const t = stampEntries(e, { nowMs: 1_000_000, uptimeMs: 10_000 });
   assert.deepEqual(t, [1_000_000 - 9000, 1_000_000 - 6000]);
+});
+
+test("an earlier boot with no UTC time anywhere has no time: it is not made up", () => {
+  const e = [entry(1, 1000, "old boot", null, 2), entry(2, 4000, "old boot", null, 2), entry(3, 500, "running", null, 3)];
+  const t = stampEntries(e, { nowMs: 1_000_000, uptimeMs: 10_000 });
+  assert.deepEqual(t.slice(0, 2), [null, null]);
+  assert.equal(t[2], 1_000_000 - 9500);
 });
 
 test("stamping survives the uptime counter's 49-day wrap", () => {
@@ -58,12 +78,13 @@ test("stamping survives the uptime counter's 49-day wrap", () => {
 });
 
 test("a history line and a live one are the same shape, told apart by `live`", () => {
-  const h = hist(5, 100, GREEN("[I][a:1]: x"), 42);
-  assert.deepEqual({ ...h }, { level: "info", tag: "a:1", msg: "x", t: 42, up: 100, seq: 5, raw: GREEN("[I][a:1]: x"), live: false });
+  const h = hist(5, 100, GREEN("[I][a:1]: x"), 3, 42);
+  assert.deepEqual({ ...h }, { level: "info", tag: "a:1", msg: "x", t: 42, up: 100, seq: 5, boot: 3, raw: GREEN("[I][a:1]: x"), live: false });
   const l = fromLive(GREEN("[I][a:1]: x"), "100", 43);
   assert.equal(l.live, true);
   assert.equal(l.up, 100);
   assert.equal(l.seq, null);
+  assert.equal(l.boot, null, "its boot is learnt when a history arrives");
   assert.equal(fromLive("x", "", 0).up, null, "no event id: nothing to match on");
   assert.equal(fromLive("x", "abc", 0).up, null);
 });
@@ -82,14 +103,16 @@ test("first load: the history goes before the live lines, which arrived while it
     hist(2, 2000, "[I][a:1]: two"),
     hist(3, 3000, "[I][a:1]: three"), // also came live
   ];
-  const merged = merge(held, 0, fetched);
-  assert.deepEqual(texts(merged), ["one", "two", "three", "four"]);
-  assert.deepEqual(merged.map((l) => l.live), [false, false, false, true], "the duplicate is the history's; the live one only is new");
+  const r = mergeHistory(held, 0, fetched, null);
+  assert.deepEqual(texts(r.lines), ["one", "two", "three", "four"]);
+  assert.deepEqual(r.lines.map((l) => l.live), [false, false, false, true], "the duplicate is the history's; the live one only is new");
+  assert.equal(r.boot, 1);
+  assert.equal(r.lines[3].boot, 1, "the stream's lines are of the running boot");
 });
 
 test("a reconnect: lines held from the earlier stream stay, what came in the gap is added once", () => {
   // The page held the history 1-2, then the stream delivered 3 and 4; it dropped; 5 and 6 were logged meanwhile.
-  const held = [hist(1, 1000, "[I][a:1]: one"), hist(2, 2000, "[I][a:1]: two"), live(3000, "[I][a:1]: three"), live(4000, "[I][a:1]: four")];
+  const held = [hist(1, 1000, "[I][a:1]: one"), hist(2, 2000, "[I][a:1]: two"), { ...live(3000, "[I][a:1]: three"), boot: 1 }, { ...live(4000, "[I][a:1]: four"), boot: 1 }];
   const fetched = [ // GET ?after=2
     hist(3, 3000, "[I][a:1]: three"),
     hist(4, 4000, "[I][a:1]: four"),
@@ -98,16 +121,36 @@ test("a reconnect: lines held from the earlier stream stay, what came in the gap
   ];
   // The new stream opened after 4 lines; one has arrived live (6), the fetch also has it.
   const stream = [live(6000, "[I][a:1]: six")];
-  const merged = merge([...held, ...stream], held.length, fetched);
+  const merged = merge([...held, ...stream], held.length, fetched, 1);
   assert.deepEqual(texts(merged), ["one", "two", "three", "four", "five", "six"]);
   assert.deepEqual(merged.map((l) => l.live), [false, false, true, true, false, false]);
+});
+
+test("a reconnect: the lines the earlier stream delivered after its history (no boot known yet) are matched too", () => {
+  const held = [hist(1, 1000, "[I][a:1]: one"), live(3000, "[I][a:1]: three"), live(4000, "[I][a:1]: four")];
+  const r = mergeHistory(held, held.length, [hist(2, 3000, "[I][a:1]: three"), hist(3, 4000, "[I][a:1]: four"), hist(4, 5000, "[I][a:1]: five")], 1);
+  assert.deepEqual(texts(r.lines), ["one", "three", "four", "five"]);
+  assert.deepEqual(r.lines.map((l) => l.boot), [1, 1, 1, 1]);
+});
+
+test("a restart: the new boot's lines are never matched with the old boot's, whose uptimes they may equal", () => {
+  // Boot 1's live lines are held; the controller restarted and logs the same boot sequence at the same uptimes.
+  const old = [{ ...live(3000, "[I][wifi:1]: connected"), boot: 1 }, { ...live(4000, "[I][api:1]: HA connected"), boot: 1 }];
+  const fetched = [ // GET ?after=<boot 1's last>: the whole of boot 2
+    hist(10, 3001, "[I][wifi:1]: connected", 2),
+    hist(11, 4000, "[I][api:1]: HA connected", 2),
+  ];
+  const r = mergeHistory(old, old.length, fetched, 1);
+  assert.deepEqual(texts(r.lines), ["connected", "HA connected", "connected", "HA connected"]);
+  assert.deepEqual(r.lines.map((l) => l.boot), [1, 1, 2, 2]);
+  assert.equal(r.boot, 2);
 });
 
 test("a message the controller repeats is kept as many times as it came", () => {
   const same = "[I][wifi:1]: signal -60 dBm";
   const held = [live(3000, same)];
   const fetched = [hist(1, 1000, same), hist(2, 2000, same), hist(3, 3000, same)];
-  const merged = merge(held, 0, fetched);
+  const merged = merge(held, 0, fetched, null);
   assert.equal(merged.length, 3, "three copies, not four: the live one is the history's third");
   assert.equal(merged.filter((l) => l.live).length, 0);
 });
@@ -127,32 +170,42 @@ test("a live line with no event id can't be matched: it stays", () => {
 
 test("the stream's own lines start after the fetched ones", () => {
   const held = [hist(1, 1000, "[I][a:1]: one"), live(5000, "[I][a:1]: five")];
-  const r = mergeHistory(held, 1, [hist(2, 2000, "[I][a:1]: two"), hist(3, 3000, "[I][a:1]: three")]);
+  const r = mergeHistory(held, 1, [hist(2, 2000, "[I][a:1]: two"), hist(3, 3000, "[I][a:1]: three")], 1);
   assert.deepEqual(texts(r.lines), ["one", "two", "three", "five"]);
   assert.equal(r.liveStart, 3);
   assert.equal(r.lines[r.liveStart].msg, "five");
 });
 
-test("nothing fetched: the page's lines are as they were; nothing held: the history alone", () => {
+test("nothing fetched: the page's lines are as they were, and the boot it knew stays", () => {
   const held = [live(1, "[I][a:1]: x")];
-  assert.deepEqual(merge(held, 0, []), held);
-  assert.equal(mergeHistory(held, 0, []).liveStart, 0);
+  assert.deepEqual(merge(held, 0, [], null), held);
+  const r = mergeHistory(held, 0, [], 4);
+  assert.equal(r.boot, 4);
+  assert.equal(r.lines[0].boot, 4, "its live lines are of the boot it knew");
+  assert.equal(mergeHistory(held, 0, [], null).liveStart, 0);
   assert.deepEqual(texts(merge([], 0, [hist(1, 1, "[I][a:1]: y")])), ["y"]);
 });
 
-test("the divider sits before the first live line when history lines precede it", () => {
-  const h = (s) => hist(1, 1, `[I][a:1]: ${s}`);
-  const l = (s) => live(2, `[I][a:1]: ${s}`);
-  assert.equal(dividerAt([h("a"), h("b"), l("c"), l("d")]), 2);
-  assert.equal(dividerAt([l("c"), l("d")]), -1, "no history: no divider");
-  assert.equal(dividerAt([h("a"), h("b")]), -1, "nothing live yet");
-  assert.equal(dividerAt([]), -1);
-  assert.equal(dividerAt([h("a"), l("c"), h("x"), l("y")]), 1, "once");
+test("dividers: « restart » where the boot changes, « earlier » before the first live line after a history", () => {
+  const h = (s, boot) => hist(1, 1, `[I][a:1]: ${s}`, boot);
+  const l = (s, boot = 2) => ({ ...live(2, `[I][a:1]: ${s}`), boot });
+  assert.deepEqual(dividers([h("a", 1), h("b", 1), h("c", 2), l("d"), l("e")]), [
+    { index: 2, kind: "restart" },
+    { index: 3, kind: "earlier" },
+  ]);
+  assert.deepEqual(dividers([h("a", 1), h("b", 1), l("c", 1)]), [{ index: 2, kind: "earlier" }]);
+  assert.deepEqual(dividers([l("c"), l("d")]), [], "no history: no divider");
+  assert.deepEqual(dividers([h("a", 1), h("b", 1)]), [], "nothing live yet, no restart");
+  assert.deepEqual(dividers([]), []);
+  assert.deepEqual(dividers([h("a", 1), l("c", 1), h("x", 1), l("y", 1)]), [{ index: 1, kind: "earlier" }], "once");
+  assert.deepEqual(dividers([h("a", 1), h("b", 2), h("c", 3)]).map((d) => d.index), [1, 2], "each restart");
+  // Live lines whose boot isn't known yet (since the last history) don't make a restart.
+  assert.deepEqual(dividers([h("a", 2), { ...live(2, "[I][a:1]: z"), boot: null }]), [{ index: 1, kind: "earlier" }]);
 });
 
-test("the page keeps 500 lines as before, an hour of history when it has one", () => {
+test("the page keeps 500 lines as before, a day of history when it has one, and draws the newest", () => {
   assert.equal(logMax(false), LIVE_MAX);
   assert.equal(LIVE_MAX, 500);
   assert.equal(logMax(true), HISTORY_MAX);
-  assert.ok(HISTORY_MAX > LIVE_MAX);
+  assert.ok(HISTORY_MAX > RENDER_MAX && RENDER_MAX > LIVE_MAX);
 });

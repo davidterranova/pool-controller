@@ -323,8 +323,9 @@ body.locked > .top, body.locked > .tabs, body.locked > main, body.locked > .wiza
 .log .config { color: var(--cool); }
 .log .debug, .log .verbose { color: var(--secondary-text-color); }
 .log .none { color: var(--secondary-text-color); font-style: italic; }
-.log .earlier { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--secondary-text-color); font-size: 11px; font-style: italic; white-space: normal; }
-.log .earlier::before, .log .earlier::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.log .divider { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--secondary-text-color); font-size: 11px; font-style: italic; white-space: normal; }
+.log .divider::before, .log .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.log .divider.restart { color: var(--amber); font-style: normal; font-weight: 600; }
 .card .hint.lognote { margin: -8px 16px 14px; }
 
 /* ---------- piscine-card host */
