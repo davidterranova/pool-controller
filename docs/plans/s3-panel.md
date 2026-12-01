@@ -159,7 +159,7 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
   - one manifest holding both builds works for both targets, and the WROOMs in the field ignore the S3's entry;
   - but a manifest has one `version`: with « firmware only when it changed » per target (S12), a release that rebuilds the S3 alone would show every WROOM a new version. One manifest per target avoids that. S12 decides, with this.
   - Until S12, should a bench S3 check the WROOM's manifest anyway, it finds no ESP32-S3 build and installs nothing.
-- **(d) Partitions on 16 MB** (ESPHome's own table, no `partitions:` needed): otadata 0x9000 (8 KB), phy_init 0xb000 (4 KB), app0 0x10000 and app1 0x7d0000 (7,936 KB each), nvs 0xf90000 (448 KB). The app slot is 7.75 MB, so the firmware uses 15.5 % of it before LVGL. The nvs partition sits after both app slots, so `make flash-s3`'s factory image at 0x0 (1.3 MB) keeps the settings.
+- **(d) Partitions on 16 MB** (ESPHome's own table, no `partitions:` needed): otadata 0x9000 (8 KB), phy_init 0xb000 (4 KB), app0 0x10000 and app1 0x7d0000 (7,936 KB each), nvs 0xf90000 (448 KB). The app slot is 7.75 MB, so the firmware uses 15.5 % of it before LVGL. The nvs partition sits after both app slots, so `make flash-s3`'s factory image at 0x0 (1.3 MB) keeps the settings. S16 changes this table for the S3 build (see Decisions 2026-12-01 and `partitions-s3.csv`): the app slots shrink to 6 MB and a 3.5 MB `loghist` partition goes between app1 and nvs, which stays where it is.
 - **(e) `lvgl.pause` stops input: a first touch only wakes.** While paused, LVGL's touch listener hands LVGL no press (`touch_pressed_` stays false), and on release, with `resume_on_input` (on by default), LVGL resumes. No widget sees that touch. For S4:
   - resuming by touch doesn't light the backlight: do it in `lvgl: on_resume:`;
   - count ignored touches in the touchscreen's `on_touch` (the press, while still paused), not `on_release`, which runs after LVGL has resumed.
@@ -233,7 +233,7 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
 - The badges keep their colours, and the QR code its white frame, in both themes.
 - The transfer leaves it, like Panel Language: a setting of the panel itself.
 
-**2026-12-01: screen brightness, a screen PIN and the last hour of logs (asked by the owner; S14–S16)**
+**2026-12-01: screen brightness, a screen PIN and the last 24 hours of logs (asked by the owner; S14–S16)**
 - **Panel Brightness** (S14): a config number, 10–100 %, step 5, default 100 %, a slider in « Screen » (« Écran »). A wake lights the backlight at it; a change while lit applies at once; asleep stays dark. 10 % is the floor so the screen never looks dead while lit. On the screen too (the owner, 2026-12-01: that's where it gets adjusted): Status has a « Brightness » row with − / +, in steps of 10, applied at once, no PIN (comfort, not control); it writes Panel Brightness, so the page and Home Assistant follow. The info rows above it scroll when a long state outgrows them. The backlight is linear (`gamma_correct: 1.0`): the slider is the PWM duty, since ESPHome's default gamma (2.8) would turn 10 % into 0.2 % (S14). The PWM runs at 60 kHz: dimmed at 20 kHz (and at every lower frequency tried, down to 500 Hz), it drew vertical lines on the screen and the touch lost its sensitivity after a few touches; at 60 kHz both are gone (the bench, 2026-12-01). The display's SPI runs at 40 MHz, not 80: at 80 MHz a redraw while dimmed sometimes came out garbled (a button in the wrong colour); at 40 MHz it doesn't (the bench, 2026-12-01).
 - **Panel PIN** (S15), settled with the owner: **it locks changes only.**
   - Readings, Status and the Auto button need no PIN: Auto is always safe, and the button stays « independent of the touch controller » (2026-11-21).
@@ -241,10 +241,26 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
   - 4 digits, or none: no PIN = off, the default. Set and turned off from « Security » › « Access » (« Sécurité » › « Accès ») on the page and in Home Assistant's card. Write-only like the passwords: a Panel PIN Set sensor says whether one is set.
   - Wrong PINs: 5 in a row lock the pad for 30 s, then each further wrong PIN doubles the lock, up to 15 min; a right one resets it. The count lives in RAM: a restart resets it. Someone who can cut the power at the box can also reach the wiring, so the PIN keeps out a passer-by, not an attacker.
   - Factory Reset forgets it, with the passwords: it is access.
-- **The last hour of logs** (S16), settled with the owner: **the S3 build only.**
-  - The S3 keeps the messages it logs (at the logger's level, INFO) for one hour, in a ring buffer in PSRAM capped at 512 KB, and the controller's page shows them when it opens, before the live log.
-  - In RAM: a restart or a power cut loses them, and the page says so. Flash would wear for a convenience.
-  - The WROOM has no PSRAM and too little heap for an hour: it keeps the live log only, and its page stays as it is.
+- **The last 24 hours of logs, in flash** (S16), settled with the owner: **the S3 build only.**
+  - First asked as one hour in a 512 KB PSRAM ring, lost at a restart. **The owner chose flash on 2026-12-01**: the history then survives a restart, a crash, an OTA reboot and a power cut, and 24 h answers « what happened this morning? », which an hour didn't. No S3 is in the field yet (2.0.0 is not released), so changing its partition table is cheap now.
+  - The S3 keeps the messages it logs (at the logger's level, INFO) for 24 h in a dedicated flash partition, `loghist`, 3.5 MB (about 28,000 lines of average length): a ring of 4 KB sectors holding whole records (header with a magic, seq, boot counter, uptime, UTC, level, length; the line; a CRC-32). The oldest lines go first, at 24 h (by UTC time) or when the partition is full. The controller's page shows them when it opens, before the live log.
+  - **Partition table** (`partitions-s3.csv`, `esp32: partitions:` in `pool-controller-s3.yaml`): ESPHome's 16 MB table, with the app slots at 6 MB each (app0 0x10000, app1 0x610000: the firmware is 1.8 MB, 71 % of a slot free) and `loghist` at 0xc10000 (0x380000). **nvs stays at 0xf90000, 0x70000 long**, so the bench's settings survive the re-flash, and so do otadata (0x9000) and phy_init (0xb000). The factory image `make flash-s3` writes at 0x0 carries the new table (checked: its bytes at 0x8000 are the build's table). The table goes in **over USB only** (`make flash-s3`), never by OTA: a board that still has ESPHome's table and is updated over the air keeps it, has no `loghist`, and the component stays off (404, the live log only). The WROOM's table and config are untouched (A2).
+  - **Writes** (components/log_history): the logger's callback only copies the line into a RAM stage (two 8 KB buffers, in PSRAM when there is some). The main loop programs the stage every 10 s, or when 4 KB are staged; the HTTP task does when a page asks for the history (so the last seconds are in it); a safe shutdown does (`on_shutdown`). The sector after the one being written is erased ahead (at half full), so a flush costs no erase; programming appends to a page without erasing (NOR allows programming bytes that are still erased). **No flash work from the logger callback, and nothing in the flash path logs** (it would come back into the callback): the timings are reported at DEBUG afterwards (`Flash: N writes (longest X us), M erases (longest Y us)`). **A power cut loses at most the unflushed batch (up to 10 s of lines)**, and a torn last record is skipped (its sector is finished as it is, the next boot writes in the next one).
+  - **Stall per batch** (from the flash's datasheet figures; the bench measures it): a page program is ~0.4–0.7 ms (3 ms worst), so a 10-s batch of a few lines is 1–2 ms and a full 4 KB batch ~7–11 ms; a sector erase is ~45 ms (400 ms worst), once per 4 KB of log, done ahead at an idle moment. Code running from flash waits during an erase; the display keeps its picture (it has its own memory), so a hiccup of that size is not a visible stutter.
+  - **Wear arithmetic** (also in `log_history_core.h`): a line takes ~28 bytes of record plus its text (~90 bytes at INFO), ~120 bytes. Each pass over the 3.5 MB ring erases every sector once, so a sector's erases a year are bytes logged a year / 3.5 MB, against ~100,000 cycles: 1 line/min is 63 MB a year, 17 passes, 5,800 years; 10 lines/min 172 passes, 580 years; 100 lines/min 1,720 passes, 58 years; 1,000 lines/min all year (a debug storm) 5.8 years. The firmware's INFO and above call sites are about 80, mostly events: a few lines an hour, under one pass a year, and the ring then holds weeks, so 24 h is the retention, not a wear limit. The bench's real rate is read after a day from the boot line (`Boot N: … sectors … hold lines, the newest is #seq`) and the `/log/history` size.
+  - **seq continues across boots** (recovered from the flash, no random base), and each line carries the **boot** counter (one past the newest line's boot at each start). A page that holds a seq above the newest line's (the flash was erased) gets the whole history. The page draws a « Controller restarted » divider where the boot changes, dedupes live lines against the running boot's history only (uptimes of two boots can't be compared, and a boot logs the same lines at nearly the same uptimes), and says under the log that the controller keeps the last 24 hours, restarts included. A line of an earlier boot with no UTC anywhere in its boot is shown without a time, not with an invented one.
+  - The WROOM has no PSRAM, no spare flash and too little heap: it keeps the live log only, and its page stays as it is.
+  - Settled while building S16 (2026-12-01):
+    - **A line the page holds twice is told by its boot, its uptime and its text.** web_server sends each live `log` event with `millis()` as its event id, so the history stores the same number as `up` (a uint32, as `millis()`), and the page matches `(boot, up, line)` (±2 ms: the two read the clock one after the other), each copy used once, so a repeated message keeps its repeats.
+    - **GET /log/history has its own route class in page_login (`Route::HISTORY`)**: gated like every route, but not an activity, so a page that fetches it by itself on each connect doesn't keep a session alive past its idle limit (as `/events`).
+    - **No `loghist` partition, or a flash that fails: the component logs an error and stays off** (404): the page behaves as on a firmware without it. After a flash error at run time the writes stop until a restart, and what was staged is dropped; reads go on.
+    - **The component sets up after page_login's gate and before web_server starts listening** (priority `WIFI - 0.5`), so its handler comes after the gate and is added before the server runs. The lines logged earlier in the boot are not kept. Its first line is the boot's own: how many sectors the partition holds and the newest seq.
+    - **A sector whose first record is damaged is lost as a whole** (its first record is how the boot finds the ring's order); a bad record elsewhere is skipped and the rest of its sector read. A partition holding something else (the old app1 slot's bytes, after the re-flash) starts empty: nothing in it is a record, and the first sector is erased before use.
+    - **The retention by age is exact for lines with a UTC time and by sector for those without** (logged before the clock was set): a sector whose successor starts before the cutoff is skipped whole, so the oldest sector read may show a few lines older than 24 h.
+    - **The page keeps 30,000 lines when a history exists** (500 as before without) and draws the newest 5,000 in the log box.
+    - **The dividers read « Controller restarted » (« Contrôleur redémarré », « Controlador reiniciado ») and « Earlier above, live below »** (« Avant au-dessus, en direct en dessous », « Antes arriba, en directo abajo »): a bare « Earlier » before the live lines would read as labelling them.
+    - **Lines logged before the clock was set** have `utc` null; the page dates them from the nearest line of the same boot that has one, by their uptimes (and, on a controller whose clock was never set, the running boot's from its uptime now).
+    - **The mock serves it when its config has a `log_history:` block** (so `CONFIG=pool-controller-s3.yaml`), or with `--log-history` (`MOCK_LOG_HISTORY=1`): two boots to start with, the older one ended by a power cut; a reboot starts a third. The WROOM's config answers 404.
 - **Forgetting the Home Assistant key while Home Assistant is connected** was asked at the same time. It concerns every build, so it ships on main (1.21.0) and reaches this branch with main.
 
 ## Open questions (each settled in its WP, then moved to Decisions)
@@ -395,11 +411,12 @@ Each line is tagged, because Daily History and Daily Plan History share a format
 - Like Fill Water Import's codes, these show in Home Assistant's device page only, so no UI translates them.
 
 **The log history (S16, S3 build)**
-- `components/log_history/`, a `log_history:` block in `pool-controller-s3.yaml` only: every message the logger prints (its level, INFO), with its uptime in ms and, once the clock is set, its UTC time.
-- Kept for 1 h, in PSRAM, at most 512 KB: the oldest messages go first when either limit is reached.
-- `GET /log/history` on the controller's web server, behind the page's login like `/events` (open in setup mode, like the rest of the page). It answers the lines oldest first, streamed in chunks (no copy of the whole buffer in internal RAM), as JSON lines: `{"seq":N,"up":<ms>,"utc":<s or null>,"lvl":<0–7>,"line":"<the line as the live log sends it>"}`. `?after=N` returns only the newer ones.
-- A firmware without it answers 404: the page shows the live log only, as before.
-- The page fetches it once the event stream is open, puts its lines before the live ones, drops the live lines it already holds, and stamps each with the controller's time in the page's locale (`fmt`).
+- `components/log_history/`, a `log_history:` block in `pool-controller-s3.yaml` only: every message the logger prints (its level, INFO), with its boot, its uptime in ms and, once the clock is set, its UTC time. Config: `log_history: {max_age: 24h, partition: loghist, flush_interval: 10s}` (the defaults; 1 h–30 days, 1 s–5 min).
+- Kept for 24 h in the flash partition `loghist` (data, subtype 0x40, 3.5 MB at 0xc10000: `partitions-s3.csv`), bounded by its size: the oldest messages go first. It survives restarts and power cuts; a power cut loses at most the unflushed batch (≤ 10 s). The S3's table: otadata 0x9000/0x2000, phy_init 0xb000/0x1000, app0 0x10000/0x600000, app1 0x610000/0x600000, loghist 0xc10000/0x380000, nvs 0xf90000/0x70000 (unchanged). Written over USB only.
+- Records: a ring of 4 KB sectors, whole records only: 24-byte header (magic `LG`, level, length, seq, boot, up, utc), the line (cut at 512 bytes, as the live log's), CRC-32 of both. `seq` counts up by 1 across boots; `boot` is a counter of the controller's starts that kept a line; `up` is a uint32 (`millis()`, which the live `log` event also carries as its event id); `lvl` the logger's level (1 error … 7 very verbose).
+- `GET /log/history` (page_login: its own route class, gated, not an activity) on the controller's web server, behind the page's login like `/events` (open in setup mode, like the rest of the page). It answers the lines oldest first, streamed in chunks (4 KB, no copy of the history in RAM), as JSON lines: `{"seq":N,"boot":B,"up":<ms>,"utc":<s or null>,"lvl":<0–7>,"line":"<the line as the live log sends it>"}`. `?after=N` returns only the newer ones; an N above the newest seq is not one this history issued and answers everything. Lines with a UTC time older than `max_age` are left out.
+- A firmware without it (or a board without the partition) answers 404: the page shows the live log only, as before.
+- The page fetches it once the event stream is open, puts its lines before the live ones, drops the live lines it already holds (of the running boot), draws a divider where the boot changes, and stamps each with the controller's time in the page's locale (`fmt`); a line with no time to tell shows none.
 
 **Translations**
 - A new surface `panel` in `tools/i18n/surfaces.mjs`:
@@ -509,10 +526,13 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
   - Set, changed and turned off from « Security » › « Access » on the page and in Home Assistant's card, in en/fr/es; Panel PIN's state never shows the PIN; Factory Reset forgets it.
   - In the preview (`make panel-preview-check`'s flows), then on the bench screen.
 - [ ] **A19 Log history** (S16):
-  - On the bench S3, the page opened after an hour shows the messages of the last hour before the live ones, in order, without duplicates, each with its time.
-  - After a restart, it shows only what came after, and says the history restarts with the controller.
+  - The bench S3 re-flashed over USB with the new partition table (`make flash-s3 BENCH=1 PORT=/dev/cu.usbmodem1101`) keeps its settings (Wi-Fi, passwords, schedule, probes): the factory image doesn't touch nvs.
+  - The page opened after a day shows the messages of the last 24 hours before the live ones, in order, without duplicates, each with its time, and the note says the controller keeps the last 24 hours, restarts included.
+  - After a restart (Restart on the page, an OTA reboot) and after a power cut (the USB unplugged), the page shows what came before, a « Controller restarted » divider, then the new boot's lines: seq and boot go on.
+  - A power cut loses at most the last ~10 s of lines, and the boot after it logs no flash error.
   - On the WROOM build (or a 404), the page's log is unchanged.
-  - PSRAM use stays within 512 KB, and the endpoint is refused without a session once a page password is set.
+  - The endpoint is refused without a session once a page password is set.
+  - The flash writes don't stutter the screen visibly (the DEBUG line `Flash: …` gives the longest write and erase), and `loghist` holds the day: a boot line says how many sectors are in use.
 
 **Release**
 - [ ] **A14 Published:**
@@ -547,7 +567,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S12 | release | Publish the S3 build: CI, manifests, install page | M3 | — | todo | — |
 | S14 | 1 (any time) | Panel Brightness | M1 | `feat/s3-panel-s14-brightness` | in progress | — |
 | S15 | 1 (any time) | Panel PIN: the PIN pad, its lockout, « Access » on the page and the card | M1 | — | todo | — |
-| S16 | 1 (any time) | The last hour of logs on the S3, and the page that shows it | M1 | — | todo | — |
+| S16 | 1 (any time) | The last 24 hours of logs on the S3, in flash, and the page that shows it | M1 | `feat/s3-panel-s16-log-history` | in progress | — |
 | S13 | release | Documentation pass and final PR | S1–S12 | — | todo | — |
 
 Only S6 waits for the display.
@@ -819,14 +839,19 @@ S14, S15 and S16 need no new wiring: each is checked in the preview or the mock,
 - [ ] Done when A18 holds.
 - [ ] **Docs:** POOL-CONTROLLER.md « Local touch panel » and « Local web UI », the card's header comment, `local-panel.yaml`'s header.
 
-#### S16: the last hour of logs
-- [ ] `components/log_history/` (contract): the ring buffer in a header with no ESPHome dependency, tested in `tools/tests/log_history_test.cpp` (added to `FIRMWARE_TESTS`): age and size limits, `after=`, ordering, a message longer than the buffer. The component: the logger listener, the PSRAM allocation, `GET /log/history` streamed in chunks behind `page_login`.
-- [ ] `pool-controller-s3.yaml` adds `log_history:`; the WROOM's config is unchanged (A2).
-- [ ] The page (`app.js`, `esphome-hass.js`): fetches the history once the stream opens and again after a reconnect (`?after=` the last one held), merges without duplicates, stamps each line with the controller's time, a « Earlier » divider before the live lines; « Clear » clears the view only. A note under the log while the history exists: the controller keeps the last hour until it restarts. Keys in `webui/i18n-page/{en,fr,es}.json`; `webui/test/` covers the merge.
-- [ ] The mock serves `/log/history` (a minute of lines) and, with its WROOM flag, 404s.
-- [ ] Bench: A19.
+#### S16: the last 24 hours of logs, in flash
+- [x] `components/log_history/` (contract): the records, the RAM stage and the journal in a header with no ESPHome dependency, behind a small flash interface with an in-memory NOR fake, tested in `tools/tests/log_history_test.cpp` (added to `FIRMWARE_TESTS`): recovery of the head after a reboot, a torn last record (power cut mid-write), the ring wrapping over the oldest sector, the age filter, `after=`, a CRC-bad record skipped, erase-ahead, a partition that isn't a journal, a model check through restarts and cuts. The component: the logger listener (stage only), the flash writes in the loop, the HTTP task and the shutdown, `GET /log/history` streamed in chunks behind `page_login`.
+- [x] `partitions-s3.csv` and `pool-controller-s3.yaml` (`esp32: partitions:`, `log_history:`); nvs kept at 0xf90000; the WROOM's config is unchanged (A2).
+- [x] The page (`app.js`, `esphome-hass.js`): fetches the history once the stream opens and again after a reconnect (`?after=` the last one held), merges without duplicates (of the running boot), stamps each line with the controller's time, a « Controller restarted » divider where the boot changes and an « Earlier above, live below » one before the live lines; « Clear » clears the view only. A note under the log while the history exists: the controller keeps the last 24 hours, restarts included. Keys in `webui/i18n-page/{en,fr,es}.json`; `webui/test/` covers the parse, the stamps, the merge and the dividers.
+- [x] The mock serves `/log/history` (two boots, then what it logs) and, with its WROOM config, 404s.
+- [ ] Bench: A19. Built and checked off the board (2026-12-01): `make firmware-test` (the journal against a NOR fake), `make webui-test`, the mock at 390 px in en, fr and es (two boots, both dividers, the note; WROOM config = 404, log unchanged; a reboot refetches without duplicates), `make build-s3` (the new table in the factory image, nvs unchanged) and the WROOM's config byte for byte the same. What only the bench can show: the re-flash keeping the settings, the partition really written and recovered after a restart and a cut, the flash timings (the DEBUG line), the time stamps against the SNTP clock, the 401 without a session. Steps for the owner:
+  1. Re-flash over USB: `make flash-s3 BENCH=1 PORT=/dev/cu.usbmodem1101`. Check on the page that the Wi-Fi, passwords, schedule and probes are still there (the nvs partition didn't move).
+  2. In the serial or `make logs-s3 BENCH=1` log, find `Boot N: … sectors of the history partition hold lines`, and no `No 'loghist' partition` error. Set the logger to DEBUG for a while to see `Flash: … writes (longest … us), … erases (longest … us)`.
+  3. Let it run, press buttons on the page, then reload the page: the lines are in the log, then the divider, then the live ones. Restart from the page: the history comes back with « Controller restarted ». Unplug the USB (a power cut) a few seconds after a line, plug it back: the lines up to ~10 s before are there, no error at boot.
+  4. After a day: the log reaches back 24 hours; the boot line gives the sectors in use (the day's rate). Compare with the wear arithmetic above.
+  5. `curl -i http://pool-panel-bench.local/log/history` without a session, with a Page Password set: 401; logged in: 200 with JSON lines. Check the same page on the WROOM: the log is live only.
 - [ ] Done when A19 holds.
-- [ ] **Docs:** POOL-CONTROLLER.md « Local web UI », README's mock flags if any are added, the component's header.
+- [x] **Docs:** POOL-CONTROLLER.md « Local web UI », README's mock flags, the component's header (the wear arithmetic), `partitions-s3.csv`'s comments.
 
 ### Release
 
@@ -869,7 +894,7 @@ S14, S15 and S16 need no new wiring: each is checked in the preview or the mock,
   - « Local touch panel » (brightness and the PIN: S14, S15);
   - « Moving to a new board »;
   - « Firmware updates » (the S3's manifest);
-  - « Local web UI » (« Screen », the screen's PIN in « Access », the log's last hour: S14–S16).
+  - « Local web UI » (« Screen », the screen's PIN in « Access », the log's last 24 hours: S14–S16).
 - [ ] The install page's texts (`docs/install/i18n/`).
 - [ ] Header comments:
   - `pool-controller-s3.yaml`, `local-panel.yaml`, `history-import.yaml`;

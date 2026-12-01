@@ -103,6 +103,11 @@ static void test_routes() {
   EXPECT(classify("GET", "/login/session") == Route::SESSION);
   EXPECT(classify("POST", "/logout") == Route::LOGOUT);
   EXPECT(classify("GET", "/events") == Route::EVENTS);
+  // The log history: gated like the rest (never PUBLIC), but its own class, so it doesn't keep a session alive.
+  EXPECT(classify("GET", "/log/history") == Route::HISTORY);
+  EXPECT(classify("POST", "/log/history") == Route::GATED);
+  EXPECT(classify("GET", "/log/history/x") == Route::GATED);
+  EXPECT(classify("GET", "/log") == Route::GATED);
   // Gated: the REST API, and the public paths with another method.
   EXPECT(classify("GET", "/sensor/pool_temperature") == Route::GATED);
   EXPECT(classify("POST", "/switch/pump/turn_on") == Route::GATED);
