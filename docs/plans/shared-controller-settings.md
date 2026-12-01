@@ -145,31 +145,41 @@ entities: {…}          # the page's ids (E in esphome-hass.js, with firmware: 
 
 ## Acceptance criteria
 
-- [ ] **One implementation:**
+- [x] **One implementation:**
   - `setup.js` and `app.js` draw none of Firmware, Position, Probes, Water meter, Access (passwords), Restart, Reset;
   - their former functions are gone (`posForm`, `probesHTML`, `offsetHTML`, `fillBody`, `fillAlarm`, `accBody`'s
     password lines, `restartBody`, `resetBody`, app.js's Firmware block).
 
-  Verified by the S3 and S4 diffs, and by `grep`.
-- [ ] **Same rows and controls** on the page and in the card for those seven sections. Verified by screenshots side by
+  Verified by the S3 and S4 diffs, and by `grep` (2026-12-01: none of them, nor `pwForm`, `savePosition`,
+  `savePassword`).
+- [x] **Same rows and controls** on the page and in the card for those seven sections. Verified by screenshots side by
   side:
   - page at 1280 and 390 px, from `make mock-webui`;
   - card at 760 and 390 px, from `make card-preview`;
   - in en, fr and es.
+
+  2026-12-01: 24 pairs, page | card, each sub-tab in each language and width, on the throwaway branch
+  `shared-settings-s5-shots` (linked from the final PR). The card alone adds Home Assistant's rows: its own version,
+  « Use Home Assistant's position », a version row that opens Home Assistant's dialog.
 - [ ] **The card's Position can be typed:** latitude, longitude and time zone, with the sunrise and sunset check, and
   still « Use Home Assistant's position ». Verified with a card-preview scenario and on HA.
+
+  2026-12-01: in the preview (S2: a bad latitude refused, a listed zone and a POSIX one saved, « Nothing changed »).
+  On HA: to do.
 - [ ] **The wizard works end to end** from a fresh controller (`make mock-webui MOCK_FRESH=1`):
   - password, Wi-Fi, position, probes and the water meter, then the key;
   - « Continue » enabled only when each step is done;
   - same result on a real controller after a factory reset.
-- [ ] **Checks green** locally and in CI:
+
+  2026-12-01: on the fresh mock, headless, in fr and es at 390 px and en at 1280 px (S4). On a real controller: to do.
+- [x] **Checks green** locally and in CI (2026-12-01: each, locally on S2, S3 and S4, and CI on #105, #106, #107):
   - `make i18n-check` (strict, so no unused page keys);
   - `make webui-test`;
   - `make card-preview-check`, source and bundle;
   - `make mock-ui-check`;
   - `make ha-dashboard-check`.
-- [ ] **Docs:** README, POOL-CONTROLLER.md, `home-assistant/dashboard/README.md` and the card's header comment describe
-  the shared sections and the card's Position entry.
+- [x] **Docs:** README, POOL-CONTROLLER.md, `home-assistant/dashboard/README.md` and the card's header comment describe
+  the shared sections and the card's Position entry (S3's header comment, S5's docs, 2026-12-01).
 - [ ] **Verified on real targets:**
   - the page on the controller (`make ota`): each section, and the wizard after a factory reset;
   - the card in Home Assistant.
