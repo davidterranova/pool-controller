@@ -270,8 +270,12 @@ mock-ui: webui
 # fill already past Fill Alarm After, its alarm on (fill-meter.yaml).
 # MOCK_PANEL=1 adds the S3 build's touch panel (Panel Language, Panel Theme, Panel Sleep
 # After, Panel Ignored Touches): Réglages contrôleur shows its « Screen » section.
+# MOCK_LOG_HISTORY=1 serves GET /log/history, the S3 build's last hour of logs (about a
+# minute of lines, then everything the mock logs): the log card shows them in front of the
+# live lines. A config with a log_history: block (CONFIG=pool-controller-s3.yaml) has it
+# already; the WROOM's (the default) answers 404, as its firmware does, and the log is live only.
 mock-webui:
-	$(MAKE) mock-ui MOCK_INDEX=webui/index.html MOCK_ARGS="$(if $(MOCK_HOTSPOT),--hotspot) $(if $(MOCK_FRESH),--fresh) $(if $(MOCK_NO_RELEASE),--no-release) $(if $(filter off,$(MOCK_FILL)),--fill-off) $(if $(MOCK_LONG_FILL),--long-fill) $(if $(MOCK_INSTALL_FAIL),--install-fail) $(if $(MOCK_PANEL),--panel) $(if $(MOCK_IDLE),--idle $(MOCK_IDLE))"
+	$(MAKE) mock-ui MOCK_INDEX=webui/index.html MOCK_ARGS="$(if $(MOCK_HOTSPOT),--hotspot) $(if $(MOCK_FRESH),--fresh) $(if $(MOCK_NO_RELEASE),--no-release) $(if $(filter off,$(MOCK_FILL)),--fill-off) $(if $(MOCK_LONG_FILL),--long-fill) $(if $(MOCK_INSTALL_FAIL),--install-fail) $(if $(MOCK_PANEL),--panel) $(if $(MOCK_LOG_HISTORY),--log-history) $(if $(MOCK_IDLE),--idle $(MOCK_IDLE))"
 
 # Prints the page layout (sections, order, which entities the simulation
 # drives) and fails if $(CONFIG) has an entity type the mock can't render;

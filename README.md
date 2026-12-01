@@ -193,7 +193,7 @@ The tool is `tools/transfer/transfer.py`, run in the ESPHome image like
 | `make transfer` | Copy one controller's settings and histories to another (see [Moving a controller to a new board](#moving-a-controller-to-a-new-board)). `make transfer-test` runs its tests against two fake controllers; it runs in CI. |
 | `make ip` | Resolve and print the device's current IP via mDNS. |
 | `make mock-ui` | Serve a local mock of the device's web UI at http://localhost:8080/ (see below). `MOCK_PORT=` to change the port, `MOCK_INDEX=path.html` to serve your own page. |
-| `make mock-webui` | `make mock-ui` serving the page from its sources in `webui/`, reloading on save (see below). `MOCK_HOTSPOT=1` starts the simulated device on its hotspot, with no clock. |
+| `make mock-webui` | `make mock-ui` serving the page from its sources in `webui/`, reloading on save (see below). `MOCK_HOTSPOT=1` starts the simulated device on its hotspot, with no clock. `MOCK_LOG_HISTORY=1` serves the S3 build's last hour of logs. |
 | `make mock-ui-check` | Print the web UI layout (sections and order) and fail on any entity type the mock can't render. Runs in CI. |
 | `make firmware-test` | Host tests of the firmware's pure C++ helpers (`tools/tests/`). Runs in CI. |
 | `make webui-test` | Unit tests of the device's page and the install page's pure modules, with Node's test runner. Runs in CI. |
@@ -253,6 +253,16 @@ you set `local: true` back).
   They come from `local-panel.yaml`. `make mock-ui-check` checks the
   layout with them too, and `pool-controller-s3.yaml` (the mock follows
   packages included by packages).
+- **The last hour of logs** of the ESP32-S3 build (`components/log_history`):
+  `MOCK_LOG_HISTORY=1 make mock-webui` (`--log-history`), or
+  `make mock-webui CONFIG=pool-controller-s3.yaml` (its `log_history:` block
+  turns it on), serves `GET /log/history[?after=N]` with about a minute of
+  lines from before the mock started and then every line it logs, so the log
+  card in « Controller settings » shows them in front of the live ones, with
+  its « earlier / live » divider and the note that the controller keeps the
+  last hour until it restarts. `curl -X POST localhost:8080/__mock/reboot`
+  starts the history afresh. Without it (the default, as on the WROOM) the
+  route is a 404 and the log is live only, as before.
 - An entity the simulation doesn't know (e.g. one you just added) still
   shows up, with a static value. `make mock-ui-check` marks it
   `[static: not simulated]`. Add it to the `N` map in `mock_server.py` to make

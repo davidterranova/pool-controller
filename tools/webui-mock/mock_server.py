@@ -23,6 +23,7 @@ Usage (from the repo root; `make mock-ui` wraps this):
     python3 tools/webui-mock/mock_server.py --extra my-package.yaml [--hotspot] pool-controller.yaml
     python3 tools/webui-mock/mock_server.py --fresh [--idle 60] pool-controller.yaml
     python3 tools/webui-mock/mock_server.py --panel pool-controller.yaml
+    python3 tools/webui-mock/mock_server.py --log-history pool-controller.yaml
     python3 tools/webui-mock/mock_server.py --check pool-controller-s3.yaml
 
 The config's own `packages:` (`name: !include file.yaml`) are loaded like ESPHome
@@ -33,6 +34,11 @@ entities the firmware doesn't have yet.
 --panel adds the S3 build's touch panel (docs/plans/s3-panel.md): Panel Language,
 Panel Theme, Panel Sleep After and Panel Ignored Touches, from local-panel.yaml beside the config.
 The page shows its « Screen » section (« Écran ») only with them.
+GET /log/history[?after=N] is the S3 build's last hour of logs (components/log_history, docs/plans/s3-panel.md S16):
+served when the config has a `log_history:` block (pool-controller-s3.yaml), or with --log-history on any config; it
+holds about a minute of lines from before the mock started, then every line the mock logs, for an hour, and starts
+afresh at a reboot (with a new seq base, as the device does). Without it, as on the WROOM (pool-controller.yaml),
+the route is a 404 and the page shows the live log only.
 --hotspot starts the simulated device on its fallback hotspot, with no clock.
 --no-release has no firmware published yet, so every update check fails (the
 manifest on GitHub Pages is a 404), as before a project's first release.
@@ -179,6 +185,7 @@ class Layout:
     js_include: str | None
     packages: list  # the package files merged in, watched like the config
     web: dict  # the web_server block, for the index page it builds
+    log_history: bool = False  # the config has a `log_history:` block (the S3 build)
 
 
 def _package_files(config: dict, base: str) -> list[str]:
@@ -294,6 +301,7 @@ def load_layout(path: str, extras: list[str] | None = None) -> Layout:
         js_include=os.path.join(base, web["js_include"]) if web.get("js_include") else None,
         packages=packages,
         web=web,
+        log_history="log_history" in config,
     )
 
 
@@ -1760,6 +1768,30 @@ def entity_json(e: Entity, value, detail_all: bool, options: list | None = None)
     return out
 
 
+# components/log_history: the last hour, in memory (the device's 512 KB ring is not simulated), served as JSON lines.
+HISTORY_MAX_AGE_S = 3600
+MOCK_UP_AT_START_S = 90  # the simulated controller booted this long before the mock started, so it has lines to show
+ANSI_LEVEL = {"E": ("1;31", 1), "W": ("0;33", 2), "I": ("0;32", 3)}  # colour, the logger's level number
+
+# What the controller logged in its first moments, for the history: (seconds after boot, level, tag, message).
+# The clock is set at 40 s: the lines before it have no UTC time, as on the device.
+HISTORY_SEED = [
+    (31.2, "I", "app:29", "Running through setup()..."),
+    (31.6, "I", "wifi:318", "WiFi Connecting to 'Maison'..."),
+    (34.9, "W", "wifi:633", "WiFi Connected! SSID='Maison'"),
+    (35.0, "I", "wifi:644", "  IP Address: 192.168.1.50"),
+    (36.4, "I", "onewire:41", "Found 3 probes on the bus"),
+    (37.8, "E", "ds18b20:87", "'Equipment Pad Temperature': CRC error, retrying"),
+    (38.5, "I", "ds18b20:92", "'Equipment Pad Temperature': read ok on the second try"),
+    (40.1, "I", "time:104", "Synchronized time with 'pool.ntp.org'"),
+    (41.0, "I", "api:151", "Home Assistant connected"),
+    (43.0, "I", "schedule:20", "Plan computed: 2 blocks, 8.5 h"),
+    (46.0, "I", "pump:57", "Pump Planned Speed is Medium"),
+    (50.3, "W", "wifi:402", "RSSI -78 dBm: weak signal"),
+] + [(52.0 + 6 * i, "I", "sensor:93", f"'Pool Temperature': Sending state {25.4 + 0.1 * (i % 3):.5f} °C with 1 decimals of accuracy")
+     for i in range(7)]
+
+
 def sse(event: str, data: str, event_id: int | None = None, retry: int | None = None) -> bytes:
     lines = []
     if retry is not None:
@@ -1816,7 +1848,7 @@ class MockServer:
     def __init__(self, config_path: str, index_path: str | None, extras: list[str] | None = None,
                  hotspot: bool = False, fresh: bool = False, released: bool = True,
                  fill_off: bool = False, long_fill: bool = False, idle_s: float = 6 * 3600,
-                 install_fail: bool = False):
+                 install_fail: bool = False, log_history: bool = False):
         self.config_path = config_path
         self.index_path = index_path
         self.extras = extras or []
@@ -1824,8 +1856,15 @@ class MockServer:
         self.clients: list[Client] = []
         self.reload_clients: list[Client] = []
         self.event_id = 0
+        self.history: list[dict] = []  # components/log_history: {seq, up, utc, lvl, line}, oldest first
+        self.history_seq = 0
+        self.up_base_ms = MOCK_UP_AT_START_S * 1000  # the simulated controller's uptime when the mock started
+        self.history_on = log_history
         self.sim = PoolSim(self.log, hotspot, fresh, released, fill_off, long_fill, idle_s, install_fail)
         self.layout = load_layout(config_path, self.extras)
+        self.history_on = log_history or self.layout.log_history
+        if self.history_on:
+            self.start_history()
         self.sim.adopt(self.layout.entities)
         self.sim.tick()
         self.sent = self.sim.snapshot()
@@ -1850,9 +1889,54 @@ class MockServer:
         for q in list(self.reload_clients if reload else self.clients):
             q.put(payload)
 
+    def uptime_ms(self) -> int:
+        sim = getattr(self, "sim", None)  # PoolSim logs while it is being built
+        return int((time.time() - (sim.started if sim else time.time())) * 1000) + self.up_base_ms
+
     def log(self, message: str):
+        """A line of the controller's log: the live stream gets it, with the controller's uptime in ms as its event
+        id as on the device (web_server sends millis()), and the history keeps it."""
         print(f"[sim] {message}", flush=True)
-        self.broadcast(sse("log", f"\033[0;32m[I][mock]: {message}\033[0m", self.next_id()))
+        up = self.uptime_ms()
+        line = f"\033[0;32m[I][mock]: {message}\033[0m"
+        self.remember(up, "I", line, time.time())
+        self.broadcast(sse("log", line, up))
+
+    # -- the log history (components/log_history, the S3 build)
+
+    def start_history(self):
+        """A fresh boot: a new seq base, and what the controller logged in its first moments."""
+        self.history = []
+        self.history_seq = random.randrange(0, 2 ** 30)
+        if self.up_base_ms <= 0:
+            return
+        now, boot_ms = time.time(), self.up_base_ms
+        for at, level, tag, message in HISTORY_SEED:
+            up = int(at * 1000)
+            if up > boot_ms:
+                continue
+            colour = ANSI_LEVEL[level][0]
+            self.remember(up, level, f"\033[{colour}m[{level}][{tag}]: {message}\033[0m", now - (boot_ms - up) / 1000 if at >= 40 else None)
+
+    def remember(self, up: int, level: str, line: str, utc: float | None):
+        if not self.history_on:
+            return
+        with self.lock:
+            self.history_seq += 1
+            self.history.append({"seq": self.history_seq, "up": up & 0xFFFFFFFF,
+                                 "utc": None if utc is None else int(utc), "lvl": ANSI_LEVEL[level][1], "line": line})
+            old = up - HISTORY_MAX_AGE_S * 1000
+            while self.history and ((self.history[0]["up"] - old) & 0xFFFFFFFF) > 0x7FFFFFFF:
+                self.history.pop(0)
+
+    def history_body(self, after: int) -> bytes:
+        """GET /log/history?after=N: the lines newer than N as JSON lines, oldest first. An N above the newest seq is
+        another boot's: everything."""
+        with self.lock:
+            if after > self.history_seq:
+                after = 0
+            return "".join(json.dumps(h, ensure_ascii=False, separators=(",", ":")) + "\n"
+                           for h in self.history if h["seq"] > after).encode()
 
     def close_ended_streams(self):
         """The device closes the event streams of a session that ended, and those opened without one once the
@@ -1898,7 +1982,7 @@ class MockServer:
     def initial_events(self) -> list[bytes]:
         with self.lock:
             config = {"title": self.layout.title, "comment": "local mock", "ota": False,
-                      "log": self.layout.log, "lang": "en", "uptime": int(time.time() - self.sim.started)}
+                      "log": self.layout.log, "lang": "en", "uptime": self.uptime_ms() // 1000}
             events = [sse("ping", json.dumps(config), self.next_id(), retry=30000)]
             events += [sse("sorting_group", json.dumps({"name": n, "sorting_weight": w})) for n, w in self.layout.groups]
             snapshot = self.sim.snapshot()
@@ -2016,6 +2100,10 @@ class MockServer:
         """/__mock/reboot: the ticker drops every stream within a second, as the device's restart does."""
         with self.lock:
             self.sim.reboot(version)
+            self.up_base_ms = 0  # a new boot: the uptime and the log history start over
+            if self.history_on:
+                self.start_history()
+                self.remember(self.uptime_ms(), "I", f"\033[0;32m[I][mock]: Booted on {self.sim.updates.installed}\033[0m", time.time())
 
     # -- background loops
 
@@ -2035,7 +2123,7 @@ class MockServer:
             self.publish_changes()
             if time.time() - last_ping >= 10:
                 last_ping = time.time()
-                uptime = json.dumps({"uptime": int(time.time() - self.sim.started)})
+                uptime = json.dumps({"uptime": self.uptime_ms() // 1000})
                 self.broadcast(sse("ping", uptime, self.next_id(), retry=30000))
 
     def watcher(self):
@@ -2119,8 +2207,9 @@ def make_handler(mock: MockServer):
             if self.command == "GET" and (path in PAGE_PATHS or mock.asset(path)):
                 return True
             with mock.lock:
-                # The event stream isn't activity: an open tab streams forever.
-                if mock.sim.settings.login.check(self.session(), refresh=path != "/events"):
+                # The event stream isn't activity: an open tab streams forever. Nor is the log history, which the page
+                # fetches by itself when a stream opens.
+                if mock.sim.settings.login.check(self.session(), refresh=path not in ("/events", "/log/history")):
                     return True
             self.send_body(401, b"Login required")
             return False
@@ -2183,6 +2272,10 @@ def make_handler(mock: MockServer):
                 return self.send_body(200, mock.index_html().encode(), "text/html; charset=utf-8")
             if path == "/events":
                 return self.stream(mock.clients, mock.initial_events(), self.session())
+            if path == "/log/history" and mock.history_on:
+                after = (parse_qs(url.query).get("after") or [""])[0]
+                body = mock.history_body(int(after) if after.isdigit() and len(after) <= 10 else 0)
+                return self.send_body(200, body, "application/x-ndjson")
             if path == "/__mock/reload":
                 return self.stream(mock.reload_clients, [])
             for route, attr, ctype in (("/0.css", "css_include", "text/css"), ("/0.js", "js_include", "text/javascript")):
@@ -2272,6 +2365,9 @@ def main() -> int:
                         help="start with a fill running past Fill Alarm After: its alarm is on")
     parser.add_argument("--panel", action="store_true",
                         help="add the S3 build's touch panel entities (local-panel.yaml)")
+    parser.add_argument("--log-history", action="store_true",
+                        help="serve GET /log/history (the S3 build's last hour of logs) on any config; "
+                             "a config with a log_history: block has it already")
     parser.add_argument("--fresh", action="store_true",
                         help="start as a controller not set up yet (on its hotspot, nothing set)")
     parser.add_argument("--idle", type=float, default=6 * 3600, metavar="SECONDS",
@@ -2287,7 +2383,7 @@ def main() -> int:
     # otherwise wait out its timeout and SIGKILL.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     mock = MockServer(args.config, args.index, args.extra, args.hotspot, args.fresh, not args.no_release,
-                      args.fill_off, args.long_fill, args.idle, args.install_fail)
+                      args.fill_off, args.long_fill, args.idle, args.install_fail, args.log_history)
     threading.Thread(target=mock.ticker, daemon=True).start()
     threading.Thread(target=mock.watcher, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", args.port), make_handler(mock))
