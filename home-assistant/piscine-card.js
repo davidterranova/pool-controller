@@ -841,7 +841,11 @@ a.btn { display:inline-flex; align-items:center; text-decoration:none; }
 .erow .ctl.num-in input { width:72px; height:36px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg);
   font:inherit; text-align:right; padding:0 10px; }
 /* a narrow column: the minutes box on its own line under its label, as the sliders */
-@container (max-width: 520px) { .erow .ctl.num-in, .erow .ctl.pinbtns { flex:1 1 100%; margin-left:54px; justify-content:flex-end; } }
+@container (max-width: 520px) { .erow .ctl.num-in { flex:1 1 100%; margin-left:54px; justify-content:flex-end; } }
+/* the screen PIN's buttons stay beside its text, as the passwords' « Change »: stacked when there are two */
+@container (max-width: 520px) { .erow .ctl.pinbtns { flex-direction:column; align-items:stretch; gap:6px; } }
+/* Accès's buttons share one width, so « Set » lines up with the passwords' « Change » on both edges */
+#accRows .erow .btn { min-width:96px; }
 /* « Réglages contrôleur »'s forms, the controller page's: Position, and a password under its row */
 .cform { display:flex; flex-direction:column; gap:10px; margin:4px 0 6px; }
 .erow + .cform.pwform, .erow + .cform.pinform { margin-left:54px; } /* under its password's (or PIN's) row (not in the wizard) */
