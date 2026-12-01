@@ -546,7 +546,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S12 | release | Publish the S3 build: CI, manifests, install page | M3 | — | todo | — |
 | S14 | 1 (any time) | Panel Brightness | M1 | — | todo | — |
 | S15 | 1 (any time) | Panel PIN: the PIN pad, its lockout, « Access » on the page and the card | M1 | — | todo | — |
-| S16 | 1 (any time) | The last hour of logs on the S3, and the page that shows it | M1 | — | todo | — |
+| S16 | 1 (any time) | The last hour of logs on the S3, and the page that shows it | M1 | `feat/s3-panel-s16-log-history` | in progress | — |
 | S13 | release | Documentation pass and final PR | S1–S12 | — | todo | — |
 
 Only S6 waits for the display.
