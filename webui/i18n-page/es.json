@@ -175,58 +175,6 @@
       "pool_temperature": "una lectura de la sonda de la piscina",
       "sun": "amanecer y atardecer"
     },
-    "pw": {
-      "new": "Nueva contraseña",
-      "confirm": "Confirmar",
-      "min": "Al menos 8 caracteres.",
-      "others_relog": "Los demás dispositivos deberán volver a iniciar sesión con ella; este lo hace por sí solo.",
-      "short": "Contraseña: al menos 8 caracteres.",
-      "long": "Contraseña: 64 caracteres como máximo.",
-      "differ": "Las dos entradas no coinciden.",
-      "not_confirmed": "El controlador no confirmó la contraseña.",
-      "page_changed": "Contraseña de la página cambiada: los demás dispositivos tendrán que iniciar sesión de nuevo.",
-      "ota_changed": "Contraseña OTA cambiada."
-    },
-    "pos": {
-      "lat": "Latitud (°)",
-      "lon": "Longitud (°)",
-      "rounded": "Redondeadas a 0,01° (aprox. 1 km): suficiente para el sol, sin ubicar la casa. Norte y este, positivos. En un mapa, una pulsación larga sobre la piscina da sus coordenadas.",
-      "other_posix": "Otra: cadena POSIX…",
-      "posix": "Cadena POSIX",
-      "iana": "Nombre (IANA, mostrado)",
-      "browser_unlisted": "Este navegador está en {zone}, que no figura en la lista: elige una zona con la misma hora o escribe su cadena POSIX (la columna «TZ» de la base de datos de zonas horarias).",
-      "name_display": "El nombre es solo para mostrar; el controlador aplica la cadena POSIX.",
-      "posix_invalid": "Cadena POSIX no válida.",
-      "iana_invalid": "Nombre IANA no válido (Zona/Ciudad).",
-      "preset": "Preajustada según este navegador.",
-      "keeps_both": "El controlador conserva ambos: {zone}, que muestra, y la cadena POSIX que aplica, {posix}.",
-      "sun_intro": "Con la latitud y la longitud, el controlador calcula el amanecer y el atardecer, en función de los cuales programa la filtración.",
-      "polar_day": "Con estos valores, hoy: día polar. Comprueba el signo de la latitud.",
-      "polar_night": "Con estos valores, hoy: noche polar. Comprueba el signo de la latitud.",
-      "sun": "Con estos valores, hoy: amanecer {rise}, atardecer {set}. Si difieren mucho de los tuyos, comprueba los signos y la zona horaria.",
-      "bad_degrees": "Latitud entre -90 y 90, longitud entre -180 y 180, en grados decimales.",
-      "bad_posix": "Zona horaria: cadena POSIX no válida.",
-      "bad_name": "Nombre de la zona horaria: Zona/Ciudad, como Asia/Kolkata.",
-      "tz_refused": "El controlador rechazó esta zona horaria: su cadena POSIX no pasa su analizador.",
-      "not_confirmed": "El controlador no confirmó la posición."
-    },
-    "probes": {
-      "scanning": "Buscando sondas en el bus 1-Wire…",
-      "role_of": "Función de la sonda {address}",
-      "unused": "Sin usar",
-      "none": "Ninguna sonda respondió en el bus 1-Wire. Comprueba el cableado y vuelve a ejecutar la detección.",
-      "hint": "Para distinguirlas, sostén una en la mano: en un minuto gana unos grados. {pool} (en el retorno del filtro) es obligatoria; de ella dependen el plan y el antiheladas. Las otras dos son opcionales.",
-      "rescan": "Volver a detectar",
-      "no_answer": "sin respuesta",
-      "trend_up": "↗ se calienta",
-      "trend_down": "↘ se enfría",
-      "moved": "{role}: sonda {probe}; {previous} ya no tiene función",
-      "found": {
-        "one": "Se encontró {count} sonda",
-        "other": "Se encontraron {count} sondas"
-      },
-      "found_none": "No se encontró ninguna sonda"
-    },
     "fill": {
       "heading": "Contador de agua",
       "optional": "opcional",

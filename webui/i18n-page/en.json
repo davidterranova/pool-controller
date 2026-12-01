@@ -175,58 +175,6 @@
       "pool_temperature": "a reading from the pool probe",
       "sun": "sunrise and sunset"
     },
-    "pw": {
-      "new": "New password",
-      "confirm": "Confirm",
-      "min": "8 characters at least.",
-      "others_relog": "Other devices will have to log in again with it; this one does so by itself.",
-      "short": "Password: 8 characters at least.",
-      "long": "Password: 64 characters at most.",
-      "differ": "The two entries differ.",
-      "not_confirmed": "The controller didn't confirm the password.",
-      "page_changed": "Page password changed: the other devices will have to log in again.",
-      "ota_changed": "OTA password changed."
-    },
-    "pos": {
-      "lat": "Latitude (°)",
-      "lon": "Longitude (°)",
-      "rounded": "Rounded to 0.01° (about 1 km): enough for the sun, without locating the house. North and east are positive. On a map, a long press on the pool gives its coordinates.",
-      "other_posix": "Other: POSIX string…",
-      "posix": "POSIX string",
-      "iana": "Name (IANA, shown)",
-      "browser_unlisted": "This browser is on {zone}, not in the list: pick a zone with the same time, or type its POSIX string (the “TZ” column of the time zone database).",
-      "name_display": "The name is only for display; the controller applies the POSIX string.",
-      "posix_invalid": "Invalid POSIX string.",
-      "iana_invalid": "Invalid IANA name (Zone/City).",
-      "preset": "Preset from this browser.",
-      "keeps_both": "The controller keeps both: {zone}, which it shows, and the POSIX string it applies, {posix}.",
-      "sun_intro": "With the latitude and the longitude, the controller computes sunrise and sunset, from which it places the filtration.",
-      "polar_day": "With these values, today: polar day. Check the latitude's sign.",
-      "polar_night": "With these values, today: polar night. Check the latitude's sign.",
-      "sun": "With these values, today: sunrise {rise}, sunset {set}. If they are far from yours, check the signs and the time zone.",
-      "bad_degrees": "Latitude between -90 and 90, longitude between -180 and 180, in decimal degrees.",
-      "bad_posix": "Time zone: invalid POSIX string.",
-      "bad_name": "Time zone name: Zone/City, like Asia/Kolkata.",
-      "tz_refused": "The controller refused this time zone: its POSIX string doesn't pass its parser.",
-      "not_confirmed": "The controller didn't confirm the position."
-    },
-    "probes": {
-      "scanning": "Looking for probes on the 1-Wire bus…",
-      "role_of": "Role of probe {address}",
-      "unused": "Not used",
-      "none": "No probe answered on the 1-Wire bus. Check the wiring, then run the detection again.",
-      "hint": "To tell them apart, hold one in your hand: within a minute it gains a few degrees. {pool} (on the filter's return) is required, the plan and freeze protection depend on it; the other two are optional.",
-      "rescan": "Run the detection again",
-      "no_answer": "no answer",
-      "trend_up": "↗ warming up",
-      "trend_down": "↘ cooling down",
-      "moved": "{role}: probe {probe}; {previous} no longer has a role",
-      "found": {
-        "one": "{count} probe found",
-        "other": "{count} probes found"
-      },
-      "found_none": "No probe found"
-    },
     "fill": {
       "heading": "Water meter",
       "optional": "optional",

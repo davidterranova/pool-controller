@@ -611,7 +611,7 @@ for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => logi
 document.addEventListener("visibilitychange", () => document.hidden || login.shown || session.input());
 
 /* ---- Setup: the wizard while the controller isn't set up, and Réglages contrôleur › Home Assistant (setup.js) */
-updaters.push(mountSetup({ hass, E, login, ui: { icon, esc, toast, fmt1, bars } }));
+updaters.push(mountSetup({ hass, E, ui: { icon, esc, toast, fmt1, bars, icons: ICONS, entities: CARD_E } }));
 
 /* ---- Capteurs internes */
 const KNOWN = new Set(Object.values(E));

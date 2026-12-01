@@ -20,15 +20,15 @@ test("a rendered message in each language: the page's own keys, the card's, plur
   const seen = [];
   page.onLang((l) => seen.push(l));
   const expect = {
-    en: ["Connected to the controller", "2 probes found", "the position and the time", "Control"],
-    fr: ["Connecté au contrôleur", "2 sondes trouvées", "la position et l'heure", "Contrôle"],
-    es: ["Conectado al controlador", "Se encontraron 2 sondas", "la posición y la hora", "Control"],
+    en: ["Connected to the controller", "2 lines", "the position and the time", "Control"],
+    fr: ["Connecté au contrôleur", "2 lignes", "la position et l'heure", "Contrôle"],
+    es: ["Conectado al controlador", "2 líneas", "la posición y la hora", "Control"],
   };
   for (const lang of ["en", "fr", "es"]) {
     page.setLang(lang);
     assert.equal(document.documentElement.lang, lang);
     const t = page.t;
-    assert.deepEqual([t("page.conn.ok"), t("setup.probes.found", { count: 2 }),
+    assert.deepEqual([t("page.conn.ok"), t("page.log.count", { count: 2 }),
       page.andList([t("setup.waiting.position"), t("setup.waiting.clock")]), t("card.tab.pump")], expect[lang], lang);
     assert.match(page.langSwitch(), new RegExp(`data-lang="${lang}"[^>]*aria-pressed="true"`));
   }
