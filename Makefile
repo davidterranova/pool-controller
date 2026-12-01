@@ -41,7 +41,7 @@ build: webui
 # reads back; fill_meter.h's fills, long-fill alarm and pulse test;
 # components/page_login's HMAC, sessions, nonces and lockout), with the
 # ESPHome image's g++.
-FIRMWARE_TESTS := updates_test fill_import_test history_import_test fill_meter_test page_login_test panel_ui_test probe_offsets_test
+FIRMWARE_TESTS := updates_test fill_import_test history_import_test fill_meter_test page_login_test panel_ui_test probe_offsets_test log_history_test
 firmware-test:
 	docker run --rm -v "$(CURDIR):/config" -w /config --entrypoint sh $(ESPHOME_IMAGE) -c \
 		'set -e; for t in $(FIRMWARE_TESTS); do g++ -std=c++20 -Wall -Wextra -Werror -o /tmp/$$t tools/tests/$$t.cpp; /tmp/$$t; done'
@@ -196,6 +196,9 @@ logs:
 #   flash-s3     rebuild, then write the whole factory image at 0x0 over USB (esptool --chip esp32s3)
 #   ota-s3       rebuild, then upload over Wi-Fi, with the OTA password as `make ota`
 #   logs-s3      stream the board's log over Wi-Fi
+# The S3 has its own partition table (partitions-s3.csv: 6 MB app slots, the 3.5 MB loghist
+# partition of the log history, nvs where it was), which only a USB flash writes: flash-s3's
+# factory image carries it, and the settings in nvs survive. An OTA never changes it.
 # BENCH=1 builds and reaches the bench board, pool-panel-bench
 # (pool-panel-bench.local, its own hotspot), so it never clashes with the
 # controller in place; without it, the device is pool-controller, as the WROOM.
@@ -270,8 +273,11 @@ mock-ui: webui
 # fill already past Fill Alarm After, its alarm on (fill-meter.yaml).
 # MOCK_PANEL=1 adds the S3 build's touch panel (Panel Language, Panel Theme, Panel Sleep
 # After, Panel Ignored Touches): Réglages contrôleur shows its « Screen » section.
+# MOCK_LOG_HISTORY=1 serves GET /log/history, the S3 build's last 24 hours of logs (two boots,
+# then everything the mock logs): the log card shows them in front of the live lines. A config with a log_history: block (CONFIG=pool-controller-s3.yaml) has it
+# already; the WROOM's (the default) answers 404, as its firmware does, and the log is live only.
 mock-webui:
-	$(MAKE) mock-ui MOCK_INDEX=webui/index.html MOCK_ARGS="$(if $(MOCK_HOTSPOT),--hotspot) $(if $(MOCK_FRESH),--fresh) $(if $(MOCK_NO_RELEASE),--no-release) $(if $(filter off,$(MOCK_FILL)),--fill-off) $(if $(MOCK_LONG_FILL),--long-fill) $(if $(MOCK_INSTALL_FAIL),--install-fail) $(if $(MOCK_PANEL),--panel) $(if $(MOCK_IDLE),--idle $(MOCK_IDLE))"
+	$(MAKE) mock-ui MOCK_INDEX=webui/index.html MOCK_ARGS="$(if $(MOCK_HOTSPOT),--hotspot) $(if $(MOCK_FRESH),--fresh) $(if $(MOCK_NO_RELEASE),--no-release) $(if $(filter off,$(MOCK_FILL)),--fill-off) $(if $(MOCK_LONG_FILL),--long-fill) $(if $(MOCK_INSTALL_FAIL),--install-fail) $(if $(MOCK_PANEL),--panel) $(if $(MOCK_LOG_HISTORY),--log-history) $(if $(MOCK_IDLE),--idle $(MOCK_IDLE))"
 
 # Prints the page layout (sections, order, which entities the simulation
 # drives) and fails if $(CONFIG) has an entity type the mock can't render;

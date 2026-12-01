@@ -6,6 +6,8 @@
  *   POST /{domain}/{name}/{action}?…   number set, select set, text set, button press, fan/switch turn_on|off,
  *                                       update install
  *   GET /login/session   whether this browser's login session is alive (and keeps it so)
+ *   GET /log/history[?after=N]   the S3 build's last 24 h of logs (components/log_history), fetched when a stream
+ *                                opens and merged in front of its log events (log-history.js); a 404 = none
  *
  * Once a Page Password is set, the controller answers 401 without a login session (docs/plans/page-login.md): a 401
  * on the stream or on a POST dispatches "login-required", and the page shows its login screen (login.js).
@@ -22,8 +24,9 @@
  *     override's start is estimated from its deadline, see _estimateOverrideSince).
  */
 
+import { fromHistory, fromLive, logMax, mergeHistory, parseHistory, stampEntries } from "./log-history.js";
+
 const HISTORY_MS = 24 * 3600 * 1000; // a page left open (wall tablet) keeps the last day
-const LOG_MAX = 500;
 
 /** Entities the page and the card rely on, by role. */
 export const E = {
@@ -162,9 +165,6 @@ export const E = {
 /** What the recorder keeps (every change): the card draws today's overrides from it. */
 const RECORDED = new Set([E.override]);
 
-const ANSI = /\x1b\[[0-9;]*m/g;
-const LEVELS = { E: "error", W: "warn", I: "info", C: "config", D: "debug", V: "verbose" };
-
 const splitId = (id) => {
   const i = id.indexOf("/");
   return [id.slice(0, i), id.slice(i + 1)];
@@ -200,7 +200,13 @@ export class EspHass extends EventTarget {
     this.uptimeAt = 0; // when it was received
     this.lastEventAt = 0;
     this.connected = false;
-    this.logs = [];
+    this.logs = []; // {t, level, tag, msg, raw, up, seq, live}: the controller's log, see log-history.js
+    this.logHistory = false; // the controller sent its last 24 h of logs (the S3 build; others answer 404)
+    this.logSeq = 0; // the newest history line held: the next fetch asks for what comes after it
+    this.logBoot = null; // the controller's running boot, as the newest history line says
+    this._logStart = 0; // where, in `logs`, the lines of the open stream begin
+    this._logRun = 0; // the latest history fetch: an older one's answer is dropped
+    this._noLogHistory = false;
     this.themes = { darkMode: matchMedia("(prefers-color-scheme: dark)").matches };
     // The card follows the HA user's language: here the page's (app.js sets these from its EN | FR | ES switch).
     this.language = "en";
@@ -256,6 +262,12 @@ export class EspHass extends EventTarget {
         this.uptime = data.uptime;
         this.uptimeAt = Date.now();
       }
+      // A stream's first ping, the config, is its open: what the log holds from here on came from this stream, and
+      // the controller's last 24 h of logs is fetched for what came before (or while the page was away).
+      if ("title" in data) {
+        this._logStart = this.logs.length;
+        this._loadLogHistory(Number(data.uptime) || 0);
+      }
       this._changed();
     });
     es.addEventListener("sorting_group", (ev) => this.groups.push(JSON.parse(ev.data)));
@@ -263,7 +275,7 @@ export class EspHass extends EventTarget {
       this.lastEventAt = Date.now();
       this._onState(JSON.parse(ev.data));
     });
-    es.addEventListener("log", (ev) => this._onLog(ev.data));
+    es.addEventListener("log", (ev) => this._onLog(ev.data, ev.lastEventId));
   }
 
   /** Closes the stream, with no retry: logged out, the login screen up. */
@@ -382,17 +394,65 @@ export class EspHass extends EventTarget {
     this._changed();
   }
 
-  _onLog(raw) {
-    const text = String(raw).replace(ANSI, "");
-    const m = /^\[([EWICDV])\]\[([^\]]*)\](?:\[[^\]]*\])?:\s?([\s\S]*)$/.exec(text);
-    this.logs.push({
-      t: Date.now(),
-      level: m ? LEVELS[m[1]] : "info",
-      tag: m ? m[2] : "",
-      msg: m ? m[3] : text,
-    });
-    if (this.logs.length > LOG_MAX) this.logs.splice(0, this.logs.length - LOG_MAX);
-    this.dispatchEvent(new CustomEvent("log", { detail: this.logs[this.logs.length - 1] }));
+  /** One `log` event of the stream: its text, and its event id, the controller's uptime in ms (see log-history.js). */
+  _onLog(raw, id = "") {
+    const line = fromLive(raw, id, Date.now());
+    this.logs.push(line);
+    this._trimLogs();
+    this.dispatchEvent(new CustomEvent("log", { detail: line }));
+  }
+
+  _trimLogs() {
+    const drop = this.logs.length - logMax(this.logHistory);
+    if (drop <= 0) return;
+    this.logs.splice(0, drop);
+    this._logStart = Math.max(0, this._logStart - drop);
+  }
+
+  /** « Clear » on the page: the view only. The controller's history isn't asked for again up to the last line held. */
+  clearLogs() {
+    this.logs = [];
+    this._logStart = 0;
+  }
+
+  /**
+   * GET /log/history (components/log_history, the S3 build): the controller's last 24 h of logs, or, after a
+   * reconnect, what came after the last line held (`?after=`). It goes in front of this stream's own lines, and
+   * a line that is in both is kept once (log-history.js). A 404 is a firmware without it: asked no more, and the
+   * page shows the live log only, as before. A refused or failed fetch is left: the next stream asks again.
+   * `uptimeS` is the controller's, from the stream's first ping: it dates lines logged before its clock was set.
+   */
+  async _loadLogHistory(uptimeS) {
+    if (this._noLogHistory) return;
+    const run = ++this._logRun;
+    const nowMs = Date.now();
+    let body;
+    try {
+      const res = await fetch(`/log/history${this.logSeq ? `?after=${this.logSeq}` : ""}`, { cache: "no-store" });
+      if (run !== this._logRun) return;
+      if (res.status === 404) {
+        this._noLogHistory = true;
+        return;
+      }
+      if (res.status === 401) return this._loginRequired();
+      if (!res.ok) return;
+      body = await res.text();
+    } catch {
+      return; // the link is down: the stream's error handling follows, and its next open asks again
+    }
+    if (run !== this._logRun) return;
+    const entries = parseHistory(body);
+    this.logHistory = true;
+    if (entries.length) {
+      const t = stampEntries(entries, { nowMs, uptimeMs: uptimeS * 1000 });
+      const merged = mergeHistory(this.logs, this._logStart, entries.map((e, i) => fromHistory(e, t[i])), this.logBoot);
+      this.logs = merged.lines;
+      this._logStart = merged.liveStart;
+      this.logBoot = merged.boot;
+      this.logSeq = entries[entries.length - 1].seq;
+      this._trimLogs();
+    }
+    this.dispatchEvent(new Event("logs"));
   }
 
   /* ---------------------------------------------------------------- recorder */

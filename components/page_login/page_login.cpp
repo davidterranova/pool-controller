@@ -116,6 +116,7 @@ bool PageLogin::claims_(AsyncWebServerRequest *request) {
     case Route::PUBLIC:
       return false;
     case Route::EVENTS:
+    case Route::HISTORY:
     case Route::GATED:
       break;
   }
@@ -133,7 +134,7 @@ bool PageLogin::claims_(AsyncWebServerRequest *request) {
     return true;  // answered with a 401 by handle_()
   if (route == Route::EVENTS) {
     this->record_stream_(request, session);
-  } else {
+  } else if (route != Route::HISTORY) {
     this->sessions_.touch(session, now);
   }
   return false;
