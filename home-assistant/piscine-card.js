@@ -112,7 +112,7 @@
  * writes hass.config's, rounded to 0.01°, the zone as its IANA name (Timezone Name) and its POSIX string (Timezone, from
  * TZ_POSIX); then « Firmware » (mock-up 2026-11-18, plan WP4). Général › « Écran », only on a controller with the touch
  * panel (the ESP32-S3 build, docs/plans/s3-panel.md): Panel Language (each language by its own name), Panel Theme (dark
- * or light), Panel Sleep After as a slider, Panel Ignored Touches (a count that keeps rising: condensation on the glass).
+ * or light), Panel Brightness and Panel Sleep After as sliders, Panel Ignored Touches (a count that keeps rising: condensation on the glass).
  * The section runs on the controller's update entity, « Firmware » (ESPHome's `update` platform on the release
  * manifest): one version row (installed, « → latest » when one is available, ESPHome's version and build time, the
  * release notes), the card's own version (in Home Assistant only),
@@ -284,6 +284,7 @@ const DEFAULT_ENTITIES = {
   panelLang: "select.pool_controller_panel_language",
   panelTheme: "select.pool_controller_panel_theme",
   panelSleep: "number.pool_controller_panel_sleep_after",
+  panelBrightness: "number.pool_controller_panel_brightness",
   panelIgnored: "sensor.pool_controller_panel_ignored_touches",
   sForce: "script.piscine_forcer_vitesse",
   sAuto: "script.piscine_retour_auto",
@@ -1016,7 +1017,7 @@ const CTL_SECTIONS = {
   position: { id: "posSec", head: "card.sec.position", wire: "_wirePos", render: "_renderPos",
     body: () => `<div id="posRows"></div><div id="posHa"></div>` },
   screen: { id: "screenSec", head: "card.sec.screen", wire: "_wireScreen", render: "_renderScreen",
-    body: () => `<div id="screenRows"></div><div id="screenSleep"></div><div id="screenIgn"></div>` },
+    body: () => `<div id="screenRows"></div><div id="screenBright"></div><div id="screenSleep"></div><div id="screenIgn"></div>` },
   probes: { id: "roleSec", head: "card.sec.probes", wire: "_wireProbes", render: "_renderRoles",
     body: (t) => `<div id="roleRows"></div><p class="posnote">${t("card.probe.note")}</p>` },
   meter: { id: "meterSec", head: "card.sec.water_meter", wire: "_wireMeter", render: "_renderMeter",
@@ -1045,7 +1046,7 @@ const CTL_SECTIONS = {
           </div>` },
 };
 /** Écran's entities: a controller without the touch panel (the WROOM) has none, and no Écran. */
-const SCREEN_KEYS = ["panelLang", "panelTheme", "panelSleep", "panelIgnored"];
+const SCREEN_KEYS = ["panelLang", "panelTheme", "panelBrightness", "panelSleep", "panelIgnored"];
 /** Panel Language's options by their own name, as the page's language switch shows them. */
 const LANG_NAMES = { en: "English", fr: "Français", es: "Español" }; // i18n-ignore: each language's own name
 /** The sub-tabs, as on the controller's page: two columns of sections each (one on a phone). */
@@ -2766,22 +2767,30 @@ class PiscineCard extends HTMLElement {
     rescan.querySelector("button").addEventListener("click", (ev) => this._press(ev.currentTarget, "rescanProbes", this._t("card.probe.rescan_ok")));
     host.appendChild(rescan);
   }
-  /** Général › Écran: two selects (Panel Language, Panel Theme), Panel Sleep After's slider. */
+  /** Général › Écran: two selects (Panel Language, Panel Theme), Panel Brightness's and Panel Sleep After's sliders. */
   _wireScreen() {
     this._$("screenRows").addEventListener("change", (ev) => {
       const sel = ev.target.closest("select[data-act]");
       if (sel && sel.value) this._send("select", "select_option", { entity_id: this._e[sel.dataset.act], option: sel.value });
     });
-    const row = document.createElement("div"), label = this._t("card.screen.sleep");
-    row.className = "erow";
-    row.innerHTML = `<span class="ic"></span><span class="name"><span></span><small></small></span><span class="ctl"><input type="range"><span class="v num"></span></span>`;
-    row.querySelector(".name span").textContent = label;
-    row.querySelector("small").textContent = this._t("card.screen.sleep_sub");
-    this._screenSleep = { def: { key: "panelSleep" }, row, input: row.querySelector("input"), out: row.querySelector(".v"), editing: 0, icon: null };
-    this._wireSlider(this._screenSleep, label);
-    this._$("screenSleep").appendChild(row);
+    const slider = (key, label, host) => {
+      const row = document.createElement("div"), text = this._t(`card.screen.${label}`);
+      row.className = "erow";
+      row.innerHTML = `<span class="ic"></span><span class="name"><span></span><small></small></span><span class="ctl"><input type="range"><span class="v num"></span></span>`;
+      row.querySelector(".name span").textContent = text;
+      row.querySelector("small").textContent = this._t(`card.screen.${label}_sub`);
+      const r = { def: { key }, row, input: row.querySelector("input"), out: row.querySelector(".v"), editing: 0, icon: null };
+      this._wireSlider(r, text);
+      this._$(host).appendChild(row);
+      return r;
+    };
+    this._screenBright = slider("panelBrightness", "brightness", "screenBright");
+    this._screenSleep = slider("panelSleep", "sleep", "screenSleep");
   }
-  /** Général › Écran, on a controller with the touch panel: its language, its theme, when it sleeps, the touches it ignored. */
+  /**
+   * Général › Écran, on a controller with the touch panel: its language, its theme, its brightness, when it sleeps, the
+   * touches it ignored.
+   */
   _renderScreen() {
     const t = this._t, any = SCREEN_KEYS.some((k) => this._st(k));
     this._$("screenSec").hidden = !any;
@@ -2802,12 +2811,13 @@ class PiscineCard extends HTMLElement {
       + pick("panelTheme", "theme-light-dark", "theme", (o) => (["dark", "light"].includes(o) ? t(`card.screen.theme_opt.${o}`) : o));
     const host = this._$("screenRows");
     if (html !== this._screenDrawn && !host.contains(this.shadowRoot.activeElement)) { this._screenDrawn = html; host.innerHTML = html; }
-    const r = this._screenSleep, sleep = this._st("panelSleep");
-    r.row.hidden = !sleep;
-    if (sleep) {
-      const ic = sleep.attributes.icon || "sleep";
+    for (const [r, key, fallback] of [[this._screenBright, "panelBrightness", "brightness-6"], [this._screenSleep, "panelSleep", "sleep"]]) {
+      const e = this._st(key);
+      r.row.hidden = !e;
+      if (!e) continue;
+      const ic = e.attributes.icon || fallback;
       if (r.icon !== ic) { r.row.querySelector(".ic").innerHTML = this._icon(ic); r.icon = ic; }
-      this._sliderState(r, sleep);
+      this._sliderState(r, e);
       r.input.disabled = !online;
     }
     const ign = this._st("panelIgnored"), n = ign && isSet(ign.state) && Number.isFinite(+ign.state) ? fmtN(+ign.state, 0) : "—";

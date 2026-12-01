@@ -150,6 +150,7 @@ export const E = {
   // (piscine-card's screen section), shown only on a controller that has them.
   panelLang: "select/Panel Language",
   panelSleep: "number/Panel Sleep After",
+  panelBrightness: "number/Panel Brightness",
   panelTheme: "select/Panel Theme",
   panelIgnored: "sensor/Panel Ignored Touches",
 };
