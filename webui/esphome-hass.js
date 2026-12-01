@@ -152,6 +152,10 @@ export const E = {
   panelSleep: "number/Panel Sleep After",
   panelTheme: "select/Panel Theme",
   panelIgnored: "sensor/Panel Ignored Touches",
+  // The screen PIN: Réglages contrôleur › Sécurité › Accès (piscine-card's security section). Panel PIN is write-only
+  // (its state stays empty), Panel PIN Set says whether one is set.
+  panelPin: "text/Panel PIN",
+  panelPinSet: "binary_sensor/Panel PIN Set",
 };
 
 /** What the recorder keeps (every change): the card draws today's overrides from it. */

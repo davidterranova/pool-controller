@@ -2,7 +2,8 @@
 // the controller comes back on another firmware.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EspHass, entityId, firmwareChanged } from "../esphome-hass.js";
+import { readFileSync } from "node:fs";
+import { E, EspHass, entityId, firmwareChanged } from "../esphome-hass.js";
 
 test("ESPHome 2026.11: the id is « domain/Name »", () => {
   assert.equal(entityId({ id: "sensor/Pool Return Temperature", state: "13.2 °C" }), "sensor/Pool Return Temperature");
@@ -40,4 +41,12 @@ test("text.set_value (the card's passwords and time zone) posts the text's set, 
   } finally {
     globalThis.fetch = fetch0;
   }
+});
+
+test("every entity of the touch panel (local-panel.yaml) is one the page knows, so none lands in « Autres entités »", () => {
+  const yaml = readFileSync(new URL("../../local-panel.yaml", import.meta.url), "utf8");
+  const names = [...yaml.matchAll(/^\s*name: "([^"]+)"/gm)].map((m) => m[1]);
+  assert.ok(names.length >= 6, "the panel's entities were found");
+  const known = new Set(Object.values(E).map((id) => id.slice(id.indexOf("/") + 1)));
+  for (const name of names) assert.ok(known.has(name), `${name} is in esphome-hass.js's E`);
 });
