@@ -433,16 +433,34 @@
       "req": "Install of {version} requested",
       "req_ovr": "Install of {version} requested: the controller will start it once the forced speed ends",
       "req_fill": "Install of {version} requested: the controller will start it once the fill ends",
-      "cancelled": "Install request cancelled"
+      "cancelled": "Install request cancelled",
+      "steps": {
+        "requested": "Requested",
+        "download": "Download",
+        "reboot": "Restart",
+        "installed": "Installed"
+      },
+      "inst": {
+        "done": "{version} installed: the controller restarted on it.",
+        "wait_fill": "Waiting for the running fill to end.",
+        "wait_override": "Waiting for the forced speed to end.",
+        "rebooting": "Restarting on {version}…",
+        "verifying": "Checking the firmware, then restarting…",
+        "downloading": "Downloading {version}",
+        "connecting": "Connecting to the release server…",
+        "failed": "Failed: the controller keeps {version}.",
+        "its_version": "its version",
+        "new_version": "the new version"
+      },
+      "updated": "Firmware updated: {version}"
     },
     "pos": {
-      "lat": "Latitude",
-      "lon": "Longitude",
+      "lat": "Latitude (°)",
+      "lon": "Longitude (°)",
       "unset": "not set",
       "tz": "Time zone",
       "tz_posix": "POSIX string entered",
-      "tz_unset": "not set",
-      "note": "Rounded to 0.01° (about 1 km): enough for sunrise and sunset, which the controller's plan comes from, without locating the house.",
+      "note": "Rounded to 0.01° (about 1 km): enough for the sun, without locating the house. North and east are positive. On a map, a long press on the pool gives its coordinates.",
       "use_ha": "Use Home Assistant's position and time zone",
       "same": "Already Home Assistant's.",
       "same_pos": "Position already Home Assistant's; its time zone ({zone}) is unknown to the card: set it on the controller's page.",
@@ -451,7 +469,30 @@
       "ha_tz_unset": "time zone not set",
       "use": "Use",
       "sent_both": "Home Assistant's position and time zone sent: today's plan recomputed",
-      "sent_pos": "Home Assistant's position sent: today's plan recomputed"
+      "sent_pos": "Home Assistant's position sent: today's plan recomputed",
+      "other_posix": "Other: POSIX string…",
+      "posix": "POSIX string",
+      "iana": "Name (IANA, shown)",
+      "unlisted_browser": "This browser is on {zone}, not in the list: pick a zone with the same time, or type its POSIX string (the “TZ” column of the time zone database).",
+      "name_display": "The name is only for display; the controller applies the POSIX string.",
+      "posix_invalid": "Invalid POSIX string.",
+      "iana_invalid": "Invalid IANA name (Zone/City).",
+      "preset_browser": "Preset from this browser.",
+      "keeps_both": "The controller keeps both: {zone}, which it shows, and the POSIX string it applies, {posix}.",
+      "sun_intro": "With the latitude and the longitude, the controller computes sunrise and sunset, from which it places the filtration.",
+      "polar_day": "With these values, today: polar day. Check the latitude's sign.",
+      "polar_night": "With these values, today: polar night. Check the latitude's sign.",
+      "sun": "With these values, today: sunrise {rise}, sunset {set}. If they are far from yours, check the signs and the time zone.",
+      "bad_degrees": "Latitude between -90 and 90, longitude between -180 and 180, in decimal degrees.",
+      "bad_posix": "Time zone: invalid POSIX string.",
+      "bad_name": "Time zone name: Zone/City, like Asia/Kolkata.",
+      "tz_refused": "The controller refused this time zone: its POSIX string doesn't pass its parser.",
+      "not_confirmed": "The controller didn't confirm the position.",
+      "unchanged": "Nothing changed",
+      "saved": "Position saved: today's plan recomputed",
+      "save": "Save",
+      "unlisted_ha": "Home Assistant is on {zone}, not in the list: pick a zone with the same time, or type its POSIX string (the “TZ” column of the time zone database).",
+      "preset_ha": "Preset from Home Assistant."
     },
     "water": {
       "title": "Fill water",
@@ -537,7 +578,9 @@
       "trend": {
         "up": "↗ warming up",
         "down": "↘ cooling down"
-      }
+      },
+      "offset_down": "Lower the offset by {step} °C",
+      "offset_up": "Raise the offset by {step} °C"
     },
     "meter": {
       "switch": "Meter on the fill line",
@@ -588,16 +631,25 @@
       "unset": "not set",
       "change": "Change",
       "save": "Save",
-      "placeholder": "At least 8 characters",
-      "new": "New {what}",
-      "too_short": "At least {min} characters",
       "saved_page": "Page password changed: every browser logs in again",
       "saved_ota": "OTA password changed",
       "write_only": "Write-only: the controller never shows them, it only says whether they are set.",
       "logout_all": "Log out every device",
       "logout_all_sub": "Every browser logged in to the controller's page must enter the password again.",
       "logout_all_btn": "Log out",
-      "logout_all_ok": "Every device logged out"
+      "logout_all_ok": "Every device logged out",
+      "new_pw": "New password",
+      "pw": "Password",
+      "confirm": "Confirm",
+      "min": "8 characters at least.",
+      "short": "Password: 8 characters at least.",
+      "long": "Password: 64 characters at most.",
+      "differ": "The two entries differ.",
+      "not_confirmed": "The controller didn't confirm the password.",
+      "show": "Show",
+      "hide": "Hide",
+      "show_aria": "Show the password",
+      "relog": "Every browser logged in to the controller's page will have to log in again with it."
     },
     "wifi": {
       "network": "Network",
@@ -623,7 +675,17 @@
       "aria": "Confirm the factory reset",
       "confirm": "Erase the access, the Wi-Fi and the key? Home Assistant loses the controller until it is set up again.",
       "yes": "Reset",
-      "ok": "Controller reset: it restarts on its own hotspot"
+      "ok": "Controller reset: it restarts on its own hotspot",
+      "wiped": "Erased:",
+      "wiped_pw": "the page and OTA passwords;",
+      "wiped_wifi": "the saved Wi-Fi network;",
+      "wiped_key": "the encryption key: Home Assistant loses the link.",
+      "kept": "Kept:",
+      "kept_probes": "the probes' roles, the position and the time zone: the filtration plan and freeze protection carry on;",
+      "kept_settings": "the settings (filtration, freeze protection, water meter, updates) and the history the controller keeps (last 7 days, filling);",
+      "kept_fw": "the firmware.",
+      "kept_fw_v": "the firmware ({version}).",
+      "after": "The controller restarts on its hotspot “{ssid}”, open: connect a phone to it and open http://192.168.4.1. The setup only asks again for what was erased: a password, the Wi-Fi, then Home Assistant."
     }
   }
 }

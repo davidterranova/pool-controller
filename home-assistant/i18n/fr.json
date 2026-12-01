@@ -433,16 +433,34 @@
       "req": "Installation de {version} demandée",
       "req_ovr": "Installation de {version} demandée : le contrôleur la lancera à la fin de la vitesse forcée",
       "req_fill": "Installation de {version} demandée : le contrôleur la lancera à la fin du remplissage",
-      "cancelled": "Demande d'installation annulée"
+      "cancelled": "Demande d'installation annulée",
+      "steps": {
+        "requested": "Demandée",
+        "download": "Téléchargement",
+        "reboot": "Redémarrage",
+        "installed": "Installée"
+      },
+      "inst": {
+        "done": "{version} installée : le contrôleur a redémarré dessus.",
+        "wait_fill": "Attend la fin du remplissage en cours.",
+        "wait_override": "Attend la fin de la vitesse forcée.",
+        "rebooting": "Redémarrage sur {version}…",
+        "verifying": "Vérification du firmware, puis redémarrage…",
+        "downloading": "Téléchargement de {version}",
+        "connecting": "Connexion au serveur des versions…",
+        "failed": "Échec : le contrôleur garde {version}.",
+        "its_version": "sa version",
+        "new_version": "la nouvelle version"
+      },
+      "updated": "Firmware mis à jour : {version}"
     },
     "pos": {
-      "lat": "Latitude",
-      "lon": "Longitude",
+      "lat": "Latitude (°)",
+      "lon": "Longitude (°)",
       "unset": "non définie",
       "tz": "Fuseau horaire",
       "tz_posix": "chaîne POSIX saisie",
-      "tz_unset": "non défini",
-      "note": "Arrondies à 0,01° (environ 1 km) : assez pour le lever et le coucher du soleil, d'où le contrôleur tire son plan, sans situer la maison.",
+      "note": "Arrondies à 0,01° (environ 1 km) : assez pour le soleil, sans situer la maison. Nord et est positifs. Sur une carte, un appui long sur la piscine donne ses coordonnées.",
       "use_ha": "Utiliser la position et le fuseau de Home Assistant",
       "same": "Déjà ceux de Home Assistant.",
       "same_pos": "Position déjà celle de Home Assistant ; son fuseau ({zone}) est inconnu de la carte : réglez-le sur la page du contrôleur.",
@@ -451,7 +469,30 @@
       "ha_tz_unset": "fuseau non défini",
       "use": "Utiliser",
       "sent_both": "Position et fuseau de Home Assistant envoyés : plan du jour recalculé",
-      "sent_pos": "Position de Home Assistant envoyée : plan du jour recalculé"
+      "sent_pos": "Position de Home Assistant envoyée : plan du jour recalculé",
+      "other_posix": "Autre : chaîne POSIX…",
+      "posix": "Chaîne POSIX",
+      "iana": "Nom (IANA, affiché)",
+      "unlisted_browser": "Ce navigateur est sur {zone}, absent de la liste : choisissez un fuseau à la même heure, ou saisissez sa chaîne POSIX (la colonne « TZ » de la base des fuseaux).",
+      "name_display": "Le nom ne sert qu'à l'affichage ; le contrôleur applique la chaîne POSIX.",
+      "posix_invalid": "Chaîne POSIX invalide.",
+      "iana_invalid": "Nom IANA invalide (Zone/Ville).",
+      "preset_browser": "Préréglé d'après ce navigateur.",
+      "keeps_both": "Le contrôleur garde les deux : {zone}, qu'il affiche, et la chaîne POSIX qu'il applique, {posix}.",
+      "sun_intro": "Avec la latitude et la longitude, le contrôleur calcule le lever et le coucher du soleil, d'où il place la filtration.",
+      "polar_day": "Avec ces valeurs, aujourd'hui : jour polaire. Vérifiez le signe de la latitude.",
+      "polar_night": "Avec ces valeurs, aujourd'hui : nuit polaire. Vérifiez le signe de la latitude.",
+      "sun": "Avec ces valeurs, aujourd'hui : lever {rise}, coucher {set}. S'ils sont loin des vôtres, vérifiez les signes et le fuseau.",
+      "bad_degrees": "Latitude entre -90 et 90, longitude entre -180 et 180, en degrés décimaux.",
+      "bad_posix": "Fuseau horaire : chaîne POSIX invalide.",
+      "bad_name": "Nom du fuseau : Zone/Ville, comme Asia/Kolkata.",
+      "tz_refused": "Le contrôleur a refusé ce fuseau : sa chaîne POSIX ne passe pas son analyse.",
+      "not_confirmed": "Le contrôleur n'a pas confirmé la position.",
+      "unchanged": "Rien n'a changé",
+      "saved": "Position enregistrée : plan du jour recalculé",
+      "save": "Enregistrer",
+      "unlisted_ha": "Home Assistant est sur {zone}, absent de la liste : choisissez un fuseau à la même heure, ou saisissez sa chaîne POSIX (la colonne « TZ » de la base des fuseaux).",
+      "preset_ha": "Préréglé d'après Home Assistant."
     },
     "water": {
       "title": "Eau de remplissage",
@@ -537,7 +578,9 @@
       "trend": {
         "up": "↗ se réchauffe",
         "down": "↘ se refroidit"
-      }
+      },
+      "offset_down": "Diminuer le décalage de {step} °C",
+      "offset_up": "Augmenter le décalage de {step} °C"
     },
     "meter": {
       "switch": "Compteur sur le remplissage",
@@ -588,16 +631,25 @@
       "unset": "non défini",
       "change": "Changer",
       "save": "Enregistrer",
-      "placeholder": "Au moins 8 caractères",
-      "new": "Nouveau {what}",
-      "too_short": "Au moins {min} caractères",
       "saved_page": "Mot de passe de la page changé : chaque navigateur se reconnecte",
       "saved_ota": "Mot de passe OTA changé",
       "write_only": "Écrits seulement : le contrôleur ne les montre jamais, il dit seulement s'ils sont définis.",
       "logout_all": "Déconnecter tous les appareils",
       "logout_all_sub": "Chaque navigateur connecté à la page du contrôleur devra redonner le mot de passe.",
       "logout_all_btn": "Déconnecter",
-      "logout_all_ok": "Tous les appareils sont déconnectés"
+      "logout_all_ok": "Tous les appareils sont déconnectés",
+      "new_pw": "Nouveau mot de passe",
+      "pw": "Mot de passe",
+      "confirm": "Confirmer",
+      "min": "8 caractères au moins.",
+      "short": "Mot de passe : 8 caractères au moins.",
+      "long": "Mot de passe : 64 caractères au plus.",
+      "differ": "Les deux saisies diffèrent.",
+      "not_confirmed": "Le contrôleur n'a pas confirmé le mot de passe.",
+      "show": "Afficher",
+      "hide": "Masquer",
+      "show_aria": "Afficher le mot de passe",
+      "relog": "Chaque navigateur connecté à la page du contrôleur devra se reconnecter avec."
     },
     "wifi": {
       "network": "Réseau",
@@ -623,7 +675,17 @@
       "aria": "Confirmer la réinitialisation",
       "confirm": "Effacer les accès, le Wi-Fi et la clé ? Home Assistant perd le contrôleur jusqu'à ce qu'il soit reconfiguré.",
       "yes": "Réinitialiser",
-      "ok": "Contrôleur réinitialisé : il redémarre sur son propre point d'accès"
+      "ok": "Contrôleur réinitialisé : il redémarre sur son propre point d'accès",
+      "wiped": "Seront effacés :",
+      "wiped_pw": "les mots de passe de la page et OTA ;",
+      "wiped_wifi": "le réseau Wi-Fi enregistré ;",
+      "wiped_key": "la clé de chiffrement : Home Assistant perd la liaison.",
+      "kept": "Restent :",
+      "kept_probes": "le rôle des sondes, la position et le fuseau : le plan de filtration et le hors gel continuent ;",
+      "kept_settings": "les réglages (filtration, hors gel, compteur d'eau, mises à jour) et l'historique gardé par le contrôleur (7 derniers jours, remplissage) ;",
+      "kept_fw": "le firmware.",
+      "kept_fw_v": "le firmware ({version}).",
+      "after": "Le contrôleur redémarre sur son point d'accès « {ssid} », ouvert : connectez-y un téléphone et ouvrez http://192.168.4.1. L'installation ne redemande que ce qui est effacé : un mot de passe, le Wi-Fi, puis Home Assistant."
     }
   }
 }

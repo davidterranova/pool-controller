@@ -201,16 +201,20 @@ and the probes (a tap opens Home Assistant's more-info), then « Filtration and 
 and the last 7 days; « Controller settings » (« Réglages contrôleur ») has four sub-tabs, the controller page's own.
 « General » (« Général »): its firmware (installed and latest version, a tap opening Home Assistant's own update
 dialog, « Check » (« Vérifier ») and « Install » (« Installer ») on its update entity, automatic
-updates and how often to check) beside its position and time zone, which « Use Home Assistant's position and time zone »
-(« Utiliser la position et le fuseau de Home Assistant ») sets from Home Assistant's own. « Probes » (« Sondes »): each probe on the
-bus with its reading, which way it moves and a select for its role, its offset's slider under it, and the water meter (on or off,
+updates and how often to check, an install followed step by step) beside its position and time zone: latitude and
+longitude typed, the zone from a list or as a POSIX string, today's sunrise and sunset as a check and « Save »
+(« Enregistrer »), or « Use Home Assistant's position and time zone »
+(« Utiliser la position et le fuseau de Home Assistant ») for Home Assistant's own. « Probes » (« Sondes »): each probe on the
+bus with its reading, which way it moves and a select for its role, its offset's slider with − / + under it, and the water meter (on or off,
 its pulse test, its last pulse, « Alarm after » (« Alarme après ») in minutes). « Security » (« Sécurité »): whether the encryption key
-is set, the page's and the OTA passwords (write-only, « Change » (« Changer »)) and « Log out every device » (« Déconnecter tous
+is set, the page's and the OTA passwords (write-only, « Change » (« Changer »), typed twice and shown on demand) and « Log out every device » (« Déconnecter tous
 les appareils »). « System » (« Système »): the Wi-Fi as the controller sees it, a link to the controller's page for its log and
-for joining another network, « Restart » (« Redémarrer ») and « Factory settings » (« Réglages d'usine »), each confirmed first.
-Two columns on a wide screen, one on a phone. Two more variants draw a part alone:
-`settings` the settings, with a line under each saying what it does, and
-`water` the fill water.
+for joining another network, « Restart » (« Redémarrer ») and « Factory settings » (« Réglages d'usine »), each confirmed first
+(the reset saying what it erases and what it keeps).
+Two columns on a wide screen, one on a phone. Three more variants draw a part alone:
+`settings` the settings, with a line under each saying what it does,
+`water` the fill water, and `controller` one section of « Controller settings » (`section:`), which the controller's
+page and its setup wizard (`mode: wizard`) embed: one implementation of each.
 A light on the tile and in the panel's header says when the controller was
 last heard: green while it talks, amber when it goes quiet or has just gone
 offline, red after 15 min; each new message sends a ring out of it. In the
@@ -418,12 +422,16 @@ included, on the step it was on. Its texts are bundled into the firmware
   7 days (hours filtered, pool min/max).
 - **Controller settings** (« Réglages contrôleur », `#reglages-controleur`): four sub-tabs
   (`#reglages-controleur/general`, `/sondes`, `/securite`, `/systeme`), two columns on a wide screen.
-  « General » (« Général »): Firmware (the version it runs, ESPHome's, and its updates: « Check » (« Vérifier »),
-  « Install » (« Installer »), as in the card's « Controller settings » (« Réglages contrôleur »)) beside Position.
-  « Probes » (« Sondes »): each probe, what it reads and its role; under a probe that has one, a slider with − / + for
-  its offset, and what the controller shows; beside it « Water meter » (« Compteur d'eau »)
-  (the fill meter on or off, its pulse test, its last pulse and « Alarm after » (« Alarme après »); the setup wizard asks the
-  same in its « Probes » (« Sondes ») step). « Security » (« Sécurité »): Home Assistant beside « Access » (« Accès »).
+  Firmware, Position, the probes, the water meter, the passwords, « Restart » (« Redémarrer ») and « Reset »
+  (« Réinitialiser ») are the card's own sections (its `controller` variant): the same rows and controls as in Home
+  Assistant's card. « General » (« Général »): Firmware (the version it runs, ESPHome's, and its updates: « Check »
+  (« Vérifier »), « Install » (« Installer »), an install step by step) beside Position (typed, with today's sunrise and
+  sunset as a check). « Probes » (« Sondes »): each probe, what it reads and its role; under a probe that has one, a
+  slider with − / + for its offset; beside it « Water meter » (« Compteur d'eau »)
+  (the fill meter on or off, its pulse test, its last pulse and « Alarm after » (« Alarme après »); the setup wizard asks
+  whether there is one in its « Probes » (« Sondes ») step). « Security » (« Sécurité »): Home Assistant (the encryption
+  key, this page's own) beside « Access » (« Accès »), with « Log out of this browser » (« Se déconnecter de ce navigateur »)
+  under the card's rows.
   « System » (« Système »): a Wi-Fi section (see below: the connection and its statistics, and a way to join a network;
   only when the device has those entities) beside its live log (« Log » (« Journal »)), « Restart » (« Redémarrer »)
   and « Reset » (« Réinitialiser »). A sub-tab whose sections the firmware doesn't have is not shown.
@@ -443,10 +451,20 @@ How it fits together:
   above) through the `webui/piscine-card.js` symlink. It runs anywhere it
   gets a `hass` object, so a change to the card shows up here too; the page
   only needs a change if the card starts calling something new.
+- **« Controller settings » and the setup wizard are the card's too.** Each
+  section is a `piscine-card` with `variant: controller` and its `section`
+  (app.js); the wizard's steps 1, 3 and 4 (page password, position, probes)
+  use `mode: wizard`, write through the element's `save()` on « Continue »
+  (« Continuer ») and follow its events (`piscine-section-change`,
+  `piscine-section-submit`), never its DOM. The page keeps what Home
+  Assistant can't do: the encryption key, joining a Wi-Fi network, the live
+  log, logging this browser out, the login screen and the wizard's flow.
 - **[esphome-hass.js](webui/esphome-hass.js) plays Home Assistant.** It builds
   `hass.states` from the device's `/events` stream, keyed by ESPHome's
   `name_id` (`select/Manual Override`), and turns the card's calls into the
-  device's REST calls. The two HA scripts the card calls,
+  device's REST calls (`text.set_value`, for the passwords and the time
+  zone, goes through `textWriter`: the page's own sends a new Page Password
+  through its login, which logs in again with it). The two HA scripts the card calls,
   `piscine_forcer_vitesse` and `piscine_retour_auto`, only set the Manual
   Override select (and its timeout), so they map onto that directly.
 - **Only what the device records.** The device keeps no history of its

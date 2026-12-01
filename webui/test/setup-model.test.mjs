@@ -2,10 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, probeTrend, passwordProblem,
-  validApiKey, parseDegrees, degreesInput, sunTimes, fillStatus, parseAlarmMinutes, lastPulse, nudgeOffset,
+  SETUP_ITEMS, parseSetupState, nextStep, parseDetectedProbes, validApiKey, fillStatus,
 } from "../setup-model.js";
-import { TIMEZONES, posixOf, validPosix, validZoneName, posixStandardOffset, clockIn } from "../timezones.js";
+import {
+  TIMEZONES, posixOf, validPosix, validZoneName, posixStandardOffset, clockIn, passwordProblem, parseDegrees, degreesInput,
+  sunTimes, nudgeOffset, parseAlarmMinutes, probeTrend,
+} from "../settings-model.js";
 
 test("Setup State: configured, the missing items in the wizard's order, or unknown", () => {
   assert.deepEqual(parseSetupState("configured"), []);
@@ -69,7 +71,7 @@ test("degrees: comma or point, rounded to 0.01", () => {
 
 test("sunrise and sunset: plausible at mid-latitude, polar in the far north", () => {
   const { rise, set } = sunTimes(48.85, 2.35, new Date(Date.UTC(2026, 5, 21)));
-  const local = clockIn(rise, "Europe/Paris", "CET-1CEST,M3.5.0,M10.5.0/3");
+  const local = clockIn(rise, "Europe/Paris", "CET-1CEST,M3.5.0,M10.5.0/3", "fr-FR");
   assert.ok(local >= "05:42" && local <= "05:52", `Paris's sunrise on 21 June is about 05:47 (got ${local})`);
   assert.ok(set - rise > 16 * 3600e3 && set - rise < 16.5 * 3600e3, "about 16 h of day at the June solstice");
   assert.deepEqual(sunTimes(78, 15, new Date(Date.UTC(2026, 11, 21))), { polar: "night" });
@@ -91,8 +93,8 @@ test("time zones: the table's rules parse, names are what the firmware takes", (
   assert.equal(posixStandardOffset("CET-1CEST,M3.5.0,M10.5.0/3"), 60);
   assert.equal(posixStandardOffset("IST-5:30"), 330);
   assert.equal(posixStandardOffset("<-03>3"), -180);
-  assert.equal(clockIn(new Date(Date.UTC(2026, 0, 1, 12, 0)), "", "IST-5:30"), "17:30");
-  assert.equal(clockIn(new Date(Date.UTC(2026, 6, 1, 12, 0)), "Europe/Paris", ""), "14:00");
+  assert.equal(clockIn(new Date(Date.UTC(2026, 0, 1, 12, 0)), "", "IST-5:30", "fr-FR"), "17:30");
+  assert.equal(clockIn(new Date(Date.UTC(2026, 6, 1, 12, 0)), "Europe/Paris", "", "fr-FR"), "14:00");
 });
 
 test("fill meter: Fill Meter Status as its code and colour, unknown words left out", () => {
@@ -114,6 +116,8 @@ test("fill meter: « Alarme après » in minutes, within 0–1440, on a 5-min st
   assert.equal(parseAlarmMinutes("62"), 60);
   assert.equal(parseAlarmMinutes("63"), 65);
   for (const t of ["", "-5", "1445", "1,5", "une heure", undefined]) assert.equal(parseAlarmMinutes(t), null, String(t));
+  assert.equal(parseAlarmMinutes("45", { min: 10, max: 120, step: 10 }), 50); // an entity's own range and step
+  assert.equal(parseAlarmMinutes("5", { min: 10, max: 120, step: 10 }), null);
 });
 
 test("probe offset: − / + by a tenth of a degree, within ±5 °C", () => {
@@ -122,16 +126,8 @@ test("probe offset: − / + by a tenth of a degree, within ±5 °C", () => {
   assert.equal(nudgeOffset(-1.2, -1), -1.3);
   assert.equal(nudgeOffset(4.95, 1), 5);
   assert.equal(nudgeOffset(5, 1), 5);
+  assert.equal(nudgeOffset(1, 1, { min: -2, max: 2, step: 0.5 }), 1.5); // an entity's own range and step
   assert.equal(nudgeOffset(-5, -1), -5);
   assert.ok(Object.is(nudgeOffset(0.1, -1), 0)); // never « −0 »
   assert.equal(nudgeOffset("", 1), 0.1);
-});
-
-test("fill meter: its last pulse, from today back", () => {
-  const now = new Date(2026, 6, 14, 16, 20);
-  assert.deepEqual(lastPulse("2026-07-14 14:02", now), { when: "today", at: new Date(2026, 6, 14, 14, 2), otherYear: false });
-  assert.equal(lastPulse("2026-07-13 09:15", now).when, "yesterday");
-  assert.deepEqual(lastPulse("2026-07-01 09:15", now), { when: "date", at: new Date(2026, 6, 1, 9, 15), otherYear: false });
-  assert.equal(lastPulse("2025-12-30 08:00", now).otherYear, true);
-  for (const t of ["--", "", undefined, "unknown"]) assert.deepEqual(lastPulse(t, now), { when: "never" });
 });

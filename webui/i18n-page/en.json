@@ -11,11 +11,6 @@
     },
     "refused": "Refused by the controller ({error})",
     "press": "Press",
-    "yes": "Yes",
-    "no": "No",
-    "uptime": {
-      "d": "{d} d {h} h {m} min"
-    },
     "pw": {
       "label": "Password",
       "show": "Show",
@@ -61,12 +56,6 @@
       "forced_nolimit": "Speed forced with no limit",
       "forced_30": "For more than 30 min"
     },
-    "pos": {
-      "title": "Sun and local time"
-    },
-    "probes": {
-      "title": "Each probe's role and offset"
-    },
     "wifi": {
       "connection": "Connection",
       "join_title": "Join a network",
@@ -106,45 +95,6 @@
       "pw_short": "Password: 8 characters at least, or empty for an open network.",
       "confirm_switch": "The controller will leave « {from} » for « {to} ». This page will lose the link: find it again at {url}. Continue?"
     },
-    "fw": {
-      "version": "Version",
-      "new_version": "the new version",
-      "rebooting": "Controller restarting on the new version…",
-      "installing": "Installing {version}… The controller then restarts (about 1 min).",
-      "pending_fill": "{version} will install when the running fill ends.",
-      "pending_override": "{version} will install when the forced speed ends.",
-      "checking": "Checking for the latest version…",
-      "error_check": "The check failed: no network, or no version published yet.",
-      "error_install": "Installing {version} failed; the controller keeps {installed}.",
-      "available": "{version} available (installed: {installed}).",
-      "up_to_date": "Up to date: {installed} is the latest version.",
-      "not_checked_every": "Not checked yet: the controller checks every {every}.",
-      "not_checked": "Not checked yet.",
-      "confirm_install": "Install {version}? The controller downloads it, installs it and restarts (about 1 min); the pump then resumes its plan. During a forced speed or a fill, it waits for them to end.",
-      "install_requested": "Install requested",
-      "updated": "Firmware updated: {version}",
-      "auto": "Install automatically",
-      "auto_sub": "A version found by the periodic check installs by itself, after a forced speed or a running fill. One found with “Check” waits for “Install”.",
-      "interval": "Check for updates",
-      "interval_sub": "The controller asks GitHub for the latest published version.",
-      "steps": {
-        "requested": "Requested",
-        "download": "Download",
-        "reboot": "Restart",
-        "installed": "Installed"
-      },
-      "inst": {
-        "done": "{version} installed: the controller restarted on it.",
-        "wait_fill": "Waiting for the running fill to end.",
-        "wait_override": "Waiting for the forced speed to end.",
-        "rebooting": "Restarting on {version}…",
-        "verifying": "Checking the firmware, then restarting…",
-        "downloading": "Downloading {version}",
-        "connecting": "Connecting to the release server…",
-        "failed": "Failed: the controller keeps {version}.",
-        "its_version": "its version"
-      }
-    },
     "log": {
       "heading": "Log",
       "title": "Controller messages",
@@ -169,6 +119,11 @@
         "security": "Security",
         "system": "System"
       }
+    },
+    "acc": {
+      "logout": "Log out of this browser",
+      "logout_sub": "This page asks for the password again here; other devices stay logged in.",
+      "logout_btn": "Log out"
     }
   },
   "login": {
@@ -182,9 +137,7 @@
     "locked": "Too many attempts: try again in {wait}."
   },
   "setup": {
-    "save": "Save",
     "set": "set",
-    "unset": "not set",
     "step": {
       "page_password": {
         "name": "Password",
@@ -222,68 +175,6 @@
       "pool_temperature": "a reading from the pool probe",
       "sun": "sunrise and sunset"
     },
-    "pw": {
-      "new": "New password",
-      "confirm": "Confirm",
-      "min": "8 characters at least.",
-      "others_relog": "Other devices will have to log in again with it; this one does so by itself.",
-      "short": "Password: 8 characters at least.",
-      "long": "Password: 64 characters at most.",
-      "differ": "The two entries differ.",
-      "not_confirmed": "The controller didn't confirm the password.",
-      "page_changed": "Page password changed: the other devices will have to log in again.",
-      "ota_changed": "OTA password changed."
-    },
-    "pos": {
-      "lat": "Latitude (°)",
-      "lon": "Longitude (°)",
-      "rounded": "Rounded to 0.01° (about 1 km): enough for the sun, without locating the house. North and east are positive. On a map, a long press on the pool gives its coordinates.",
-      "other_posix": "Other: POSIX string…",
-      "posix": "POSIX string",
-      "iana": "Name (IANA, shown)",
-      "browser_unlisted": "This browser is on {zone}, not in the list: pick a zone with the same time, or type its POSIX string (the “TZ” column of the time zone database).",
-      "name_display": "The name is only for display; the controller applies the POSIX string.",
-      "posix_invalid": "Invalid POSIX string.",
-      "iana_invalid": "Invalid IANA name (Zone/City).",
-      "preset": "Preset from this browser.",
-      "keeps_both": "The controller keeps both: {zone}, which it shows, and the POSIX string it applies, {posix}.",
-      "sun_intro": "With the latitude and the longitude, the controller computes sunrise and sunset, from which it places the filtration.",
-      "polar_day": "With these values, today: polar day. Check the latitude's sign.",
-      "polar_night": "With these values, today: polar night. Check the latitude's sign.",
-      "sun": "With these values, today: sunrise {rise}, sunset {set}. If they are far from yours, check the signs and the time zone.",
-      "bad_degrees": "Latitude between -90 and 90, longitude between -180 and 180, in decimal degrees.",
-      "bad_posix": "Time zone: invalid POSIX string.",
-      "bad_name": "Time zone name: Zone/City, like Asia/Kolkata.",
-      "tz_refused": "The controller refused this time zone: its POSIX string doesn't pass its parser.",
-      "not_confirmed": "The controller didn't confirm the position.",
-      "from_ha": "Or from Home Assistant: Pool card › Controller settings › Position.",
-      "same": "Nothing changed",
-      "saved": "Position saved: today's plan recomputed"
-    },
-    "probes": {
-      "scanning": "Looking for probes on the 1-Wire bus…",
-      "role_of": "Role of probe {address}",
-      "unused": "Not used",
-      "none": "No probe answered on the 1-Wire bus. Check the wiring, then run the detection again.",
-      "hint": "To tell them apart, hold one in your hand: within a minute it gains a few degrees. {pool} (on the filter's return) is required, the plan and freeze protection depend on it; the other two are optional.",
-      "rescan": "Run the detection again",
-      "no_answer": "no answer",
-      "trend_up": "↗ warming up",
-      "trend_down": "↘ cooling down",
-      "moved": "{role}: probe {probe}; {previous} no longer has a role",
-      "found": {
-        "one": "{count} probe found",
-        "other": "{count} probes found"
-      },
-      "found_none": "No probe found",
-      "offset_hint": "To calibrate a probe, move its slider until its reading matches a reference thermometer: to the right if the probe reads low. The offset stays with the probe, even when it gets another role.",
-      "offset_aria": "{role} probe offset, in °C",
-      "offset_down": "Lower the offset by {step} °C",
-      "offset_up": "Raise the offset by {step} °C",
-      "offset_shows": "The controller shows {shown}",
-      "offset_set": "{role} probe offset: {offset} °C",
-      "pad": "Equipment pad"
-    },
     "fill": {
       "heading": "Water meter",
       "optional": "optional",
@@ -309,30 +200,10 @@
           "sub": "Less than {litres} L in {minutes} min: check the wiring, then run the test again."
         }
       },
-      "pulse": {
-        "never": "never",
-        "today": "today at {time}",
-        "yesterday": "yesterday at {time}",
-        "date": "on {date} at {time}"
-      },
       "on_toast": "Water meter on",
       "off_toast": "Water meter off: nothing is counted",
       "listening_toast": "Listening: open the fill tap ({litres} L in {minutes} min)",
-      "detect": "Detect the meter",
       "listening": "Listening…",
-      "test": "Test",
-      "switch_aria": "Water meter on the fill line",
-      "switch": "Meter on the fill line",
-      "on_sub": "It counts the water added (Control › Filling) and raises an alarm if a fill runs too long.",
-      "off_sub": "Nothing is counted: no Filling, no alarm. For a pool without a meter on its fill line.",
-      "last_pulse": "Last pulse",
-      "last_pulse_sub": "The last litre counted",
-      "alarm": "Alarm after",
-      "alarm_sub": "A longer fill sets off the alarm: here, and Home Assistant reminds every 15 min until “Acknowledge”. 0 = never.",
-      "alarm_aria": "Alarm after, in minutes",
-      "alarm_bad": "Alarm after: a number of minutes, from {min} to {max}",
-      "alarm_set": "Alarm after {min} min of filling",
-      "alarm_none": "No more fill alarm",
       "wz_none": "No water meter",
       "wz_none_sub": "Nothing is counted. To add one: Controller settings › Water meter.",
       "wz_detected": "Meter detected",
@@ -344,7 +215,6 @@
       "have_not": "No meter"
     },
     "ha": {
-      "title": "Encryption key",
       "step1": "In Home Assistant: <b>Settings › Devices & services</b>. The controller shows up by itself, “Discovered”: ESPHome, Pool Controller (otherwise: “Add integration” › ESPHome › pool-controller.local).",
       "step2": "<b>Add</b>, then confirm. Home Assistant generates the key and sends it to the controller: nothing to copy, nothing to keep.",
       "waiting": "Waiting for Home Assistant",
@@ -383,51 +253,7 @@
       "key_unset": "not set"
     },
     "acc": {
-      "heading": "Access",
-      "title": "Passwords",
-      "change": "Change",
-      "page": "Page password",
-      "page_sub": "This page asks for it to open, then each browser stays logged in until 6 h without use. It also protects the hotspot, which stays open.",
-      "ota": "OTA password",
-      "ota_sub": "To send a firmware from a computer (make ota). Drawn at random at first start until you choose one; updates from this page and Home Assistant don't need it.",
-      "write_only": "Write-only: the controller never shows them, it only says whether they are set.",
-      "sessions": "Sessions",
-      "logout_hint": "“Log out”: this page will ask for the password again here.",
-      "logout_all_hint": "“Log out all devices”: each will have to give it again, this one included. For a lost, or lent, phone.",
-      "logout": "Log out",
-      "logout_all": "Log out all devices"
-    },
-    "restart": {
-      "heading": "Restart",
-      "title": "Restart the controller",
-      "row": "Restart now",
-      "row_sub": "Keeps everything. The pump stops during the restart (about 30 s), then the controller resumes in Auto: a forced speed ends.",
-      "ask": "Restart…",
-      "aria": "Confirm the restart",
-      "confirm": "Restart the controller now? This page reconnects by itself.",
-      "yes": "Restart",
-      "toast": "The controller is restarting (about 30 s)"
-    },
-    "reset": {
-      "heading": "Reset",
-      "title": "Factory settings",
-      "row": "Reset the controller",
-      "row_sub": "Erases the access, the Wi-Fi and the key; keeps the probes, the position and the time zone, so the plan and freeze protection.",
-      "ask": "Reset…",
-      "aria": "Confirm the reset",
-      "confirm": "Erase the access and restart?",
-      "wiped": "Erased:",
-      "wiped_pw": "the page and OTA passwords;",
-      "wiped_wifi": "the saved Wi-Fi network;",
-      "wiped_key": "the encryption key: Home Assistant loses the link.",
-      "kept": "Kept:",
-      "kept_probes": "the probes' roles, the position and the time zone: the filtration plan and freeze protection carry on;",
-      "kept_settings": "the settings (filtration, freeze protection, water meter, updates) and the history kept here (last 7 days, filling);",
-      "kept_fw": "the firmware.",
-      "kept_fw_v": "the firmware ({version}).",
-      "after": "The controller restarts on its hotspot “{ssid}”, open: connect a phone to it and open http://192.168.4.1. The setup only asks again for what was erased: a password, the Wi-Fi, then Home Assistant.",
-      "yes": "Erase and restart",
-      "toast": "Reset: the controller erases its access and restarts…"
+      "page": "Page password"
     },
     "wz1": {
       "after_reset": "This controller was reset. It kept its probes' roles, its position and its time zone: the filtration plan and freeze protection carry on. It needs {needs} again.",

@@ -221,7 +221,9 @@ version can trail the card's.
   the next scheduled check.
 - The install downloads in one go and reboots: the page and Home Assistant
   lose the controller for a minute or so, and the pump keeps its plan
-  through the reboot.
+  through the reboot. The page and the pool card follow it step by step under
+  « Update » (« Mise à jour »): requested (and what it waits for), the download with its
+  percentage, the restart, then « Installed » (« Installée »).
 
 Not gated: `make ota` from a checkout, a developer's own call (README,
 Development builds). A controller running such a build should have Auto
@@ -230,7 +232,8 @@ Update off, or the next release replaces it.
 ## Factory reset
 
 « Controller settings » › « System » › « Reset » (« Réglages contrôleur » › « Système » › « Réinitialiser ») on the controller's
-page or in the pool card (or the **Factory Reset** button), after a confirmation. A selective erase, not ESPHome's:
+page or in the pool card (or the **Factory Reset** button), after a confirmation that lists what is erased and
+what is kept. A selective erase, not ESPHome's:
 
 - **erased**: the page and OTA passwords, the saved Wi-Fi, the API key
   (Home Assistant loses the link);
@@ -240,7 +243,8 @@ page or in the pool card (or the **Factory Reset** button), after a confirmation
 
 It reboots into setup mode on its open hotspot `pool-controller`: join it
 and open http://192.168.4.1, where the wizard asks only for what was
-erased (a page password, the Wi-Fi, then Home Assistant). To start from a
+erased (a page password, the Wi-Fi, then Home Assistant); a page that still reaches the controller opens the wizard
+by itself. To start from a
 blank board instead, install it again from the install page, which erases
 everything.
 
@@ -261,7 +265,10 @@ settings of the controller (see [Controller settings](#controller-settings)),
 never compiled in: together they reveal the pool's approximate location.
 
 - **Latitude / Longitude** — decimal degrees, rounded to 0.01° (about 1 km),
-  given to ESPHome's `sun:` component for today's sunrise/sunset.
+  given to ESPHome's `sun:` component for today's sunrise/sunset. Typed on the
+  controller's page, in its setup wizard or in the pool card (« Controller settings » › « General » › Position
+  (« Réglages contrôleur » › « Général »)), with today's sunrise and sunset as a check; the card can also take
+  Home Assistant's own.
 - **Timezone** — a POSIX TZ string (`CET-1CEST,M3.5.0,M10.5.0/3`), applied
   to the clock at boot and when it changes; the page and the pool card
   convert the IANA zone (Europe/Paris) and also store it as **Timezone
@@ -289,7 +296,7 @@ network) and kept in its NVS, which a firmware update never touches.
   reboot, and logs out every browser; the page that set it logs back in
   with it.
 - **Logout All Devices** — ends every login session: each browser,
-  this one included, gets the login screen. On the page: « Controller settings » › « Security » › « Access » (« Réglages contrôleur » › « Sécurité » › « Accès ») › « Log out all devices » (« Déconnecter tous les appareils »).
+  this one included, gets the login screen. On the page: « Controller settings » › « Security » › « Access » (« Réglages contrôleur » › « Sécurité » › « Accès ») › « Log out every device » (« Déconnecter tous les appareils »).
 - **OTA Password** — guards plaintext firmware uploads (`make ota`). A
   random one is made at first boot, so OTA is never open; set your own to
   upload from a checkout.
@@ -930,7 +937,7 @@ card's own:
 |---|---|
 | **Control** (« Contrôle », `#controle`) | The pool card's panel (pump state, today's plan timeline, the pool's temperature over the last 7 days, Auto/Manual (« Auto » / « Manuel »), forced speed and duration, and the long-fill alarm's banner with « Acknowledge » (« Acquitter »)), and « Filling » (« Remplissage »): the fill water from the device's own record (Fill Water Today, Days, Months): today, this month, the flow, litres by day over 30 days or by month over 12 (the pool card's water variant). With Fill Meter off, no « Filling » (« Remplissage »): Filtration takes the width |
 | **Settings** (« Réglages », `#reglages`) | Today's plan in detail, the device's sensors, « Filtration and freeze protection » (« Filtration et hors gel »): the filtration settings with their Apply gate, boost pulses and freeze-protection threshold (the pool card's settings variant, as in Home Assistant), the last 7 days (Daily History) |
-| **Controller settings** (« Réglages contrôleur », `#reglages-controleur`) | Four sub-tabs (`#reglages-controleur/general`, `/sondes`, `/securite`, `/systeme`), two columns on a wide screen; one whose sections the firmware doesn't have is not shown. « General » (« Général »): Firmware (the version it runs, ESPHome's, its updates: « Check » (« Vérifier »), « Install » (« Installer »), Auto Update, the check interval, Update Status, « Cancel the request » (« Annuler la demande »); see [Updates](#updates); then « Running for » (« En marche depuis ») with the last restart, and the « Microcontroller temperature » (« Température du microcontrôleur »)) beside Position. « Probes » (« Sondes »): each probe, its role and its offset, beside « Water meter » (« Compteur d'eau ») (Fill Meter « Yes » (« Oui ») \| « No » (« Non »); while on, the pulse test « Test » (« Tester ») with Fill Meter Status, the last pulse, « Alarm after » (« Alarme après ») in minutes, 0 = never; see [Fill meter](#fill-meter)). « Security » (« Sécurité »): Home Assistant beside « Access » (« Accès ») (page and OTA passwords). « System » (« Système »): Wi-Fi (the connection and its statistics, joining another network; see "Wi-Fi and the fallback hotspot" below) beside its live log (« Log » (« Journal »)), « Restart » (« Redémarrer ») and « Reset » (« Réinitialiser ») (see [Controller settings](#controller-settings)). |
+| **Controller settings** (« Réglages contrôleur », `#reglages-controleur`) | Four sub-tabs (`#reglages-controleur/general`, `/sondes`, `/securite`, `/systeme`), two columns on a wide screen; one whose sections the firmware doesn't have is not shown. Firmware, Position, the probes, the water meter, the passwords, « Restart » (« Redémarrer ») and « Reset » (« Réinitialiser ») are the pool card's own sections (its `controller` variant), the same rows and controls as in Home Assistant's card. « General » (« Général »): Firmware (the version it runs, ESPHome's, its updates: « Check » (« Vérifier »), « Install » (« Installer »), Auto Update, the check interval, Update Status, « Cancel the request » (« Annuler la demande »), an install step by step; see [Updates](#updates); then « Running for » (« En marche depuis ») with the last restart, and the « Microcontroller temperature » (« Température du microcontrôleur »)) beside Position (latitude and longitude typed, the time zone from a list or as a POSIX string, today's sunrise and sunset as a check, « Save » (« Enregistrer »)). « Probes » (« Sondes »): each probe, its role and its offset (a slider with − / +), beside « Water meter » (« Compteur d'eau ») (Fill Meter on or off; while on, the pulse test « Test » (« Tester ») with Fill Meter Status, the last pulse, « Alarm after » (« Alarme après ») in minutes, 0 = never; see [Fill meter](#fill-meter)). « Security » (« Sécurité »): Home Assistant (the encryption key, this page's own) beside « Access » (« Accès ») (the page and OTA passwords, each typed twice, « Log out every device » (« Déconnecter tous les appareils ») and « Log out of this browser » (« Se déconnecter de ce navigateur »)). « System » (« Système »): Wi-Fi (the connection and its statistics, joining another network; see "Wi-Fi and the fallback hotspot" below) beside its live log (« Log » (« Journal »)), « Restart » (« Redémarrer ») and « Reset » (« Réinitialiser ») (see [Controller settings](#controller-settings)). |
 
 The tabs' old addresses still land: `#avance` on Settings (Réglages), `#controleur` on Controller settings
 (Réglages contrôleur), `#wifi` on Controller settings › System (Réglages contrôleur › Système), `#remplissage` on Control

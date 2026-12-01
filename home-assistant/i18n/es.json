@@ -433,16 +433,34 @@
       "req": "Instalación de {version} solicitada",
       "req_ovr": "Instalación de {version} solicitada: el controlador la iniciará cuando termine la velocidad forzada",
       "req_fill": "Instalación de {version} solicitada: el controlador la iniciará cuando termine el llenado",
-      "cancelled": "Solicitud de instalación cancelada"
+      "cancelled": "Solicitud de instalación cancelada",
+      "steps": {
+        "requested": "Solicitada",
+        "download": "Descarga",
+        "reboot": "Reinicio",
+        "installed": "Instalada"
+      },
+      "inst": {
+        "done": "{version} instalada: el controlador se reinició con ella.",
+        "wait_fill": "Esperando a que termine el llenado en curso.",
+        "wait_override": "Esperando a que termine la velocidad forzada.",
+        "rebooting": "Reiniciando con {version}…",
+        "verifying": "Comprobando el firmware y luego reiniciando…",
+        "downloading": "Descargando {version}",
+        "connecting": "Conectando al servidor de versiones…",
+        "failed": "Error: el controlador conserva {version}.",
+        "its_version": "su versión",
+        "new_version": "la nueva versión"
+      },
+      "updated": "Firmware actualizado: {version}"
     },
     "pos": {
-      "lat": "Latitud",
-      "lon": "Longitud",
+      "lat": "Latitud (°)",
+      "lon": "Longitud (°)",
       "unset": "no definida",
       "tz": "Zona horaria",
       "tz_posix": "Cadena POSIX introducida",
-      "tz_unset": "no definida",
-      "note": "Redondeadas a 0,01° (aprox. 1 km): suficiente para la salida y la puesta del sol, de las que sale el plan del controlador, sin ubicar la casa.",
+      "note": "Redondeadas a 0,01° (aprox. 1 km): suficiente para el sol, sin ubicar la casa. Norte y este, positivos. En un mapa, una pulsación larga sobre la piscina da sus coordenadas.",
       "use_ha": "Usar la ubicación y la zona horaria de Home Assistant",
       "same": "Ya son los de Home Assistant.",
       "same_pos": "La posición ya es la de Home Assistant; su zona horaria ({zone}) es desconocida para la tarjeta: configúrala en la página del controlador.",
@@ -451,7 +469,30 @@
       "ha_tz_unset": "zona horaria no definida",
       "use": "Usar",
       "sent_both": "Posición y zona horaria de Home Assistant enviadas: se ha recalculado el plan de hoy",
-      "sent_pos": "Posición de Home Assistant enviada: se ha recalculado el plan de hoy"
+      "sent_pos": "Posición de Home Assistant enviada: se ha recalculado el plan de hoy",
+      "other_posix": "Otra: cadena POSIX…",
+      "posix": "Cadena POSIX",
+      "iana": "Nombre (IANA, mostrado)",
+      "unlisted_browser": "Este navegador está en {zone}, que no figura en la lista: elige una zona con la misma hora o escribe su cadena POSIX (la columna «TZ» de la base de datos de zonas horarias).",
+      "name_display": "El nombre es solo para mostrar; el controlador aplica la cadena POSIX.",
+      "posix_invalid": "Cadena POSIX no válida.",
+      "iana_invalid": "Nombre IANA no válido (Zona/Ciudad).",
+      "preset_browser": "Preajustada según este navegador.",
+      "keeps_both": "El controlador conserva ambos: {zone}, que muestra, y la cadena POSIX que aplica, {posix}.",
+      "sun_intro": "Con la latitud y la longitud, el controlador calcula el amanecer y el atardecer, en función de los cuales programa la filtración.",
+      "polar_day": "Con estos valores, hoy: día polar. Comprueba el signo de la latitud.",
+      "polar_night": "Con estos valores, hoy: noche polar. Comprueba el signo de la latitud.",
+      "sun": "Con estos valores, hoy: amanecer {rise}, atardecer {set}. Si difieren mucho de los tuyos, comprueba los signos y la zona horaria.",
+      "bad_degrees": "Latitud entre -90 y 90, longitud entre -180 y 180, en grados decimales.",
+      "bad_posix": "Zona horaria: cadena POSIX no válida.",
+      "bad_name": "Nombre de la zona horaria: Zona/Ciudad, como Asia/Kolkata.",
+      "tz_refused": "El controlador rechazó esta zona horaria: su cadena POSIX no pasa su analizador.",
+      "not_confirmed": "El controlador no confirmó la posición.",
+      "unchanged": "No ha cambiado nada",
+      "saved": "Posición guardada: se ha recalculado el plan de hoy",
+      "save": "Guardar",
+      "unlisted_ha": "Home Assistant está en {zone}, que no figura en la lista: elige una zona con la misma hora o escribe su cadena POSIX (la columna «TZ» de la base de datos de zonas horarias).",
+      "preset_ha": "Preajustada según Home Assistant."
     },
     "water": {
       "title": "Agua de llenado",
@@ -537,7 +578,9 @@
       "trend": {
         "up": "↗ se calienta",
         "down": "↘ se enfría"
-      }
+      },
+      "offset_down": "Reducir la compensación en {step} °C",
+      "offset_up": "Aumentar la compensación en {step} °C"
     },
     "meter": {
       "switch": "Contador en el llenado",
@@ -588,16 +631,25 @@
       "unset": "sin definir",
       "change": "Cambiar",
       "save": "Guardar",
-      "placeholder": "Al menos 8 caracteres",
-      "new": "Nueva {what}",
-      "too_short": "Al menos {min} caracteres",
       "saved_page": "Contraseña de la página cambiada: cada navegador vuelve a iniciar sesión",
       "saved_ota": "Contraseña OTA cambiada",
       "write_only": "Solo escritura: el controlador nunca las muestra, solo dice si están definidas.",
       "logout_all": "Cerrar la sesión de todos los dispositivos",
       "logout_all_sub": "Cada navegador conectado a la página del controlador tendrá que volver a dar la contraseña.",
       "logout_all_btn": "Cerrar sesiones",
-      "logout_all_ok": "Sesiones cerradas en todos los dispositivos"
+      "logout_all_ok": "Sesiones cerradas en todos los dispositivos",
+      "new_pw": "Nueva contraseña",
+      "pw": "Contraseña",
+      "confirm": "Confirmar",
+      "min": "Al menos 8 caracteres.",
+      "short": "Contraseña: al menos 8 caracteres.",
+      "long": "Contraseña: 64 caracteres como máximo.",
+      "differ": "Las dos entradas no coinciden.",
+      "not_confirmed": "El controlador no confirmó la contraseña.",
+      "show": "Mostrar",
+      "hide": "Ocultar",
+      "show_aria": "Mostrar la contraseña",
+      "relog": "Cada navegador conectado a la página del controlador tendrá que volver a iniciar sesión con ella."
     },
     "wifi": {
       "network": "Red",
@@ -623,7 +675,17 @@
       "aria": "Confirmar el restablecimiento",
       "confirm": "¿Borrar los accesos, el Wi-Fi y la clave? Home Assistant pierde el controlador hasta que se vuelva a configurar.",
       "yes": "Restablecer",
-      "ok": "Controlador restablecido: se reinicia en su propio punto de acceso"
+      "ok": "Controlador restablecido: se reinicia en su propio punto de acceso",
+      "wiped": "Se borran:",
+      "wiped_pw": "las contraseñas de la página y de OTA;",
+      "wiped_wifi": "la red Wi‑Fi guardada;",
+      "wiped_key": "la clave de cifrado: Home Assistant pierde la conexión.",
+      "kept": "Se conservan:",
+      "kept_probes": "las funciones de las sondas, la ubicación y la zona horaria: el plan de filtración y el antiheladas continúan;",
+      "kept_settings": "los ajustes (filtración, antiheladas, contador de agua, actualizaciones) y el historial que guarda el controlador (últimos 7 días, llenado);",
+      "kept_fw": "el firmware.",
+      "kept_fw_v": "el firmware ({version}).",
+      "after": "El controlador se reinicia en su punto de acceso «{ssid}», abierto: conecta un teléfono a él y abre http://192.168.4.1. La configuración solo vuelve a pedir lo que se borró: una contraseña, la red Wi‑Fi y luego Home Assistant."
     }
   }
 }

@@ -3,7 +3,7 @@
  * piscine-card written for HA runs unchanged on the ESP32's page.
  *
  *   /events (SSE)   ping (config, then uptime), state (one entity), log (one line, ANSI-coloured)
- *   POST /{domain}/{name}/{action}?…   number set, select set, button press, fan/switch turn_on|off,
+ *   POST /{domain}/{name}/{action}?…   number set, select set, text set, button press, fan/switch turn_on|off,
  *                                       update install
  *   GET /login/session   whether this browser's login session is alive (and keeps it so)
  *
@@ -401,6 +401,7 @@ export class EspHass extends EventTarget {
     if (domain === "select" && service === "select_option") return this.select(id, data.option);
     if (domain === "button" && service === "press") return this.press(id);
     if (domain === "update" && service === "install") return this.install(id);
+    if (domain === "text" && service === "set_value") return this.textWriter(id, data.value);
     if (["fan", "switch"].includes(domain) && ["turn_on", "turn_off", "toggle"].includes(service)) {
       return this._post(id, service);
     }
@@ -434,6 +435,13 @@ export class EspHass extends EventTarget {
   }
   setText(id, value) {
     return this._post(id, "set", { value });
+  }
+  /**
+   * How text.set_value writes (the card's passwords and time zone): setText, unless the page puts its own (a new Page
+   * Password ends this page's login session, so the page logs in again with it: app.js).
+   */
+  textWriter(id, value) {
+    return this.setText(id, value);
   }
   /** `value` as the device takes it: "YYYY-MM-DD HH:MM:SS", local time. */
   setDateTime(id, value) {
