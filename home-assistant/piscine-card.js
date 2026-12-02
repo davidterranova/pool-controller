@@ -2742,7 +2742,8 @@ class PiscineCard extends HTMLElement {
   }
   /**
    * An offset row's line: what its probe measures (r.raw, without any offset) and what the controller sends with the
-   * slider's offset (the one it has, or the one being picked).
+   * slider's offset (the one it has, or the one being picked). Only in the settings pane, which has no probe rows:
+   * Sondes' rows leave r.raw unset, so the line stays hidden there.
    */
   _offsetSub(r) {
     const off = r.input.value === "" ? NaN : +r.input.value;
@@ -3115,8 +3116,7 @@ class PiscineCard extends HTMLElement {
       const label = t("card.probe.offset_of", { role: t(r.label) });
       if (o.label !== label) { o.label = label; o.row.querySelector(".name span").textContent = label; }
       this._sliderState(o, oe, now);
-      o.raw = raw;
-      this._offsetSub(o);
+      this._offsetSub(o); // no line: the probe's row above says what it measures and what is sent (no o.raw)
     }
     this._$("rescanRow").hidden = !this._st("rescanProbes");
     this._$("rescanRow").querySelector("button").disabled = !online;
