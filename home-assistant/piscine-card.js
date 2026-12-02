@@ -819,6 +819,8 @@ a.btn { display:inline-flex; align-items:center; text-decoration:none; }
 .erow .name span.tag { display:inline-block; }
 .erow.probe .pt { display:inline; font-size:16px; font-weight:500; }
 .erow.probe .trend { display:inline; color:var(--acc); margin:0; }
+/* what the probe itself measures, beside the temperature with its offset */
+.erow.probe .raw { display:inline; color:var(--muted); margin:0 6px 0 2px; white-space:nowrap; }
 .erow .mono { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; }
 .erow.probe .mono { white-space:nowrap; overflow-wrap:normal; }
 .erow.probe .ctl.role { flex:0 1 auto; }
@@ -2697,7 +2699,7 @@ class PiscineCard extends HTMLElement {
     row.querySelector(".name span").textContent = this._t("card.row.probe_offset.label");
     const r = { def, row, sect, input: row.querySelector("input"), out: row.querySelector(".v"), sub: row.querySelector("small"), editing: 0, icon: null };
     this._wireSlider(r, this._t("card.row.probe_offset.aria", { probe: this._t(`card.row.${def.offset}.label`) }));
-    r.input.addEventListener("input", () => this._offsetSub(r)); // what it would send, as the slider moves
+    r.input.addEventListener("input", () => { this._offsetSub(r); this._patchProbes(); }); // what it would send, as the slider moves
     // − / +: a step (a tenth), within the range, saved at once, as the slider let go (a slider's tenth is hard to hit on a phone)
     for (const b of row.querySelectorAll(".nudge")) b.addEventListener("click", () => {
       const i = r.input, v = nudgeOffset(i.value, +b.dataset.dir, { min: +i.min, max: +i.max, step: +i.step || PROBE_OFFSET.step });
@@ -2941,7 +2943,7 @@ class PiscineCard extends HTMLElement {
       for (const a of probes.keys()) {
         const role = roleOf(a), row = document.createElement("div");
         row.className = "erow probe"; row.dataset.addr = a;
-        row.innerHTML = `<span class="ic">${this._icon("thermometer")}</span><span class="name"><span><span class="num pt"></span> <small class="trend"></small></span><small class="mono">${esc(a)}</small></span>`
+        row.innerHTML = `<span class="ic">${this._icon("thermometer")}</span><span class="name"><span><span class="num pt"></span> <small class="raw num"></small><small class="trend"></small></span><small class="mono">${esc(a)}</small></span>`
           + `<span class="ctl role"><select class="esel" data-probe="${esc(a)}" aria-label="${esc(t("card.probe.role_of", { address: a }))}"${online ? "" : " disabled"}>`
           + `<option value="">${t("card.probe.unused")}</option>`
           + ROLES.filter((r) => this._st(r.key)).map((r) => `<option value="${r.key}"${r === role ? " selected" : ""}>${t(r.label)}</option>`).join("")
@@ -2954,14 +2956,8 @@ class PiscineCard extends HTMLElement {
       list.replaceChildren(...rows);
       if (!probes.size) list.insertAdjacentHTML("afterbegin", `<p class="posnote">${t("card.probe.none_found")}</p>`);
     }
-    // readings and trends, patched in place
-    for (const row of list.querySelectorAll(".erow.probe")) {
-      const a = row.dataset.addr, c = probes.get(a), tr = probeTrend(this._readings.get(a) || []);
-      const reading = Number.isFinite(c) ? `${fmt1(c)} °C` : t("card.probe.no_answer"), trend = tr ? t(`card.probe.trend.${tr}`) : "";
-      const pt = row.querySelector(".pt"), trEl = row.querySelector(".trend");
-      if (pt.textContent !== reading) pt.textContent = reading;
-      if (trEl.textContent !== trend) trEl.textContent = trend;
-    }
+    this._probesNow = probes;
+    this._patchProbes();
     // each role's offset, under its probe while that probe reads: the probe itself reads what Detected Probes says
     for (const r of ROLES) {
       const o = this._roleOff[r.key], oe = this._st(r.offset), a = this._s(r.key), raw = probes.get(a);
@@ -2976,6 +2972,33 @@ class PiscineCard extends HTMLElement {
     }
     this._$("rescanRow").hidden = !this._st("rescanProbes");
     this._$("rescanRow").querySelector("button").disabled = !online;
+  }
+  /**
+   * Sondes' readings and trends, patched in place. A probe with a role shows its temperature with that role's offset
+   * (what the controller sends; the offset being picked while its slider moves), and beside it, in grey, what the
+   * probe itself measures (Detected Probes), when the offset isn't 0.
+   */
+  _patchProbes() {
+    const probes = this._probesNow, list = this._$("probeList"), t = this._t;
+    if (!probes || !list) return;
+    for (const row of list.querySelectorAll(".erow.probe")) {
+      const a = row.dataset.addr, c = probes.get(a), tr = probeTrend(this._readings.get(a) || []);
+      const role = ROLES.find((r) => this._s(r.key) === a), off = role ? this._offsetOf(role) : NaN;
+      const shifted = Number.isFinite(off) && Math.abs(off) >= 0.05;
+      const reading = Number.isFinite(c) ? `${fmt1(shifted ? c + off : c)} °C` : t("card.probe.no_answer");
+      const raw = Number.isFinite(c) && shifted ? t("card.probe.measured", { raw: `${fmt1(c)}\u00a0°C` }) : "";
+      const trend = tr ? t(`card.probe.trend.${tr}`) : "";
+      const pt = row.querySelector(".pt"), rawEl = row.querySelector(".raw"), trEl = row.querySelector(".trend");
+      if (pt.textContent !== reading) pt.textContent = reading;
+      if (rawEl.textContent !== raw) rawEl.textContent = raw;
+      if (trEl.textContent !== trend) trEl.textContent = trend;
+    }
+  }
+  /** A role's offset in °C: the one being picked while its slider moves, else its entity's (NaN without one). */
+  _offsetOf(role) {
+    const o = this._roleOff[role.key], e = this._st(role.offset);
+    if (!e || !Number.isFinite(+e.state)) return NaN;
+    return o && Date.now() < o.editing && o.input.value !== "" ? +o.input.value : +e.state;
   }
   /** Compteur d'eau: on or off, its test (Fill Meter Status), its last pulse, the long-fill alarm. */
   _renderMeter() {
