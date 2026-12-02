@@ -360,7 +360,7 @@
       "probe_offset": {
         "label": "Compensación",
         "aria": "{probe}: compensación, en °C",
-        "raw": "La sonda mide {raw}"
+        "reading": "La sonda mide {raw}; con la compensación, {sent}"
       }
     },
     "sect": {

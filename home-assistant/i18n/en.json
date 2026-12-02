@@ -360,7 +360,7 @@
       "probe_offset": {
         "label": "Offset",
         "aria": "{probe}: offset, in °C",
-        "raw": "The probe reads {raw}"
+        "reading": "The probe measures {raw}; with the offset, {sent}"
       }
     },
     "sect": {
