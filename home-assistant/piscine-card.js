@@ -838,13 +838,14 @@ a.btn { display:inline-flex; align-items:center; text-decoration:none; }
 .erow.probe .mono { white-space:nowrap; overflow-wrap:normal; }
 .erow.probe .ctl.role { flex:0 1 auto; }
 .erow .ctl.num-in { display:flex; align-items:center; gap:8px; flex:none; margin-left:auto; }
-.erow .ctl.pinbtns { display:flex; align-items:center; gap:8px; flex:none; margin-left:auto; }
+/* not a .ctl: that one's 150px minimum left « Set » at the left of an empty box, short of the passwords' « Change » */
+.erow .pinbtns { display:flex; align-items:center; gap:8px; flex:none; margin-left:auto; }
 .erow .ctl.num-in input { width:72px; height:36px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg);
   font:inherit; text-align:right; padding:0 10px; }
 /* a narrow column: the minutes box on its own line under its label, as the sliders */
 @container (max-width: 520px) { .erow .ctl.num-in { flex:1 1 100%; margin-left:54px; justify-content:flex-end; } }
 /* the screen PIN's buttons stay beside its text, as the passwords' « Change »: stacked when there are two */
-@container (max-width: 520px) { .erow .ctl.pinbtns { flex-direction:column; align-items:stretch; gap:6px; } }
+@container (max-width: 520px) { .erow .pinbtns { flex-direction:column; align-items:stretch; gap:6px; } }
 /* Accès's buttons share one width, so « Set » lines up with the passwords' « Change » on both edges */
 #accRows .erow .btn { min-width:96px; }
 /* « Réglages contrôleur »'s forms, the controller page's: Position, and a password under its row */
@@ -3191,7 +3192,7 @@ class PiscineCard extends HTMLElement {
     const t = this._t, state = this._st("panelPinSet")?.state, known = isSet(state), set = state === "on";
     const tag = known ? `<span class="tag${set ? "" : " off"}">${t(set ? "card.acc.set" : "card.acc.pin_off")}</span>` : "";
     const btns = this._acc === "pin" || this._pinOff ? ""
-      : `<span class="ctl pinbtns"><button class="btn" data-act="pin-open"${online ? "" : " disabled"}>${t(set ? "card.acc.change" : "card.acc.pin_set_btn")}</button>`
+      : `<span class="pinbtns"><button class="btn" data-act="pin-open"${online ? "" : " disabled"}>${t(set ? "card.acc.change" : "card.acc.pin_set_btn")}</button>`
         + (set ? `<button class="btn tonal" data-act="pin-off"${online ? "" : " disabled"}>${t("card.acc.pin_off_btn")}</button>` : "") + "</span>";
     return `<div class="erow" data-kind="pin"><span class="ic">${this._icon("dialpad")}</span><span class="name"><span>${t("card.acc.pin")}${tag}</span>`
       + `<small>${t("card.acc.pin_sub")}</small></span>${btns}</div>`

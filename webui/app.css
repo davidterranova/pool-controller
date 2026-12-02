@@ -161,6 +161,8 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px 16px 40px; }
 .btn:disabled { opacity: .45; cursor: not-allowed; background: transparent; }
 .btn.fill:disabled { background: var(--raised); color: var(--secondary-text-color); }
 .btn.busy { opacity: .6; pointer-events: none; }
+/* « Log out of this browser », slotted under the card's Accès: as wide as its buttons (piscine-card's #accRows .btn) */
+piscine-card > .erow > .btn { min-width: 96px; }
 
 .banner { display: flex; gap: 10px; align-items: center; border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 500;
   background: var(--amber-soft); color: var(--amber); margin: 4px 0 8px; }
