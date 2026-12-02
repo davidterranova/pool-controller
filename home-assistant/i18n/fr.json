@@ -359,7 +359,7 @@
       "probe_offset": {
         "label": "Décalage",
         "aria": "{probe} : décalage, en °C",
-        "raw": "La sonde lit {raw}"
+        "reading": "La sonde mesure {raw} ; avec le décalage, {sent}"
       }
     },
     "sect": {

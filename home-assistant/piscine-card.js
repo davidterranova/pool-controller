@@ -2687,7 +2687,7 @@ class PiscineCard extends HTMLElement {
     this._wireSubtabs();
     for (const S of Object.values(CTL_SECTIONS)) if (S.wire) this[S.wire]();
   }
-  /** Sondes: a probe's offset, as a settings slider under its reading; its line says what the probe itself reads. */
+  /** Sondes: a probe's offset, as a settings slider under its reading; its line says what the probe measures and what is sent. */
   _offsetRow(host, def, sect) {
     const row = document.createElement("div"), by = fmtN(PROBE_OFFSET.step, 1);
     const nudge = (dir, key, sign) => `<button type="button" class="btn tonal nudge" data-dir="${dir}" aria-label="${esc(this._t(key, { step: by }))}">${sign}</button>`;
@@ -2697,6 +2697,7 @@ class PiscineCard extends HTMLElement {
     row.querySelector(".name span").textContent = this._t("card.row.probe_offset.label");
     const r = { def, row, sect, input: row.querySelector("input"), out: row.querySelector(".v"), sub: row.querySelector("small"), editing: 0, icon: null };
     this._wireSlider(r, this._t("card.row.probe_offset.aria", { probe: this._t(`card.row.${def.offset}.label`) }));
+    r.input.addEventListener("input", () => this._offsetSub(r)); // what it would send, as the slider moves
     // − / +: a step (a tenth), within the range, saved at once, as the slider let go (a slider's tenth is hard to hit on a phone)
     for (const b of row.querySelectorAll(".nudge")) b.addEventListener("click", () => {
       const i = r.input, v = nudgeOffset(i.value, +b.dataset.dir, { min: +i.min, max: +i.max, step: +i.step || PROBE_OFFSET.step });
@@ -2707,6 +2708,16 @@ class PiscineCard extends HTMLElement {
     });
     host.appendChild(row);
     return r;
+  }
+  /**
+   * An offset row's line: what its probe measures (r.raw, without any offset) and what the controller sends with the
+   * slider's offset (the one it has, or the one being picked).
+   */
+  _offsetSub(r) {
+    const off = r.input.value === "" ? NaN : +r.input.value;
+    const sub = Number.isFinite(r.raw) && Number.isFinite(off)
+      ? this._t("card.row.probe_offset.reading", { raw: `${fmt1(r.raw)} °C`, sent: `${fmt1(r.raw + off)} °C` }) : "";
+    if (r.subText !== sub) { r.subText = sub; r.sub.textContent = sub; r.sub.hidden = !sub; }
   }
   /** « Réglages contrôleur » › Redémarrer: asks first (7 s to answer), then presses the controller's Restart. */
   _wireRestart() {
@@ -2960,8 +2971,8 @@ class PiscineCard extends HTMLElement {
       const label = t("card.probe.offset_of", { role: t(r.label) });
       if (o.label !== label) { o.label = label; o.row.querySelector(".name span").textContent = label; }
       this._sliderState(o, oe, now);
-      const sub = t("card.row.probe_offset.raw", { raw: `${fmt1(raw)} °C` });
-      if (o.subText !== sub) { o.subText = sub; o.sub.textContent = sub; }
+      o.raw = raw;
+      this._offsetSub(o);
     }
     this._$("rescanRow").hidden = !this._st("rescanProbes");
     this._$("rescanRow").querySelector("button").disabled = !online;
@@ -3086,8 +3097,8 @@ class PiscineCard extends HTMLElement {
       if (r.def.offset) {
         this._sliderState(r, e, now);
         // the reading already includes the offset the controller has: the probe itself reads that minus it
-        const sub = Number.isFinite(+e.state) ? this._t("card.row.probe_offset.raw", { raw: `${fmt1(this._n(r.def.offset) - +e.state)} °C` }) : "";
-        if (r.subText !== sub) { r.subText = sub; r.sub.textContent = sub; r.sub.hidden = !sub; }
+        r.raw = this._n(r.def.offset) - +e.state;
+        this._offsetSub(r);
         continue;
       }
       const sub = r.def.sub ? r.def.sub(this) : "";
