@@ -82,3 +82,46 @@ test("a board that resets without closing the stream: the page opens a new one, 
     globalThis.requestAnimationFrame = raf0;
   }
 });
+
+test("a restart that closes the stream: a new one as soon as the controller answers, not after its 30 s retry", async (t) => {
+  globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
+  t.mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"] });
+  const opened = [], ES0 = globalThis.EventSource, raf0 = globalThis.requestAnimationFrame, fetch0 = globalThis.fetch;
+  let answer = null; // /login/session: null = unreachable, else its status
+  globalThis.fetch = async () => { if (answer === null) throw new Error("down"); return { ok: answer < 300, status: answer }; };
+  globalThis.requestAnimationFrame = () => 0;
+  globalThis.EventSource = class {
+    static CLOSED = 2;
+    constructor() { this.on = {}; this.closed = false; opened.push(this); }
+    addEventListener(type, fn) { (this.on[type] ||= []).push(fn); }
+    emit(type, data = "{}") { for (const fn of this.on[type] || []) fn({ data }); }
+    close() { this.closed = true; }
+  };
+  const settle = () => new Promise((ok) => setImmediate(ok));
+  try {
+    const hass = new EspHass();
+    hass.connect();
+    opened[0].emit("open");
+    t.mock.timers.tick(5000);
+    opened[0].emit("error"); // Restart pressed: the controller closes the stream
+    assert.equal(opened[0].closed, true, "closed here: the browser's own retry would wait 30 s");
+    assert.equal(hass.connected, false);
+    for (let i = 0; i < 4; i++) { await settle(); t.mock.timers.tick(2000); }
+    assert.equal(opened.length, 1, "while it restarts, nothing to open");
+    answer = 204; // back
+    for (let i = 0; i < 2; i++) { await settle(); t.mock.timers.tick(2000); }
+    assert.equal(opened.length, 2, "back: a new stream within 2 s");
+    opened[1].emit("open");
+    t.mock.timers.tick(5000);
+    answer = 401;
+    opened[1].emit("error"); // the session ended
+    for (let i = 0; i < 5; i++) { await settle(); t.mock.timers.tick(2000); }
+    assert.equal(opened.length, 2, "a login wanted: no new stream, the login screen connects again");
+    hass.disconnect();
+  } finally {
+    globalThis.EventSource = ES0;
+    globalThis.requestAnimationFrame = raf0;
+    globalThis.fetch = fetch0;
+  }
+});
+
