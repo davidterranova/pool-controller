@@ -165,19 +165,39 @@ export function mergeHistory(logs, liveStart, fetched, knownBoot = null) {
   };
 }
 
+/** A « restart » divider, with its count when there were several. */
+const restart = (index, count) => (count > 1 ? { index, kind: "restart", count } : { index, kind: "restart" });
+
 /**
- * The dividers of a log, as [{index, kind}] (drawn before the line at `index`): « restart » where the boot changes
- * from one line to the next (lines of a boot not known yet don't count), and « earlier » before the first line that
- * came live, when a history line precedes it.
+ * The dividers of a log, as [{index, kind, count?}], drawn before the line at `index` of the lines `show` keeps (all by
+ * default):
+ *   « restart » before the first line shown after a restart (after the last one shown, when none is yet), `count`
+ *   when there were several since the line before it; `pending`: a restart no line has followed yet. A restart is
+ *   where the boot changes from one line to the next (a line of a boot not known yet doesn't count), or, where the
+ *   boots can't tell, a line marked `restart`: the first of a stream the controller reopened with an uptime lower
+ *   than the page had seen (esphome-hass.js), as on a firmware without a history. They are counted on every line,
+ *   shown or not, so a filter (warnings, errors) keeps them all.
+ *   « earlier » before the first line shown that came live, when a history line shown precedes it.
  */
-export function dividers(lines) {
+export function dividers(lines, show = () => true, pending = false) {
   const out = [];
-  let boot = null;
-  lines.forEach((l, i) => {
-    if (l.boot !== null && boot !== null && l.boot !== boot) out.push({ index: i, kind: "restart" });
-    if (l.boot !== null) boot = l.boot;
-  });
-  const firstLive = lines.findIndex((l) => l.live);
-  if (firstLive > 0 && lines.slice(0, firstLive).some((l) => !l.live)) out.push({ index: firstLive, kind: "earlier" });
+  const shown = [];
+  let boot = null, restarts = 0;
+  for (const l of lines) {
+    const known = l.boot !== null;
+    if (known && boot !== null) {
+      if (l.boot !== boot) restarts++;
+    } else if (l.restart) restarts++;
+    if (known) boot = l.boot;
+    if (!show(l)) continue;
+    if (restarts) out.push(restart(shown.length, restarts));
+    restarts = 0;
+    shown.push(l);
+  }
+  // after the last line shown: restarts the lines since (hidden, or none yet: `pending`) came after
+  if (pending) restarts++;
+  if (restarts && shown.length) out.push(restart(shown.length, restarts));
+  const firstLive = shown.findIndex((l) => l.live);
+  if (firstLive > 0 && shown.slice(0, firstLive).some((l) => !l.live)) out.push({ index: firstLive, kind: "earlier" });
   return out.sort((a, b) => a.index - b.index);
 }

@@ -187,6 +187,17 @@ export const firmwareChanged = (seen, reported) => !!seen && !!reported && seen 
  * waits on it forever, the page says connected and shows states frozen at that moment.
  */
 export const STREAM_SILENT_MS = 35000;
+
+/** Slack on a restart's test: the pings' uptime is in whole seconds, and the page reads it a little late. */
+const RESTART_SLACK_S = 5;
+/**
+ * Whether a controller whose uptime was `beforeS` (read at `beforeAt`, epoch ms) restarted, since it now says `nowS`
+ * at `nowAt`: it is younger than it would be had it kept running. False when there was no reading before.
+ */
+export function restartedSince(beforeS, beforeAt, nowS, nowAt) {
+  if (!Number.isFinite(beforeS) || !beforeAt || !Number.isFinite(nowS)) return false;
+  return nowS + RESTART_SLACK_S < beforeS + (nowAt - beforeAt) / 1000;
+}
 export const streamSilent = (heardAt, now) => now - heardAt > STREAM_SILENT_MS;
 
 export class EspHass extends EventTarget {
@@ -198,6 +209,7 @@ export class EspHass extends EventTarget {
     this.config = {}; // first ping: title, comment, log, ota, lang
     this.uptime = null; // seconds, from pings
     this.uptimeAt = 0; // when it was received
+    this.restartPending = false; // the controller restarted, and has logged nothing since (its next line says so)
     this.lastEventAt = 0;
     this.connected = false;
     this.logs = []; // {t, level, tag, msg, raw, up, seq, live}: the controller's log, see log-history.js
@@ -258,6 +270,12 @@ export class EspHass extends EventTarget {
       this.lastEventAt = Date.now();
       const data = JSON.parse(ev.data || "{}");
       if ("title" in data) this.config = data;
+      // A stream that opens on a controller younger than the last one seen: it restarted meanwhile. The first line
+      // it logs says so (log-history.js's dividers), even before the history (if any) tells the boots apart.
+      if ("title" in data && "uptime" in data && restartedSince(Number(this.uptime), this.uptimeAt, Number(data.uptime), Date.now())) {
+        this.restartPending = true;
+        this.dispatchEvent(new Event("restarted"));
+      }
       if ("uptime" in data) {
         this.uptime = data.uptime;
         this.uptimeAt = Date.now();
@@ -397,6 +415,10 @@ export class EspHass extends EventTarget {
   /** One `log` event of the stream: its text, and its event id, the controller's uptime in ms (see log-history.js). */
   _onLog(raw, id = "") {
     const line = fromLive(raw, id, Date.now());
+    if (this.restartPending) {
+      line.restart = true;
+      this.restartPending = false;
+    }
     this.logs.push(line);
     this._trimLogs();
     this.dispatchEvent(new CustomEvent("log", { detail: line }));
@@ -450,6 +472,7 @@ export class EspHass extends EventTarget {
       this._logStart = merged.liveStart;
       this.logBoot = merged.boot;
       this.logSeq = entries[entries.length - 1].seq;
+      this.restartPending = false; // the history's boots tell the restart now (log-history.js's dividers)
       this._trimLogs();
     }
     this.dispatchEvent(new Event("logs"));

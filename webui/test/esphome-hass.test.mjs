@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { E, EspHass, STREAM_SILENT_MS, entityId, firmwareChanged, streamSilent } from "../esphome-hass.js";
+import { E, EspHass, STREAM_SILENT_MS, entityId, firmwareChanged, restartedSince, streamSilent } from "../esphome-hass.js";
 
 test("ESPHome 2026.11: the id is « domain/Name »", () => {
   assert.equal(entityId({ id: "sensor/Pool Return Temperature", state: "13.2 °C" }), "sensor/Pool Return Temperature");
@@ -90,4 +90,14 @@ test("a board that resets without closing the stream: the page opens a new one, 
     globalThis.EventSource = ES0;
     globalThis.requestAnimationFrame = raf0;
   }
+});
+
+test("restartedSince: a controller younger than it would be had it kept running restarted", () => {
+  const at = 1_000_000;
+  assert.equal(restartedSince(3600, at, 12, at + 30_000), true, "rebooted: 12 s old, 30 s after it was an hour old");
+  assert.equal(restartedSince(3600, at, 3630, at + 30_000), false, "a reconnect: it kept running");
+  assert.equal(restartedSince(3600, at, 3627, at + 30_000), false, "whole seconds, read a little late");
+  assert.equal(restartedSince(10, at, 4, at + 30_000), true, "restarted soon after a restart");
+  assert.equal(restartedSince(NaN, 0, 12, at), false, "no reading before");
+  assert.equal(restartedSince(0, 0, 12, at), false, "no reading before (uptime still null)");
 });

@@ -110,6 +110,10 @@
       "earlier": "Avant au-dessus, en direct en dessous",
       "history_note": "Le contrôleur garde les dernières 24 heures de messages, redémarrages compris.",
       "restart": "Contrôleur redémarré",
+      "restart_n": {
+        "one": "Contrôleur redémarré",
+        "other": "Contrôleur redémarré {count} fois"
+      },
       "count": {
         "one": "{count} ligne",
         "other": "{count} lignes"

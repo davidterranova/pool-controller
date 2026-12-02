@@ -662,6 +662,7 @@ const KNOWN = new Set(Object.values(E));
 
 const LOG_FILTERS = { all: () => true, warn: (l) => l.level === "warn" || l.level === "error", error: (l) => l.level === "error" };
 let logFilter = "all", logPaused = false;
+let restartToDraw = false; // a line came after a restart (esphome-hass.js): the next one shown is drawn with its divider
 const logBox = $("log");
 function logLine(l) {
   const row = document.createElement("div");
@@ -671,23 +672,30 @@ function logLine(l) {
     `${l.tag ? `<span class="tag">[${esc(l.tag)}]</span> ` : ""}${esc(l.msg)}`;
   return row;
 }
-/** A line across the log: « restart » where the controller restarted, « earlier » between its history and the lines that came live (log-history.js). */
-function logDivider(kind) {
+/** A line across the log: « restart » where the controller restarted (`count` times), « earlier » between its history and the lines that came live (log-history.js). */
+function logDivider({ kind, count }) {
   const row = document.createElement("div");
   row.className = `divider ${kind}`;
-  row.textContent = t(`page.log.${kind}`);
+  row.textContent = count ? t(`page.log.${kind}_n`, { count }) : t(`page.log.${kind}`);
   return row;
 }
 function renderLog() {
   logBox.innerHTML = "";
+  restartToDraw = false;
   let lines = hass.logs.filter(LOG_FILTERS[logFilter]);
-  if (lines.length > RENDER_MAX) lines = lines.slice(-RENDER_MAX); // the page keeps a day, the box draws the newest
+  // the restarts counted on every line, the filter's or not (log-history.js)
+  let marks = dividers(hass.logs, LOG_FILTERS[logFilter], hass.restartPending);
+  if (lines.length > RENDER_MAX) { // the page keeps a day, the box draws the newest
+    const cut = lines.length - RENDER_MAX;
+    lines = lines.slice(cut);
+    marks = marks.map((m) => ({ ...m, index: m.index - cut })).filter((m) => m.index >= 0);
+  }
   if (!lines.length) logBox.innerHTML = `<div class="none">${t(hass.logHistory ? "page.log.none_shown" : "page.log.none")}</div>`;
-  const marks = dividers(lines);
   lines.forEach((l, i) => {
-    for (const m of marks) if (m.index === i) logBox.appendChild(logDivider(m.kind));
+    for (const m of marks) if (m.index === i) logBox.appendChild(logDivider(m));
     logBox.appendChild(logLine(l));
   });
+  for (const m of marks) if (lines.length && m.index === lines.length) logBox.appendChild(logDivider(m)); // a restart nothing shown came after yet
   $("logCount").textContent = t("page.log.count", { count: hass.logs.length });
   $("logNote").hidden = !hass.logHistory;
   scrollLogToEnd();
@@ -697,9 +705,14 @@ function scrollLogToEnd() {
 }
 hass.addEventListener("log", (ev) => {
   if (logPaused) return;
+  if (ev.detail.restart) restartToDraw = true;
   if (!LOG_FILTERS[logFilter](ev.detail)) return;
+  if (restartToDraw) {
+    restartToDraw = false;
+    return renderLog();
+  }
   // The first live line after a history: redrawn once, with the divider before it.
-  if (hass.logHistory && !logBox.querySelector(".divider.earlier") && dividers(hass.logs.filter(LOG_FILTERS[logFilter]).slice(-RENDER_MAX)).some((m) => m.kind === "earlier")) return renderLog();
+  if (hass.logHistory && !logBox.querySelector(".divider.earlier") && dividers(hass.logs, LOG_FILTERS[logFilter]).some((m) => m.kind === "earlier")) return renderLog();
   const atEnd = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 24;
   logBox.querySelector(".none")?.remove();
   logBox.appendChild(logLine(ev.detail));
@@ -708,6 +721,8 @@ hass.addEventListener("log", (ev) => {
   $("logCount").textContent = t("page.log.count", { count: hass.logs.length });
   if (atEnd) scrollLogToEnd();
 });
+// The controller restarted: its divider, at once, before anything it logs.
+hass.addEventListener("restarted", () => { if (!logPaused) renderLog(); });
 // The controller's last hour arrived (or what a reconnect missed): drawn in front of the live lines.
 hass.addEventListener("logs", () => {
   if (logPaused) $("logNote").hidden = !hass.logHistory;

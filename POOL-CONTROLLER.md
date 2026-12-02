@@ -996,8 +996,10 @@ What to know:
     lines), and the page shows them in front of the live ones, each with its time, behind a divider (« Earlier
     above, live below » (« Avant au-dessus, en direct en dessous »)).
   - **They survive a restart, a crash, an OTA reboot and a power cut.** A divider « Controller restarted »
-    (« Contrôleur redémarré ») marks where the controller restarted. The oldest lines go at 24 hours or when
-    the partition is full.
+    (« Contrôleur redémarré ») marks every restart: in the history, while the page is open (as soon as it
+    reconnects, before the controller logs anything), and under « Warnings » and « Errors » too, with how many
+    when several fell between two lines shown. A build without the history (the WROOM) marks a restart seen
+    while the page is open the same way. The oldest lines go at 24 hours or when the partition is full.
   - **A power cut loses at most the last ~10 s of lines:** lines are staged in RAM and written to flash every
     10 s, when 4 KB are staged, when a page asks for the history, and at a safe shutdown.
   - It costs almost no flash life: a flush adds to a page without erasing, and a sector is erased once per

@@ -110,6 +110,10 @@
       "earlier": "Earlier above, live below",
       "history_note": "The controller keeps the last 24 hours of messages, restarts included.",
       "restart": "Controller restarted",
+      "restart_n": {
+        "one": "Controller restarted",
+        "other": "Controller restarted {count} times"
+      },
       "count": {
         "one": "{count} line",
         "other": "{count} lines"

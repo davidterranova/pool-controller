@@ -203,6 +203,29 @@ test("dividers: « restart » where the boot changes, « earlier » before the f
   assert.deepEqual(dividers([h("a", 2), { ...live(2, "[I][a:1]: z"), boot: null }]), [{ index: 1, kind: "earlier" }]);
 });
 
+test("dividers: a filter keeps every restart, counted on the lines it hides too", () => {
+  const h = (s, boot, lvl = "I") => hist(1, 1, `[${lvl}][a:1]: ${s}`, boot);
+  const log = [h("a", 1, "W"), h("b", 1), h("c", 2), h("d", 3), h("e", 3, "W"), h("f", 4), h("g", 4, "W")];
+  const warn = (l) => l.level === "warn";
+  assert.deepEqual(dividers(log).filter((d) => d.kind === "restart").length, 3);
+  assert.deepEqual(dividers(log, warn), [
+    { index: 1, kind: "restart", count: 2 }, // boots 2 and 3 both started between « a » and « e »
+    { index: 2, kind: "restart" },
+  ]);
+  assert.deepEqual(dividers([h("b", 1), h("c", 2, "W")], warn), [{ index: 0, kind: "restart" }], "above the first line shown");
+  assert.deepEqual(dividers([h("a", 1, "W"), h("b", 1), h("c", 2)], warn), [{ index: 1, kind: "restart" }], "after the last line shown");
+});
+
+test("dividers: a line marked restart (a stream reopened on a younger controller) is one where the boots can't tell", () => {
+  const l = (s, boot = null, restart = false) => ({ ...live(2, `[I][a:1]: ${s}`), boot, ...(restart ? { restart } : {}) });
+  assert.deepEqual(dividers([l("a"), l("b"), l("c", null, true), l("d")]), [{ index: 2, kind: "restart" }], "no history");
+  assert.deepEqual(dividers([l("a", 1), l("b", 1), l("c", null, true)]), [{ index: 2, kind: "restart" }], "its boot not known yet");
+  assert.deepEqual(dividers([l("a", 1), l("b", 2, true)]), [{ index: 1, kind: "restart" }], "both known: once");
+  assert.deepEqual(dividers([l("a", 1), l("b", 1, true)]), [], "the boots say it didn't restart");
+  assert.deepEqual(dividers([l("a"), l("b")], undefined, true), [{ index: 2, kind: "restart" }], "pending: nothing logged since");
+  assert.deepEqual(dividers([], undefined, true), [], "pending, nothing shown: nowhere to draw it");
+});
+
 test("the page keeps 500 lines as before, a day of history when it has one, and draws the newest", () => {
   assert.equal(logMax(false), LIVE_MAX);
   assert.equal(LIVE_MAX, 500);

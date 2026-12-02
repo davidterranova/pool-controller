@@ -534,7 +534,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
   - 5 wrong PINs lock the pad for 30 s, then the lock doubles, up to 15 min; the pad says how long is left.
   - Set, changed and turned off from « Security » › « Access » on the page and in Home Assistant's card, in en/fr/es; Panel PIN's state never shows the PIN; Factory Reset forgets it.
   - In the preview (`make panel-preview-check`'s flows), then on the bench screen.
-- [ ] **A19 Log history** (S16):
+- [x] **A19 Log history** (S16): checked by the owner on the bench, 2026-12-02 (the logs persist across restarts).
   - The bench S3 re-flashed over USB with the new partition table (`make flash-s3 BENCH=1 PORT=/dev/cu.usbmodem1101`) keeps its settings (Wi-Fi, passwords, schedule, probes): the factory image doesn't touch nvs.
   - The page opened after a day shows the messages of the last 24 hours before the live ones, in order, without duplicates, each with its time, and the note says the controller keeps the last 24 hours, restarts included.
   - After a restart (Restart on the page, an OTA reboot) and after a power cut (the USB unplugged), the page shows what came before, a « Controller restarted » divider, then the new boot's lines: seq and boot go on.
@@ -576,7 +576,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S12 | release | Publish the S3 build: CI, manifests, install page | M3 | — | todo | — |
 | S14 | 1 (any time) | Panel Brightness | M1 | `feat/s3-panel-s14-brightness` | done | [#113](https://github.com/davidterranova/pool-controller/pull/113) |
 | S15 | 1 (any time) | Panel PIN: the PIN pad, its lockout, « Access » on the page and the card | M1 | `feat/s3-panel-s15-pin` | done | [#115](https://github.com/davidterranova/pool-controller/pull/115) |
-| S16 | 1 (any time) | The last 24 hours of logs on the S3, in flash, and the page that shows it | M1 | `feat/s3-panel-s16-log-history` | in progress | [#114](https://github.com/davidterranova/pool-controller/pull/114) |
+| S16 | 1 (any time) | The last 24 hours of logs on the S3, in flash, and the page that shows it | M1 | `feat/s3-panel-s16-log-history` | done | [#114](https://github.com/davidterranova/pool-controller/pull/114) |
 | S13 | release | Documentation pass and final PR | S1–S12 | — | todo | — |
 
 Only S6 waits for the display.
@@ -853,13 +853,14 @@ S14, S15 and S16 need no new wiring: each is checked in the preview or the mock,
 - [x] `partitions-s3.csv` and `pool-controller-s3.yaml` (`esp32: partitions:`, `log_history:`); nvs kept at 0xf90000; the WROOM's config is unchanged (A2).
 - [x] The page (`app.js`, `esphome-hass.js`): fetches the history once the stream opens and again after a reconnect (`?after=` the last one held), merges without duplicates (of the running boot), stamps each line with the controller's time, a « Controller restarted » divider where the boot changes and an « Earlier above, live below » one before the live lines; « Clear » clears the view only. A note under the log while the history exists: the controller keeps the last 24 hours, restarts included. Keys in `webui/i18n-page/{en,fr,es}.json`; `webui/test/` covers the parse, the stamps, the merge and the dividers.
 - [x] The mock serves `/log/history` (two boots, then what it logs) and, with its WROOM config, 404s.
-- [ ] Bench: A19. Built and checked off the board (2026-12-01): `make firmware-test` (the journal against a NOR fake), `make webui-test`, the mock at 390 px in en, fr and es (two boots, both dividers, the note; WROOM config = 404, log unchanged; a reboot refetches without duplicates), `make build-s3` (the new table in the factory image, nvs unchanged) and the WROOM's config byte for byte the same. What only the bench can show: the re-flash keeping the settings, the partition really written and recovered after a restart and a cut, the flash timings (the DEBUG line), the time stamps against the SNTP clock, the 401 without a session. Steps for the owner:
+- [x] Bench: A19 (the owner, 2026-12-02). Built and checked off the board (2026-12-01): `make firmware-test` (the journal against a NOR fake), `make webui-test`, the mock at 390 px in en, fr and es (two boots, both dividers, the note; WROOM config = 404, log unchanged; a reboot refetches without duplicates), `make build-s3` (the new table in the factory image, nvs unchanged) and the WROOM's config byte for byte the same. What only the bench can show: the re-flash keeping the settings, the partition really written and recovered after a restart and a cut, the flash timings (the DEBUG line), the time stamps against the SNTP clock, the 401 without a session. Steps for the owner:
   1. Re-flash over USB: `make flash-s3 BENCH=1 PORT=/dev/cu.usbmodem1101`. Check on the page that the Wi-Fi, passwords, schedule and probes are still there (the nvs partition didn't move).
   2. In the serial or `make logs-s3 BENCH=1` log, find `Boot N: … sectors of the history partition hold lines`, and no `No 'loghist' partition` error. Set the logger to DEBUG for a while to see `Flash: … writes (longest … us), … erases (longest … us)`.
   3. Let it run, press buttons on the page, then reload the page: the lines are in the log, then the divider, then the live ones. Restart from the page: the history comes back with « Controller restarted ». Unplug the USB (a power cut) a few seconds after a line, plug it back: the lines up to ~10 s before are there, no error at boot.
   4. After a day: the log reaches back 24 hours; the boot line gives the sectors in use (the day's rate). Compare with the wear arithmetic above.
   5. `curl -i http://pool-panel-bench.local/log/history` without a session, with a Page Password set: 401; logged in: 200 with JSON lines. Check the same page on the WROOM: the log is live only.
-- [ ] Done when A19 holds.
+- [x] Done when A19 holds.
+- [x] The « Controller restarted » divider on every restart (owner's report on the bench, 2026-12-02: not on all of them). It was drawn where the boot changes between two lines shown, so a filter hid the restarts of boots it showed nothing of, and a restart while the page was open only showed once the history was fetched again. Now `dividers()` counts the restarts on every line (a filter shows them all, « Controller restarted N times » when several fall between two lines shown, one after the last line shown); the page notices a restart when a stream reopens on a younger controller (`restartedSince()`), draws it at once and marks the first line logged after it, which also covers a build without the history; the history's boots take over once fetched. Tests in `webui/test/`; the mock's two restarts with the page open give the same dividers as a reload, under each filter, S3 and WROOM.
 - [x] **Docs:** POOL-CONTROLLER.md « Local web UI », README's mock flags, the component's header (the wear arithmetic), `partitions-s3.csv`'s comments.
 
 ### Release
