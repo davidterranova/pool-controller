@@ -1754,6 +1754,7 @@ class MockServer:
         self.clients: list[Client] = []
         self.reload_clients: list[Client] = []
         self.event_id = 0
+        self.slow_states = 0.0  # --slow-states, in s
         self.sim = PoolSim(self.log, hotspot, fresh, released, fill_off, long_fill, idle_s, install_fail)
         self.layout = load_layout(config_path, self.extras)
         self.sim.adopt(self.layout.entities)
@@ -2016,8 +2017,14 @@ def make_handler(mock: MockServer):
             self.send_header("Connection", "keep-alive")
             self.end_headers()
             q = Client(session)
-            for event in initial:
-                q.put(event)
+            if mock.slow_states:  # one at a time, as the device sends them (the page gets them over a few seconds)
+                for event in initial:
+                    self.wfile.write(event)
+                    self.wfile.flush()
+                    time.sleep(mock.slow_states)
+            else:
+                for event in initial:
+                    q.put(event)
             clients.append(q)
             try:
                 while True:
@@ -2199,6 +2206,8 @@ def main() -> int:
                         help="start as a controller not set up yet (on its hotspot, nothing set)")
     parser.add_argument("--idle", type=float, default=6 * 3600, metavar="SECONDS",
                         help="end a login session after this long without a request (the device: 6 h)")
+    parser.add_argument("--slow-states", type=float, default=0, metavar="MS",
+                        help="send a new page's first states MS apart, as the device does (it takes a few seconds)")
     args = parser.parse_args()
 
     if args.check:
@@ -2209,6 +2218,7 @@ def main() -> int:
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     mock = MockServer(args.config, args.index, args.extra, args.hotspot, args.fresh, not args.no_release,
                       args.fill_off, args.long_fill, args.idle, args.install_fail)
+    mock.slow_states = args.slow_states / 1000
     threading.Thread(target=mock.ticker, daemon=True).start()
     threading.Thread(target=mock.watcher, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", args.port), make_handler(mock))
