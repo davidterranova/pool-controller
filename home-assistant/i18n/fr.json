@@ -575,6 +575,7 @@
       "role_of": "Rôle de la sonde {address}",
       "freed": "Sonde {address} : non utilisée",
       "none_found": "Aucune sonde trouvée : vérifiez le câblage, puis relancez la détection.",
+      "measured": "mesurée {raw}",
       "offset_of": "Décalage ({role})",
       "trend": {
         "up": "↗ se réchauffe",
