@@ -523,12 +523,12 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 - [ ] **A13 Rollback rehearsed:** the WROOM, left as it was, takes over again when swapped back (bench rehearsal before going live).
 
 **Screen settings and log history (added 2026-12-01)**
-- [ ] **A17 Panel Brightness** (S14):
+- [x] **A17 Panel Brightness** (S14): checked by the owner on the bench, 2026-12-02 (the page, and Status' − / + on the screen).
   - The slider in « Screen » sets the backlight at once while lit, on the page and in Home Assistant's card, in en/fr/es.
   - Status' − / + on the screen change it by 10 at once, and the page follows.
   - A wake lights it at the set level; asleep it stays off.
   - On the bench screen: 10 %, 50 % and 100 % visibly differ, and the level survives a restart.
-- [ ] **A18 Panel PIN** (S15):
+- [x] **A18 Panel PIN** (S15): checked by the owner on the bench, 2026-12-02 (set from « Access », « Change » asks for it on the screen).
   - With no PIN (the default), the panel behaves as before.
   - With a PIN: « Change » asks for it; a right PIN opens the sheet, and the panel stays unlocked until it sleeps; Status, the readings and the Auto button need none.
   - 5 wrong PINs lock the pad for 30 s, then the lock doubles, up to 15 min; the pad says how long is left.
@@ -574,9 +574,9 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S10 | 3 | Probes, water meter, box: the full wiring on the bench | M2 | — | todo | — |
 | S11 | 3 | Burn-in, swap and go-live on the pool | S9, S10 | — | todo | — |
 | S12 | release | Publish the S3 build: CI, manifests, install page | M3 | — | todo | — |
-| S14 | 1 (any time) | Panel Brightness | M1 | `feat/s3-panel-s14-brightness` | in progress | — |
-| S15 | 1 (any time) | Panel PIN: the PIN pad, its lockout, « Access » on the page and the card | M1 | `feat/s3-panel-s15-pin` | in progress | — |
-| S16 | 1 (any time) | The last 24 hours of logs on the S3, in flash, and the page that shows it | M1 | `feat/s3-panel-s16-log-history` | in progress | — |
+| S14 | 1 (any time) | Panel Brightness | M1 | `feat/s3-panel-s14-brightness` | done | [#113](https://github.com/davidterranova/pool-controller/pull/113) |
+| S15 | 1 (any time) | Panel PIN: the PIN pad, its lockout, « Access » on the page and the card | M1 | `feat/s3-panel-s15-pin` | done | [#115](https://github.com/davidterranova/pool-controller/pull/115) |
+| S16 | 1 (any time) | The last 24 hours of logs on the S3, in flash, and the page that shows it | M1 | `feat/s3-panel-s16-log-history` | in progress | [#114](https://github.com/davidterranova/pool-controller/pull/114) |
 | S13 | release | Documentation pass and final PR | S1–S12 | — | todo | — |
 
 Only S6 waits for the display.
@@ -833,8 +833,8 @@ S14, S15 and S16 need no new wiring: each is checked in the preview or the mock,
 - [x] On the screen: Status' « Brightness » row, − / + by 10 within 10–100 % (`panel_brightness_step`), − and + disabled at the ends; preview flow « Status' − / + set Panel Brightness by 10 »; the shots in en/fr/es.
 - [x] Card and page: « Screen brightness » (« Luminosité de l'écran », « Brillo de la pantalla ») slider in « Screen », between the theme and Panel Sleep After; `SCREEN_KEYS` gains `panelBrightness`; keys in `home-assistant/i18n/{en,fr,es}.json`.
 - [x] The mock has the entity (`--panel`), so does the card preview's scenario; « Screen » at 390 px in the three languages; `make card-preview-check` passes.
-- [ ] Bench: A17's screen part.
-- [ ] Done when A17 holds.
+- [x] Bench: A17's screen part (the owner, 2026-12-02).
+- [x] Done when A17 holds.
 - [x] **Docs:** POOL-CONTROLLER.md « Local web UI » (« Screen »), README's mock flag, the card's header comment, `local-panel.yaml`'s header. POOL-CONTROLLER.md has no « Local touch panel » section yet: S13 writes it, brightness included.
 
 #### S15: Panel PIN
@@ -844,8 +844,8 @@ S14, S15 and S16 need no new wiring: each is checked in the preview or the mock,
 - [x] Translations: `panel.pin.*` in `i18n-panel/`; the glossary gains « PIN ». The preview's shots: the pad empty, typing, wrong, locked, in en/fr/es.
 - [x] `make panel-preview-check`'s flows: Change with a PIN → pad → wrong ×5 → locked → right after the lock → sheet; sleep relocks; the Auto button works while locked.
 - [x] Card and page, « Security » › « Access »: « Screen PIN » (« Code de l'écran », « PIN de la pantalla ») with its state tag, « Set » / « Change » and « Turn off » (confirmed); its form takes 4 digits twice (`pinProblem()` in `settings-model.js`, unit-tested). Shown only when the controller has Panel PIN. The reset dialog lists it among what Factory Reset forgets, on a controller with a panel.
-- [ ] Bench: A18's screen part (needs the screen: nothing of it is checked on the board yet; the preview's flows and shots, the host tests and the build stand in until then).
-- [ ] Done when A18 holds.
+- [x] Bench: A18's screen part (the owner, 2026-12-02).
+- [x] Done when A18 holds.
 - [x] **Docs:** POOL-CONTROLLER.md « Local touch panel » and « Local web UI », the card's header comment, `local-panel.yaml`'s header.
 
 #### S16: the last 24 hours of logs, in flash
