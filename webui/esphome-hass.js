@@ -173,6 +173,9 @@ export const firmwareChanged = (seen, reported) => !!seen && !!reported && seen 
  * waits on it forever, the page says connected and shows states frozen at that moment.
  */
 export const STREAM_SILENT_MS = 35000;
+
+/** How often a page whose stream dropped asks whether the controller is back (and the least between two streams). */
+const REOPEN_MS = 2000;
 export const streamSilent = (heardAt, now) => now - heardAt > STREAM_SILENT_MS;
 
 export class EspHass extends EventTarget {
@@ -212,6 +215,7 @@ export class EspHass extends EventTarget {
     // opened again, as a reboot that closes it would be.
     const heard = () => (this._heardAt = Date.now());
     heard();
+    const openedAt = Date.now();
     es.addEventListener("open", () => {
       heard();
       this._setLink(true);
@@ -224,15 +228,14 @@ export class EspHass extends EventTarget {
     }, 5000);
     // The stream drops on a reboot or a Wi-Fi hiccup, and when the controller ends this browser's session (idle,
     // logout, a new Page Password): only the session says which, so it's asked at once, and a 401 brings the login
-    // screen. EventSource retries on its own; until then the controller is unreachable from here. It gives up for good
-    // on an answer other than 200 (the gate's 401 among them): then a new stream starts every 5 s.
+    // screen. EventSource would retry on its own, but only after the controller's `retry:` (30 s), when a restart is
+    // over in about 10: it's closed here, and a new stream opens as soon as the controller answers (_reopen).
     es.addEventListener("error", () => {
       if (this._es !== es) return;
       if (this.connected) this._setLink(false);
-      this.checkSession().then(() => {
-        if (this._es !== es || es.readyState !== EventSource.CLOSED) return;
-        this._retry = setTimeout(() => this.connect(), 5000);
-      });
+      es.close();
+      clearInterval(this._watch);
+      this._reopen(es, openedAt);
     });
     es.addEventListener("ping", (ev) => {
       this.lastEventAt = Date.now();
@@ -250,6 +253,20 @@ export class EspHass extends EventTarget {
       this._onState(JSON.parse(ev.data));
     });
     es.addEventListener("log", (ev) => this._onLog(ev.data));
+  }
+
+  /**
+   * After stream `es` dropped: a new one as soon as the controller answers with this browser's session (every
+   * REOPEN_MS until then), none while it wants a login (the login screen connects again). Never sooner than REOPEN_MS
+   * after `es` opened, so a stream refused at once isn't asked again in a loop.
+   */
+  _reopen(es, openedAt) {
+    this.checkSession().then((ok) => {
+      if (this._es !== es || ok === false) return;
+      this._retry = ok
+        ? setTimeout(() => this.connect(), Math.max(0, openedAt + REOPEN_MS - Date.now()))
+        : setTimeout(() => this._reopen(es, openedAt), REOPEN_MS);
+    });
   }
 
   /** Closes the stream, with no retry: logged out, the login screen up. */
