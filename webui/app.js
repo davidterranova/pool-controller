@@ -21,6 +21,7 @@ import { EspHass, E } from "./esphome-hass.js";
 import { ICONS } from "./icons.js";
 import { mountSetup } from "./setup.js";
 import { WAITING_FOR } from "./setup-model.js";
+import { SUBS, offeredSubs, pickSub } from "./subtabs.js";
 import { mountLogin } from "./login.js";
 import { keepAlive } from "./session.js";
 import { dividers, RENDER_MAX, LIVE_MAX } from "./log-history.js";
@@ -88,9 +89,11 @@ const run = (p, ok) => p.then(() => ok && toast(typeof ok === "function" ? ok() 
 const TABS = ["controle", "reglages", "reglages-controleur"];
 /** The tabs' old names (links and bookmarks from before v17) -> where they live now. */
 const TAB_ALIASES = { avance: "reglages", controleur: "reglages-controleur", wifi: "reglages-controleur/systeme", remplissage: "controle" };
-/** Réglages contrôleur's sub-tabs (#reglages-controleur/<sub>), the first one when the address names none. */
-const SUBS = ["general", "sondes", "securite", "systeme"];
-let sub = "general";
+/** Réglages contrôleur's sub-tab (subtabs.js): Général when the address names none. */
+let sub = "general"; // the sub-tab shown
+let wantSub = "general"; // the one asked for (the address, a click): shown whenever the bar offers it
+let shownSubs = null; // the sub-tabs the bar offers, once the controller has sent its states
+let statesSince = 0; // when the first states came in (0: none yet)
 let tab = "controle";
 /**
  * #remplissage: Contrôle at its Remplissage (below Filtration on a phone). Filtration grows as the controller's
@@ -104,38 +107,43 @@ function scrollToWater() {
   setTimeout(stop, 4000);
   ro.observe($("tab-controle"));
 }
+/** Réglages contrôleur's sub-tab: the one asked for, or another while it has nothing (pickSub). */
+function drawSub() {
+  sub = pickSub(wantSub, shownSubs);
+  for (const s of SUBS) {
+    $(`sub-${s}`).hidden = s !== sub;
+    document.querySelector(`.subtabs a[data-sub="${s}"]`).setAttribute("aria-selected", String(s === sub));
+  }
+  // the top tab leads back to the sub-tab last asked for
+  document.querySelector('.tabs a[data-tab="reglages-controleur"]').href = `#reglages-controleur/${wantSub}`;
+  if (tab === "reglages-controleur" && sub === "systeme") scrollLogToEnd();
+}
 function route() {
   const want = location.hash.slice(1), alias = TAB_ALIASES[want];
   const [t0, s0] = (alias || want).split("/");
   tab = TABS.includes(t0) ? t0 : "controle";
-  if (tab === "reglages-controleur") sub = SUBS.includes(s0) ? s0 : sub;
+  if (tab === "reglages-controleur" && SUBS.includes(s0)) wantSub = s0;
   if (alias) history.replaceState(null, "", `#${alias}`); // the address bar shows the tab's name of today
   for (const t of TABS) {
     $(`tab-${t}`).hidden = t !== tab;
     document.querySelector(`.tabs a[data-tab="${t}"]`).setAttribute("aria-selected", String(t === tab));
   }
-  for (const s of SUBS) {
-    $(`sub-${s}`).hidden = s !== sub;
-    document.querySelector(`.subtabs a[data-sub="${s}"]`).setAttribute("aria-selected", String(s === sub));
-  }
-  // the top tab leads back to the sub-tab last open
-  document.querySelector('.tabs a[data-tab="reglages-controleur"]').href = `#reglages-controleur/${sub}`;
-  if (tab === "reglages-controleur" && sub === "systeme") scrollLogToEnd();
+  drawSub();
   scrollTo({ top: 0 });
   if (want === "remplissage" && !fillOff()) scrollToWater();
 }
 /**
- * A sub-tab whose cards are all hidden (a firmware without those entities) leaves the bar; if it was open, the first
- * one shown opens instead. Only once the controller has sent its states: before, every section is still hidden.
+ * A sub-tab whose cards are all hidden (a firmware without those entities) leaves the bar, and another shows; the
+ * address keeps the one asked for. Not while the states are still coming in (offeredSubs): right after a refresh,
+ * every sub-tab but Système (its log is no card) looks empty for a moment.
  */
 function syncSubs() {
-  if (!Object.keys(hass.states).length) return;
-  const shown = SUBS.filter((x) => [...$(`sub-${x}`).querySelectorAll(":scope > .stack > .stack")].some((el) => !el.hidden));
-  for (const x of SUBS) document.querySelector(`.subtabs a[data-sub="${x}"]`).hidden = !shown.includes(x);
-  if (!shown.length || shown.includes(sub)) return;
-  sub = shown[0];
-  if (tab === "reglages-controleur") history.replaceState(null, "", `#reglages-controleur/${sub}`);
-  route();
+  if (!Object.keys(hass.states).length) { statesSince = 0; return; }
+  statesSince ||= Date.now();
+  const filled = SUBS.filter((x) => [...$(`sub-${x}`).querySelectorAll(":scope > .stack > .stack")].some((el) => !el.hidden));
+  shownSubs = offeredSubs(filled, wantSub, Date.now() - statesSince);
+  for (const x of SUBS) document.querySelector(`.subtabs a[data-sub="${x}"]`).hidden = !shownSubs.includes(x);
+  if (pickSub(wantSub, shownSubs) !== sub) drawSub(); // no scroll: the reader may be elsewhere by now
 }
 addEventListener("hashchange", route);
 addEventListener("popstate", route);

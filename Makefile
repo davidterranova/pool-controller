@@ -276,8 +276,10 @@ mock-ui: webui
 # MOCK_LOG_HISTORY=1 serves GET /log/history, the S3 build's last 24 hours of logs (two boots,
 # then everything the mock logs): the log card shows them in front of the live lines. A config with a log_history: block (CONFIG=pool-controller-s3.yaml) has it
 # already; the WROOM's (the default) answers 404, as its firmware does, and the log is live only.
+# MOCK_SLOW=25 sends a new page's first states 25 ms apart, over a few seconds as
+# the device does (the mock otherwise sends them all at once).
 mock-webui:
-	$(MAKE) mock-ui MOCK_INDEX=webui/index.html MOCK_ARGS="$(if $(MOCK_HOTSPOT),--hotspot) $(if $(MOCK_FRESH),--fresh) $(if $(MOCK_NO_RELEASE),--no-release) $(if $(filter off,$(MOCK_FILL)),--fill-off) $(if $(MOCK_LONG_FILL),--long-fill) $(if $(MOCK_INSTALL_FAIL),--install-fail) $(if $(MOCK_PANEL),--panel) $(if $(MOCK_LOG_HISTORY),--log-history) $(if $(MOCK_IDLE),--idle $(MOCK_IDLE))"
+	$(MAKE) mock-ui MOCK_INDEX=webui/index.html MOCK_ARGS="$(if $(MOCK_HOTSPOT),--hotspot) $(if $(MOCK_FRESH),--fresh) $(if $(MOCK_NO_RELEASE),--no-release) $(if $(filter off,$(MOCK_FILL)),--fill-off) $(if $(MOCK_LONG_FILL),--long-fill) $(if $(MOCK_INSTALL_FAIL),--install-fail) $(if $(MOCK_PANEL),--panel) $(if $(MOCK_LOG_HISTORY),--log-history) $(if $(MOCK_IDLE),--idle $(MOCK_IDLE)) $(if $(MOCK_SLOW),--slow-states $(MOCK_SLOW))"
 
 # Prints the page layout (sections, order, which entities the simulation
 # drives) and fails if $(CONFIG) has an entity type the mock can't render;
