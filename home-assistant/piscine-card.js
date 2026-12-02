@@ -173,7 +173,7 @@ const DICTS = { en, fr, es };
  */
 let T = makeT(DICTS, "en"), F = makeFmt("en");
 
-const VERSION = "1.21.0";
+const VERSION = "1.22.0";
 
 const DEFAULT_ENTITIES = {
   override: "select.pool_controller_manual_override",
@@ -2716,7 +2716,7 @@ class PiscineCard extends HTMLElement {
   _offsetSub(r) {
     const off = r.input.value === "" ? NaN : +r.input.value;
     const sub = Number.isFinite(r.raw) && Number.isFinite(off)
-      ? this._t("card.row.probe_offset.reading", { raw: `${fmt1(r.raw)} °C`, sent: `${fmt1(r.raw + off)} °C` }) : "";
+      ? this._t("card.row.probe_offset.reading", { raw: `${fmt1(r.raw)}\u00a0°C`, sent: `${fmt1(r.raw + off)}\u00a0°C` }) : "";
     if (r.subText !== sub) { r.subText = sub; r.sub.textContent = sub; r.sub.hidden = !sub; }
   }
   /** « Réglages contrôleur » › Redémarrer: asks first (7 s to answer), then presses the controller's Restart. */
