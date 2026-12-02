@@ -335,7 +335,11 @@ network) and kept in its NVS, which a firmware update never touches.
   page, in « Controller settings » › « Probes » (« Réglages contrôleur » ›
   « Sondes »), under each probe that has a role, with − / + by a tenth; in the
   pool card's « Controller settings » › « Probes » (« Réglages contrôleur » › « Sondes ») the same way,
-  or on Home Assistant's device page.
+  or on Home Assistant's device page. A probe with a role shows its temperature
+  with the offset (what the controller sends), and beside it, in grey, what the
+  probe itself measures when the offset isn't 0. Both follow the slider while it
+  moves. In the settings pane, which lists no probes, a line under each slider
+  gives both.
 - **Factory Reset** — forgets the page and OTA passwords, the page's login
   sessions, the API key and the saved Wi-Fi, keeps everything else (probe roles and offsets, position, timezone,
   filtration and freeze settings, history), and reboots into setup mode on

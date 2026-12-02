@@ -359,7 +359,7 @@
       "probe_offset": {
         "label": "Compensación",
         "aria": "{probe}: compensación, en °C",
-        "raw": "La sonda mide {raw}"
+        "reading": "La sonda mide {raw}; con la compensación, {sent}"
       }
     },
     "sect": {
@@ -574,6 +574,7 @@
       "role_of": "Función de la sonda {address}",
       "freed": "Sonda {address}: sin usar",
       "none_found": "No se encontró ninguna sonda: revisa el cableado y vuelve a buscar.",
+      "measured": "medida {raw}",
       "offset_of": "Compensación ({role})",
       "trend": {
         "up": "↗ se calienta",

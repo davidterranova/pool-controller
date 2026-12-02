@@ -359,7 +359,7 @@
       "probe_offset": {
         "label": "Offset",
         "aria": "{probe}: offset, in °C",
-        "raw": "The probe reads {raw}"
+        "reading": "The probe measures {raw}; with the offset, {sent}"
       }
     },
     "sect": {
@@ -574,6 +574,7 @@
       "role_of": "Role of probe {address}",
       "freed": "Probe {address}: not used",
       "none_found": "No probe found: check the wiring, then rescan.",
+      "measured": "measured {raw}",
       "offset_of": "Offset ({role})",
       "trend": {
         "up": "↗ warming up",
