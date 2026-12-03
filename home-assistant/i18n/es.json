@@ -331,11 +331,6 @@
       "recomputed": {
         "label": "Plan calculado a las"
       },
-      "recompute": {
-        "label": "Recalcular el plan ahora",
-        "button": "Recalcular",
-        "ok": "Se ha recalculado el plan de hoy"
-      },
       "water": {
         "label": "Agua (retorno del filtro)",
         "off": "Bomba parada: la sonda mide la tubería",

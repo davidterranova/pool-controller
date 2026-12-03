@@ -94,7 +94,7 @@
  *                        # Months), 30 j and 12 mois.
  *
  * « Réglages » and « Réglages contrôleur »: between them, every control the controller has, as on its own page, so
- * the pop-up needs no dashboard behind it. « Réglages », read in this order: today's plan with « Recalculer », the
+ * the pop-up needs no dashboard behind it. « Réglages », read in this order: today's plan, the
  * probes with « Relire » (a tap on one opens Home Assistant's more-info, its history), « Filtration et hors gel »
  * (the same rows as `variant: settings`), then the last 7 days of filtration against the plan (Daily History, each day's plan from Daily Plan History).
  * « Réglages contrôleur » has the controller page's four sub-tabs (mock-up 2026-11-30): Général (« Firmware », then
@@ -381,7 +381,6 @@ const PLAN_ROWS = [
     val: (c) => (hhmm(c._s("nextAt")) !== null ? `${clock(c._s("nextAt"))} → ${speedTxt(c._s("nextTo"))}` : c._t("card.nothing_today")) },
   { key: "nextBoostStart", icon: "flash", val: (c) => span(c, "nextBoostStart", "nextBoostEnd") },
   { key: "recomputed", icon: "calendar-clock", val: (c) => stamp(c._s("recomputed")) },
-  { key: "recompute", icon: "refresh", button: true },
 ];
 /**
  * Panel, tab « Réglages » › Sondes: the probes, as the device page's Capteurs internes › Capteurs. `more`: a tap opens

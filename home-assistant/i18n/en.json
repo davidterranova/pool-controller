@@ -331,11 +331,6 @@
       "recomputed": {
         "label": "Plan computed at"
       },
-      "recompute": {
-        "label": "Recompute the plan now",
-        "button": "Recompute",
-        "ok": "Today's plan recomputed"
-      },
       "water": {
         "label": "Water (filter return)",
         "off": "Pump stopped: the probe reads the pipe",

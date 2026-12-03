@@ -331,11 +331,6 @@
       "recomputed": {
         "label": "Plan calculé à"
       },
-      "recompute": {
-        "label": "Recalculer le plan maintenant",
-        "button": "Recalculer",
-        "ok": "Plan du jour recalculé"
-      },
       "water": {
         "label": "Température d'eau (retour filtre)",
         "off": "Pompe arrêtée : la sonde lit le tuyau",
