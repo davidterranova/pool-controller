@@ -177,7 +177,7 @@
       "log": "Journal",
       "reset": "Réglages d'usine"
     },
-    "pend_banner": "Durée de filtration modifiée : elle ne compte qu'une fois appliquée, ce qui recalcule le plan du jour.",
+    "pend_banner": "Paramètres de filtration modifiés : ils ne comptent qu'une fois appliqués, ce qui recalcule le plan du jour.",
     "chart_range": "Période du graphique",
     "range": {
       "24h": "24 h",
@@ -286,10 +286,6 @@
         "label": "Décalage du pic de chaleur",
         "sub": "Centre du 2ᵉ bloc par rapport au midi solaire"
       },
-      "apply": {
-        "label": "Appliquer les réglages",
-        "sub": "Recalcule le plan du jour"
-      },
       "boostDuration": {
         "label": "Durée d'une impulsion"
       },
@@ -334,11 +330,6 @@
       },
       "recomputed": {
         "label": "Plan calculé à"
-      },
-      "recompute": {
-        "label": "Recalculer le plan maintenant",
-        "button": "Recalculer",
-        "ok": "Plan du jour recalculé"
       },
       "water": {
         "label": "Température d'eau (retour filtre)",
