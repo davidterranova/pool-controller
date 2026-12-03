@@ -272,6 +272,13 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
     - **The mock serves it when its config has a `log_history:` block** (so `CONFIG=pool-controller-s3.yaml`), or with `--log-history` (`MOCK_LOG_HISTORY=1`): two boots to start with, the older one ended by a power cut; a reboot starts a third. The WROOM's config answers 404.
 - **Forgetting the Home Assistant key while Home Assistant is connected** was asked at the same time. It concerns every build, so it ships on main (1.21.0) and reaches this branch with main.
 
+**2026-12-03: a carrier PCB for the box (asked by the owner; S17)**
+- **The box's wiring goes on a carrier board** instead of a harness of jumper wires: a 2-layer board, ≤ 100 × 100 mm, that holds the DevKitC on headers and gives every peripheral a protected, labelled connector. Its own plan: [carrier-pcb.md](carrier-pcb.md) (WPs P0–P5, PRs into this branch).
+- **The relays stay on ready-made relay boards**, one ribbon each: the bench's 8-channel board, plus a 4-channel board for later dosing. Mains voltage never reaches the PCB.
+- **It wires the controller's later extensions now**, so the board needn't change for them: a fill valve, the light, four dosing outputs (or an electrolyser), three water-level inputs, a flow switch and two I²C ports for pH/ORP boards. The firmware gets each one only with the feature that uses it.
+- **GPIO 8 and 18 leave the display:** a power-up reset circuit on the carrier resets the screen and the touch, and the two pins read water-level floats. `pool-controller-s3.yaml` drops its two `reset_pin`s in P3.
+- **S10 wires the box on the carrier** (its P5) rather than with a harness.
+
 ## Open questions (each settled in its WP, then moved to Decisions)
 
 - One manifest with both builds, or one per target (S12), with S1's finding (c).
@@ -293,7 +300,8 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
 | Probe (bench) | one DS18B20 + 4.7 kΩ pull-up | 2 | stands in for the pool probe on the bench |
 | Probes, meter | the install's three DS18B20 and the reed-switch meter | 3 | moved from the WROOM at the swap |
 | Box | the controller's box with a cutout, bezel, vent, bulkhead | 3 | see « Display » dimensions |
-| Power | one 5 V supply, ≥ 2 A | 1 | S3 + display about 0.6 A at Wi-Fi peaks, plus the relay coils from phase 2 |
+| Power | one 5 V supply, ≥ 2 A | 1 | S3 + display about 0.6 A at Wi-Fi peaks, plus the relay coils from phase 2. With the carrier's extensions: 3 A ([carrier-pcb.md](carrier-pcb.md)) |
+| Carrier PCB | 2 layers, ≤ 100 × 100 mm, the DevKitC on headers | 3 (S17, then S10) | [carrier-pcb.md](carrier-pcb.md): connectors, protection, the extensions' pins |
 
 **Pin map (S3)**
 
@@ -316,8 +324,9 @@ The display can arrive after the board, so nothing in phase 1 waits for it but S
 
 - Pins 10–13 are the S3's native FSPI pins, so the display bus runs at full speed.
 - Spare: 13, 39, 40, 41, 42, 47. Pin 38 or 48 drives the onboard RGB LED, depending on the board's revision.
+- The carrier PCB (S17, [carrier-pcb.md](carrier-pcb.md) « Pin map ») gives the spares, GPIO 3, the RGB LED's other pin, and 8 and 18 (once the display's resets come from the carrier) to the later relays and inputs.
 - Never used:
-  - 0, 3, 45, 46 (boot straps);
+  - 0, 3, 45, 46 (boot straps; GPIO 3 only acts as one once a one-time fuse is burned, so the carrier uses it);
   - 19, 20 (USB);
   - 26–37 (flash and octal PSRAM);
   - 43, 44 (the serial log).
@@ -571,13 +580,14 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S7 | 2 | Relays and a bench probe: pump safety on the S3 | M1 | `feat/s3-panel-s7-relays` | done | [#96](https://github.com/davidterranova/pool-controller/pull/96) |
 | S8 | 3 (any time) | History Import (every build) | contract | `feat/s3-panel-s8-history` | done | [#90](https://github.com/davidterranova/pool-controller/pull/90) |
 | S9 | 3 (any time) | Transfer tool | S8 | `feat/s3-panel-s9-transfer` | done | [#91](https://github.com/davidterranova/pool-controller/pull/91) |
-| S10 | 3 | Probes, water meter, box: the full wiring on the bench | M2 | — | todo | — |
+| S10 | 3 | Probes, water meter, box: the full wiring on the bench, on the carrier PCB | M2, S17 (P4) | — | todo | — |
 | S11 | 3 | Burn-in, swap and go-live on the pool | S9, S10 | — | todo | — |
 | S12 | release | Publish the S3 build: CI, manifests, install page | M3 | — | todo | — |
 | S14 | 1 (any time) | Panel Brightness | M1 | `feat/s3-panel-s14-brightness` | done | [#113](https://github.com/davidterranova/pool-controller/pull/113) |
 | S15 | 1 (any time) | Panel PIN: the PIN pad, its lockout, « Access » on the page and the card | M1 | `feat/s3-panel-s15-pin` | done | [#115](https://github.com/davidterranova/pool-controller/pull/115) |
 | S16 | 1 (any time) | The last 24 hours of logs on the S3, in flash, and the page that shows it | M1 | `feat/s3-panel-s16-log-history` | done | [#114](https://github.com/davidterranova/pool-controller/pull/114) |
-| S13 | release | Documentation pass and final PR | S1–S12 | — | todo | — |
+| S17 | 3 (before S10) | Carrier PCB: its own plan, [carrier-pcb.md](carrier-pcb.md), WPs P0–P5 | M2 | `feat/s3-panel-carrier-plan` | in progress (plan) | — |
+| S13 | release | Documentation pass and final PR | S1–S12, S17 | — | todo | — |
 
 Only S6 waits for the display.
 - S1, S3 and S5 need no hardware, nor do S8 and S9. S4 needs the board only for its last check.
@@ -783,6 +793,7 @@ Only S6 waits for the display.
   - the Makefile comment.
 
 #### S10: probes, water meter and box (full wiring on the bench)
+The wiring goes on the carrier PCB (S17): its P5 is this WP's « Full wiring », with the wall connectors, and its wiring guide replaces the labelled harness.
 - [ ] The box:
   - a cutout for the touch glass, 85 × 55.5 mm (or a 74 × 50 mm window);
   - M3 holes at 92 × 49.5 mm and a gasketed bezel (PETG or ASA print);
@@ -900,7 +911,7 @@ S14, S15 and S16 need no new wiring: each is checked in the preview or the mock,
   - « Moving a controller to a new board » (transfer);
   - installing the S3 build.
 - [ ] POOL-CONTROLLER.md:
-  - Hardware › ESP32-S3 with touch panel: parts, pin map, antenna mod, display wiring, relays, meter input, enclosure;
+  - Hardware › ESP32-S3 with touch panel: parts, pin map, antenna mod, display wiring, relays, meter input, enclosure, the carrier PCB (linking `hardware/carrier/README.md`);
   - « Local touch panel » (brightness and the PIN: S14, S15);
   - « Moving to a new board »;
   - « Firmware updates » (the S3's manifest);
