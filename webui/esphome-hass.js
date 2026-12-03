@@ -6,6 +6,8 @@
  *   POST /{domain}/{name}/{action}?…   number set, select set, text set, button press, fan/switch turn_on|off,
  *                                       update install
  *   GET /login/session   whether this browser's login session is alive (and keeps it so)
+ *   GET /log/history[?after=N]   the S3 build's last 24 h of logs (components/log_history), fetched when a stream
+ *                                opens and merged in front of its log events (log-history.js); a 404 = none
  *
  * Once a Page Password is set, the controller answers 401 without a login session (docs/plans/page-login.md): a 401
  * on the stream or on a POST dispatches "login-required", and the page shows its login screen (login.js).
@@ -22,8 +24,9 @@
  *     override's start is estimated from its deadline, see _estimateOverrideSince).
  */
 
+import { fromHistory, fromLive, logMax, mergeHistory, parseHistory, stampEntries } from "./log-history.js";
+
 const HISTORY_MS = 24 * 3600 * 1000; // a page left open (wall tablet) keeps the last day
-const LOG_MAX = 500;
 
 /** Entities the page and the card rely on, by role. */
 export const E = {
@@ -81,6 +84,9 @@ export const E = {
   // Write-only, a one-off tool Home Assistant drives (its history into the record above): known, so the page lists
   // it nowhere (not under Capteurs internes › Autres entités).
   fillImport: "text/Fill Water Import",
+  // Write-only, a one-off tool (history-import.yaml: another controller's 7-day record and today's values, when a board
+  // is replaced): known, so the page lists it nowhere (not under Capteurs internes › Autres entités).
+  historyImport: "text/History Import",
   // From fill-meter.yaml: the meter as an option, its pulse test and its long-fill alarm. A firmware without them
   // counts the meter always: the page shows Remplissage and no « Compteur d'eau ».
   fillEnabled: "switch/Fill Meter",
@@ -143,13 +149,21 @@ export const E = {
   restart: "button/Restart",
   logoutAll: "button/Logout All Devices", // ends every login session (docs/plans/page-login.md)
   waitingFor: "text_sensor/Schedule Waiting For",
+  // From local-panel.yaml (the S3 build's touch panel, docs/plans/s3-panel.md): Réglages contrôleur › Général › Écran
+  // (piscine-card's screen section), shown only on a controller that has them.
+  panelLang: "select/Panel Language",
+  panelSleep: "number/Panel Sleep After",
+  panelBrightness: "number/Panel Brightness",
+  panelTheme: "select/Panel Theme",
+  panelIgnored: "sensor/Panel Ignored Touches",
+  // The screen PIN: Réglages contrôleur › Sécurité › Accès (piscine-card's security section). Panel PIN is write-only
+  // (its state stays empty), Panel PIN Set says whether one is set.
+  panelPin: "text/Panel PIN",
+  panelPinSet: "binary_sensor/Panel PIN Set",
 };
 
 /** What the recorder keeps (every change): the card draws today's overrides from it. */
 const RECORDED = new Set([E.override]);
-
-const ANSI = /\x1b\[[0-9;]*m/g;
-const LEVELS = { E: "error", W: "warn", I: "info", C: "config", D: "debug", V: "verbose" };
 
 const splitId = (id) => {
   const i = id.indexOf("/");
@@ -176,6 +190,17 @@ export const STREAM_SILENT_MS = 35000;
 
 /** How often a page whose stream dropped asks whether the controller is back (and the least between two streams). */
 const REOPEN_MS = 2000;
+
+/** Slack on a restart's test: the pings' uptime is in whole seconds, and the page reads it a little late. */
+const RESTART_SLACK_S = 5;
+/**
+ * Whether a controller whose uptime was `beforeS` (read at `beforeAt`, epoch ms) restarted, since it now says `nowS`
+ * at `nowAt`: it is younger than it would be had it kept running. False when there was no reading before.
+ */
+export function restartedSince(beforeS, beforeAt, nowS, nowAt) {
+  if (!Number.isFinite(beforeS) || !beforeAt || !Number.isFinite(nowS)) return false;
+  return nowS + RESTART_SLACK_S < beforeS + (nowAt - beforeAt) / 1000;
+}
 export const streamSilent = (heardAt, now) => now - heardAt > STREAM_SILENT_MS;
 
 export class EspHass extends EventTarget {
@@ -187,9 +212,16 @@ export class EspHass extends EventTarget {
     this.config = {}; // first ping: title, comment, log, ota, lang
     this.uptime = null; // seconds, from pings
     this.uptimeAt = 0; // when it was received
+    this.restartPending = false; // the controller restarted, and has logged nothing since (its next line says so)
     this.lastEventAt = 0;
     this.connected = false;
-    this.logs = [];
+    this.logs = []; // {t, level, tag, msg, raw, up, seq, live}: the controller's log, see log-history.js
+    this.logHistory = false; // the controller sent its last 24 h of logs (the S3 build; others answer 404)
+    this.logSeq = 0; // the newest history line held: the next fetch asks for what comes after it
+    this.logBoot = null; // the controller's running boot, as the newest history line says
+    this._logStart = 0; // where, in `logs`, the lines of the open stream begin
+    this._logRun = 0; // the latest history fetch: an older one's answer is dropped
+    this._noLogHistory = false;
     this.themes = { darkMode: matchMedia("(prefers-color-scheme: dark)").matches };
     // The card follows the HA user's language: here the page's (app.js sets these from its EN | FR | ES switch).
     this.language = "en";
@@ -241,9 +273,21 @@ export class EspHass extends EventTarget {
       this.lastEventAt = Date.now();
       const data = JSON.parse(ev.data || "{}");
       if ("title" in data) this.config = data;
+      // A stream that opens on a controller younger than the last one seen: it restarted meanwhile. The first line
+      // it logs says so (log-history.js's dividers), even before the history (if any) tells the boots apart.
+      if ("title" in data && "uptime" in data && restartedSince(Number(this.uptime), this.uptimeAt, Number(data.uptime), Date.now())) {
+        this.restartPending = true;
+        this.dispatchEvent(new Event("restarted"));
+      }
       if ("uptime" in data) {
         this.uptime = data.uptime;
         this.uptimeAt = Date.now();
+      }
+      // A stream's first ping, the config, is its open: what the log holds from here on came from this stream, and
+      // the controller's last 24 h of logs is fetched for what came before (or while the page was away).
+      if ("title" in data) {
+        this._logStart = this.logs.length;
+        this._loadLogHistory(Number(data.uptime) || 0);
       }
       this._changed();
     });
@@ -252,7 +296,7 @@ export class EspHass extends EventTarget {
       this.lastEventAt = Date.now();
       this._onState(JSON.parse(ev.data));
     });
-    es.addEventListener("log", (ev) => this._onLog(ev.data));
+    es.addEventListener("log", (ev) => this._onLog(ev.data, ev.lastEventId));
   }
 
   /**
@@ -385,17 +429,70 @@ export class EspHass extends EventTarget {
     this._changed();
   }
 
-  _onLog(raw) {
-    const text = String(raw).replace(ANSI, "");
-    const m = /^\[([EWICDV])\]\[([^\]]*)\](?:\[[^\]]*\])?:\s?([\s\S]*)$/.exec(text);
-    this.logs.push({
-      t: Date.now(),
-      level: m ? LEVELS[m[1]] : "info",
-      tag: m ? m[2] : "",
-      msg: m ? m[3] : text,
-    });
-    if (this.logs.length > LOG_MAX) this.logs.splice(0, this.logs.length - LOG_MAX);
-    this.dispatchEvent(new CustomEvent("log", { detail: this.logs[this.logs.length - 1] }));
+  /** One `log` event of the stream: its text, and its event id, the controller's uptime in ms (see log-history.js). */
+  _onLog(raw, id = "") {
+    const line = fromLive(raw, id, Date.now());
+    if (this.restartPending) {
+      line.restart = true;
+      this.restartPending = false;
+    }
+    this.logs.push(line);
+    this._trimLogs();
+    this.dispatchEvent(new CustomEvent("log", { detail: line }));
+  }
+
+  _trimLogs() {
+    const drop = this.logs.length - logMax(this.logHistory);
+    if (drop <= 0) return;
+    this.logs.splice(0, drop);
+    this._logStart = Math.max(0, this._logStart - drop);
+  }
+
+  /** « Clear » on the page: the view only. The controller's history isn't asked for again up to the last line held. */
+  clearLogs() {
+    this.logs = [];
+    this._logStart = 0;
+  }
+
+  /**
+   * GET /log/history (components/log_history, the S3 build): the controller's last 24 h of logs, or, after a
+   * reconnect, what came after the last line held (`?after=`). It goes in front of this stream's own lines, and
+   * a line that is in both is kept once (log-history.js). A 404 is a firmware without it: asked no more, and the
+   * page shows the live log only, as before. A refused or failed fetch is left: the next stream asks again.
+   * `uptimeS` is the controller's, from the stream's first ping: it dates lines logged before its clock was set.
+   */
+  async _loadLogHistory(uptimeS) {
+    if (this._noLogHistory) return;
+    const run = ++this._logRun;
+    const nowMs = Date.now();
+    let body;
+    try {
+      const res = await fetch(`/log/history${this.logSeq ? `?after=${this.logSeq}` : ""}`, { cache: "no-store" });
+      if (run !== this._logRun) return;
+      if (res.status === 404) {
+        this._noLogHistory = true;
+        return;
+      }
+      if (res.status === 401) return this._loginRequired();
+      if (!res.ok) return;
+      body = await res.text();
+    } catch {
+      return; // the link is down: the stream's error handling follows, and its next open asks again
+    }
+    if (run !== this._logRun) return;
+    const entries = parseHistory(body);
+    this.logHistory = true;
+    if (entries.length) {
+      const t = stampEntries(entries, { nowMs, uptimeMs: uptimeS * 1000 });
+      const merged = mergeHistory(this.logs, this._logStart, entries.map((e, i) => fromHistory(e, t[i])), this.logBoot);
+      this.logs = merged.lines;
+      this._logStart = merged.liveStart;
+      this.logBoot = merged.boot;
+      this.logSeq = entries[entries.length - 1].seq;
+      this.restartPending = false; // the history's boots tell the restart now (log-history.js's dividers)
+      this._trimLogs();
+    }
+    this.dispatchEvent(new Event("logs"));
   }
 
   /* ---------------------------------------------------------------- recorder */

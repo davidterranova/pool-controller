@@ -175,7 +175,8 @@
       "access": "Accès",
       "wifi": "Wi-Fi",
       "log": "Journal",
-      "reset": "Réglages d'usine"
+      "reset": "Réglages d'usine",
+      "screen": "Écran"
     },
     "pend_banner": "Paramètres de filtration modifiés : ils ne comptent qu'une fois appliqués, ce qui recalcule le plan du jour.",
     "chart_range": "Période du graphique",
@@ -641,7 +642,22 @@
       "show": "Afficher",
       "hide": "Masquer",
       "show_aria": "Afficher le mot de passe",
-      "relog": "Chaque navigateur connecté à la page du contrôleur devra se reconnecter avec."
+      "relog": "Chaque navigateur connecté à la page du contrôleur devra se reconnecter avec.",
+      "pin": "Code de l'écran",
+      "pin_sub": "Demandé sur l'écran du contrôleur avant que « Changer » n'ouvre le mode de la pompe. Les mesures et le bouton Auto n'en ont pas besoin.",
+      "pin_off": "désactivé",
+      "pin_set_btn": "Définir",
+      "pin_off_btn": "Désactiver",
+      "pin_off_confirm": "Désactiver le code de l'écran ? Chacun pourra alors changer la pompe depuis l'écran.",
+      "pin_off_aria": "Confirmer la désactivation du code de l'écran",
+      "pin_off_ok": "Code de l'écran désactivé",
+      "pin_new": "Nouveau code",
+      "pin_confirm": "Confirmer le code",
+      "pin_hint": "Quatre chiffres. L'écran le demande une fois à chaque réveil.",
+      "pin_digits": "Le code comporte exactement quatre chiffres.",
+      "pin_differ": "Les deux codes diffèrent.",
+      "pin_not_confirmed": "Le contrôleur n'a pas confirmé le code.",
+      "saved_pin": "Code de l'écran défini"
     },
     "wifi": {
       "network": "Réseau",
@@ -670,6 +686,7 @@
       "ok": "Contrôleur réinitialisé : il redémarre sur son propre point d'accès",
       "wiped": "Seront effacés :",
       "wiped_pw": "les mots de passe de la page et OTA ;",
+      "wiped_pin": "le code de l'écran ;",
       "wiped_wifi": "le réseau Wi-Fi enregistré ;",
       "wiped_key": "la clé de chiffrement : Home Assistant perd la liaison.",
       "kept": "Restent :",
@@ -678,6 +695,22 @@
       "kept_fw": "le firmware.",
       "kept_fw_v": "le firmware ({version}).",
       "after": "Le contrôleur redémarre sur son point d'accès « {ssid} », ouvert : connectez-y un téléphone et ouvrez http://192.168.4.1. L'installation ne redemande que ce qui est effacé : un mot de passe, le Wi-Fi, puis Home Assistant."
+    },
+    "screen": {
+      "lang": "Langue de l'écran",
+      "lang_sub": "La langue des textes sur l'écran du contrôleur",
+      "theme": "Thème de l'écran",
+      "theme_sub": "Sombre ou clair. Le sombre convient à l'ombre et à la nuit ; le clair se lit mieux en plein jour.",
+      "theme_opt": {
+        "dark": "Sombre",
+        "light": "Clair"
+      },
+      "brightness": "Luminosité de l'écran",
+      "brightness_sub": "L'intensité de l'écran allumé. En veille, il reste éteint.",
+      "sleep": "Mise en veille après",
+      "sleep_sub": "Sans contact. Un toucher ou le bouton Auto le rallume.",
+      "ignored": "Touchers ignorés en veille",
+      "ignored_sub": "Depuis le dernier redémarrage. Un nombre qui augmente sans cesse signale de la condensation sur la vitre."
     }
   }
 }

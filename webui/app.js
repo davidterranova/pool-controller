@@ -3,9 +3,10 @@
  * « Contrôle » runs that card's panel (unchanged, fed by esphome-hass.js; its long-fill banner too) and its water
  * variant, gone with its heading while Fill Meter is off (fill-meter.yaml), as are the flow and volume rows;
  * « Réglages » today's plan, the device's sensors, the settings (the card's settings variant) and the
- * last 7 days; « Réglages contrôleur » the card's own sections (its controller variant: firmware, position, probes,
+ * last 7 days; « Réglages contrôleur » the card's own sections (its controller variant: firmware, position, the touch
+ * panel's screen on the S3 build, probes,
  * water meter, passwords, restart, factory reset), its Wi-Fi (wifi-setup.yaml: connection, statistics, joining a
- * network), the Home Assistant key (setup.js) and its live log, plus the setup wizard shown instead of the page while the
+ * network), the Home Assistant key (setup.js) and its log (live, with the S3 build's last hour in front: log-history.js), plus the setup wizard shown instead of the page while the
  * controller isn't set up (device-settings.yaml), and the login screen while it asks for its password (login.js).
  * The device keeps no history of its
  * sensors, so the only charts are of what it records itself: the pool's min/max and filtration of the
@@ -23,6 +24,7 @@ import { WAITING_FOR } from "./setup-model.js";
 import { SUBS, offeredSubs, pickSub } from "./subtabs.js";
 import { mountLogin } from "./login.js";
 import { keepAlive } from "./session.js";
+import { dividers, RENDER_MAX, LIVE_MAX } from "./log-history.js";
 import { t, fmt, setLang, onLang, pageLang, applyStatic, langSwitch } from "./page-i18n.js";
 
 const hass = new EspHass();
@@ -533,6 +535,7 @@ function ctlSection(section, host, stack, extra = null) {
 }
 ctlSection("firmware", "fwHost", "fwStack");
 ctlSection("position", "posHost", "posStack");
+ctlSection("screen", "screenHost", "screenStack"); // the touch panel: only on the S3 build
 ctlSection("probes", "probeHost", "probeStack");
 ctlSection("meter", "fillHost", "fillStack");
 /** Under the passwords: « Se déconnecter », this browser only (the card has « every device »), once a password is set. */
@@ -666,21 +669,42 @@ const KNOWN = new Set(Object.values(E));
 
 const LOG_FILTERS = { all: () => true, warn: (l) => l.level === "warn" || l.level === "error", error: (l) => l.level === "error" };
 let logFilter = "all", logPaused = false;
+let restartToDraw = false; // a line came after a restart (esphome-hass.js): the next one shown is drawn with its divider
 const logBox = $("log");
 function logLine(l) {
-  const d = new Date(l.t);
   const row = document.createElement("div");
   row.className = l.level;
-  row.innerHTML = `<span class="t">${fmt().time(d, { second: "2-digit" })}</span>` +
+  // A line of an earlier boot whose time can't be told has none: its time is not made up.
+  row.innerHTML = `<span class="t">${l.t === null ? "" : fmt().time(new Date(l.t), { second: "2-digit" })}</span>` +
     `${l.tag ? `<span class="tag">[${esc(l.tag)}]</span> ` : ""}${esc(l.msg)}`;
+  return row;
+}
+/** A line across the log: « restart » where the controller restarted (`count` times), « earlier » between its history and the lines that came live (log-history.js). */
+function logDivider({ kind, count }) {
+  const row = document.createElement("div");
+  row.className = `divider ${kind}`;
+  row.textContent = count ? t(`page.log.${kind}_n`, { count }) : t(`page.log.${kind}`);
   return row;
 }
 function renderLog() {
   logBox.innerHTML = "";
-  const lines = hass.logs.filter(LOG_FILTERS[logFilter]);
-  if (!lines.length) logBox.innerHTML = `<div class="none">${t("page.log.none")}</div>`;
-  for (const l of lines) logBox.appendChild(logLine(l));
+  restartToDraw = false;
+  let lines = hass.logs.filter(LOG_FILTERS[logFilter]);
+  // the restarts counted on every line, the filter's or not (log-history.js)
+  let marks = dividers(hass.logs, LOG_FILTERS[logFilter], hass.restartPending);
+  if (lines.length > RENDER_MAX) { // the page keeps a day, the box draws the newest
+    const cut = lines.length - RENDER_MAX;
+    lines = lines.slice(cut);
+    marks = marks.map((m) => ({ ...m, index: m.index - cut })).filter((m) => m.index >= 0);
+  }
+  if (!lines.length) logBox.innerHTML = `<div class="none">${t(hass.logHistory ? "page.log.none_shown" : "page.log.none")}</div>`;
+  lines.forEach((l, i) => {
+    for (const m of marks) if (m.index === i) logBox.appendChild(logDivider(m));
+    logBox.appendChild(logLine(l));
+  });
+  for (const m of marks) if (lines.length && m.index === lines.length) logBox.appendChild(logDivider(m)); // a restart nothing shown came after yet
   $("logCount").textContent = t("page.log.count", { count: hass.logs.length });
+  $("logNote").hidden = !hass.logHistory;
   scrollLogToEnd();
 }
 function scrollLogToEnd() {
@@ -688,13 +712,28 @@ function scrollLogToEnd() {
 }
 hass.addEventListener("log", (ev) => {
   if (logPaused) return;
+  if (ev.detail.restart) restartToDraw = true;
   if (!LOG_FILTERS[logFilter](ev.detail)) return;
+  if (restartToDraw) {
+    restartToDraw = false;
+    return renderLog();
+  }
+  // The first live line after a history: redrawn once, with the divider before it.
+  if (hass.logHistory && !logBox.querySelector(".divider.earlier") && dividers(hass.logs, LOG_FILTERS[logFilter]).some((m) => m.kind === "earlier")) return renderLog();
   const atEnd = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 24;
   logBox.querySelector(".none")?.remove();
   logBox.appendChild(logLine(ev.detail));
-  while (logBox.childElementCount > 500) logBox.firstElementChild.remove();
+  const rows = () => logBox.querySelectorAll(":scope > :not(.divider)");
+  while (rows().length > (hass.logHistory ? RENDER_MAX : LIVE_MAX)) rows()[0].remove();
   $("logCount").textContent = t("page.log.count", { count: hass.logs.length });
   if (atEnd) scrollLogToEnd();
+});
+// The controller restarted: its divider, at once, before anything it logs.
+hass.addEventListener("restarted", () => { if (!logPaused) renderLog(); });
+// The controller's last hour arrived (or what a reconnect missed): drawn in front of the live lines.
+hass.addEventListener("logs", () => {
+  if (logPaused) $("logNote").hidden = !hass.logHistory;
+  else renderLog();
 });
 for (const b of document.querySelectorAll("#logSeg button")) {
   b.addEventListener("click", () => {
@@ -711,7 +750,7 @@ $("logPause").addEventListener("click", (ev) => {
   if (!logPaused) renderLog();
 });
 $("logClear").addEventListener("click", () => {
-  hass.logs.length = 0;
+  hass.clearLogs(); // the view only: the controller keeps its hour, and a reconnect asks only for what is newer
   renderLog();
 });
 

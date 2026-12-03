@@ -175,7 +175,8 @@
       "access": "Access",
       "wifi": "Wi-Fi",
       "log": "Log",
-      "reset": "Factory settings"
+      "reset": "Factory settings",
+      "screen": "Screen"
     },
     "pend_banner": "Filtration settings changed: they only count once applied, which recomputes today's plan.",
     "chart_range": "Chart period",
@@ -641,7 +642,22 @@
       "show": "Show",
       "hide": "Hide",
       "show_aria": "Show the password",
-      "relog": "Every browser logged in to the controller's page will have to log in again with it."
+      "relog": "Every browser logged in to the controller's page will have to log in again with it.",
+      "pin": "Screen PIN",
+      "pin_sub": "Asked on the controller's screen before “Change” opens the pump mode. The readings and the Auto button need none.",
+      "pin_off": "off",
+      "pin_set_btn": "Set",
+      "pin_off_btn": "Turn off",
+      "pin_off_confirm": "Turn off the screen PIN? Anyone at the screen can then change the pump.",
+      "pin_off_aria": "Confirm turning off the screen PIN",
+      "pin_off_ok": "Screen PIN turned off",
+      "pin_new": "New PIN",
+      "pin_confirm": "Confirm the PIN",
+      "pin_hint": "Four digits. The screen asks for it once each time it wakes.",
+      "pin_digits": "A PIN is exactly four digits.",
+      "pin_differ": "The two PINs differ.",
+      "pin_not_confirmed": "The controller didn't confirm the PIN.",
+      "saved_pin": "Screen PIN set"
     },
     "wifi": {
       "network": "Network",
@@ -670,6 +686,7 @@
       "ok": "Controller reset: it restarts on its own hotspot",
       "wiped": "Erased:",
       "wiped_pw": "the page and OTA passwords;",
+      "wiped_pin": "the screen's PIN;",
       "wiped_wifi": "the saved Wi-Fi network;",
       "wiped_key": "the encryption key: Home Assistant loses the link.",
       "kept": "Kept:",
@@ -678,6 +695,22 @@
       "kept_fw": "the firmware.",
       "kept_fw_v": "the firmware ({version}).",
       "after": "The controller restarts on its hotspot “{ssid}”, open: connect a phone to it and open http://192.168.4.1. The setup only asks again for what was erased: a password, the Wi-Fi, then Home Assistant."
+    },
+    "screen": {
+      "lang": "Screen language",
+      "lang_sub": "The language of the texts on the controller's screen",
+      "theme": "Screen theme",
+      "theme_sub": "Dark or light. Dark suits the shade and the night; light reads better in daylight.",
+      "theme_opt": {
+        "dark": "Dark",
+        "light": "Light"
+      },
+      "brightness": "Screen brightness",
+      "brightness_sub": "How bright the screen is while lit. Asleep, it stays off.",
+      "sleep": "Screen off after",
+      "sleep_sub": "Without a touch. A touch or the Auto button turns it back on.",
+      "ignored": "Touches ignored while asleep",
+      "ignored_sub": "Since the last restart. A count that keeps rising points to condensation on the glass."
     }
   }
 }

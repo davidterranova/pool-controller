@@ -175,7 +175,8 @@
       "access": "Acceso",
       "wifi": "Wi-Fi",
       "log": "Registro",
-      "reset": "Ajustes de fábrica"
+      "reset": "Ajustes de fábrica",
+      "screen": "Pantalla"
     },
     "pend_banner": "Ajustes de filtración modificados: solo cuentan una vez aplicados, lo que recalcula el plan de hoy.",
     "chart_range": "Período del gráfico",
@@ -641,7 +642,22 @@
       "show": "Mostrar",
       "hide": "Ocultar",
       "show_aria": "Mostrar la contraseña",
-      "relog": "Cada navegador conectado a la página del controlador tendrá que volver a iniciar sesión con ella."
+      "relog": "Cada navegador conectado a la página del controlador tendrá que volver a iniciar sesión con ella.",
+      "pin": "PIN de la pantalla",
+      "pin_sub": "Se pide en la pantalla del controlador antes de que «Cambiar» abra el modo de la bomba. Las lecturas y el botón Auto no lo necesitan.",
+      "pin_off": "desactivado",
+      "pin_set_btn": "Definir",
+      "pin_off_btn": "Desactivar",
+      "pin_off_confirm": "¿Desactivar el PIN de la pantalla? Cualquiera podrá entonces cambiar la bomba desde la pantalla.",
+      "pin_off_aria": "Confirmar la desactivación del PIN de la pantalla",
+      "pin_off_ok": "PIN de la pantalla desactivado",
+      "pin_new": "Nuevo PIN",
+      "pin_confirm": "Confirmar el PIN",
+      "pin_hint": "Cuatro dígitos. La pantalla lo pide una vez cada vez que se activa.",
+      "pin_digits": "El PIN tiene exactamente cuatro dígitos.",
+      "pin_differ": "Los dos PIN no coinciden.",
+      "pin_not_confirmed": "El controlador no confirmó el PIN.",
+      "saved_pin": "PIN de la pantalla definido"
     },
     "wifi": {
       "network": "Red",
@@ -670,6 +686,7 @@
       "ok": "Controlador restablecido: se reinicia en su propio punto de acceso",
       "wiped": "Se borran:",
       "wiped_pw": "las contraseñas de la página y de OTA;",
+      "wiped_pin": "el PIN de la pantalla;",
       "wiped_wifi": "la red Wi‑Fi guardada;",
       "wiped_key": "la clave de cifrado: Home Assistant pierde la conexión.",
       "kept": "Se conservan:",
@@ -678,6 +695,22 @@
       "kept_fw": "el firmware.",
       "kept_fw_v": "el firmware ({version}).",
       "after": "El controlador se reinicia en su punto de acceso «{ssid}», abierto: conecta un teléfono a él y abre http://192.168.4.1. La configuración solo vuelve a pedir lo que se borró: una contraseña, la red Wi‑Fi y luego Home Assistant."
+    },
+    "screen": {
+      "lang": "Idioma de la pantalla",
+      "lang_sub": "El idioma de los textos en la pantalla del controlador",
+      "theme": "Tema de la pantalla",
+      "theme_sub": "Oscuro o claro. El oscuro va bien a la sombra y de noche; el claro se lee mejor a plena luz del día.",
+      "theme_opt": {
+        "dark": "Oscuro",
+        "light": "Claro"
+      },
+      "brightness": "Brillo de la pantalla",
+      "brightness_sub": "La intensidad de la pantalla encendida. En reposo, sigue apagada.",
+      "sleep": "Apagar la pantalla tras",
+      "sleep_sub": "Sin tocarla. Un toque o el botón Auto la vuelve a encender.",
+      "ignored": "Toques ignorados en reposo",
+      "ignored_sub": "Desde el último reinicio. Un número que no deja de subir indica condensación en el cristal."
     }
   }
 }

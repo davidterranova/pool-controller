@@ -171,7 +171,7 @@ function render() {
   if (!shot) cards.push(card(top, "tile vertical", { variant: "tile", layout: "vertical", ...cfg }, 130));
   const tab = view.tab || sc.tab;
   // the shared sections, each its own card (the page's « Réglages contrôleur » and wizard), or the panel
-  const SECTIONS = ["firmware", "position", "probes", "meter", "access", "restart", "reset"];
+  const SECTIONS = ["firmware", "position", "screen", "probes", "meter", "access", "restart", "reset"];
   const panel = tab === "sections" ? null : card(main, `panel (${view.w} px)`, { variant: "panel", ...cfg }, view.w);
   if (panel) cards.push(panel);
   else {

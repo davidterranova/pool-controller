@@ -1,0 +1,100 @@
+{
+  "panel": {
+    "fmt": {
+      "unknown": "—",
+      "decimal_sep": ".",
+      "quantity": "{value} {unit}",
+      "min": "{m} min",
+      "h": "{h} h",
+      "h_min": "{h} h {m} min",
+      "s": "{s} s"
+    },
+    "unit": {
+      "celsius": "°C",
+      "litre": "L",
+      "dbm": "dBm",
+      "percent": "%"
+    },
+    "home": {
+      "change": "Change",
+      "auto_until": "Plan: {speed} until {time}",
+      "manual_never": "Manual, no time limit. Ends on Auto or a restart.",
+      "manual_left": "Manual · {left} left · back to Auto at {time}",
+      "tile": {
+        "water": "Water",
+        "pad": "Equipment pad",
+        "outdoor": "Outdoor",
+        "fill_today": "Fill today",
+        "fill_month": "Fill this month"
+      },
+      "badge": {
+        "freeze": "Freeze protection",
+        "fill_alarm": "Fill running too long",
+        "no_wifi": "No Wi-Fi"
+      },
+      "title": "Pool controller",
+      "pump": "Pump",
+      "auto_now": "Plan: {speed}"
+    },
+    "sheet": {
+      "hint": {
+        "off_never": "Filtration stays off until you change it or the controller restarts. Freeze protection still starts the pump.",
+        "never": "No time limit. A restart returns to Auto.",
+        "until": "{speed} until {time}, then back to Auto",
+        "for": "{speed} for {duration}, then back to Auto",
+        "auto": "The plan and freeze protection decide the speed.",
+        "off_until": "Off until {time}. Freeze protection still starts the pump.",
+        "off_for": "Off for {duration}. Freeze protection still starts the pump."
+      },
+      "title": "Pump mode",
+      "for": "For"
+    },
+    "pin": {
+      "title": "Enter PIN",
+      "prompt": "Enter the PIN to change the pump mode.",
+      "wrong": "Wrong PIN. Try again.",
+      "locked": "Too many wrong PINs. Try again in {left}.",
+      "delete": "Delete"
+    },
+    "status": {
+      "title": "Status",
+      "back": "Back",
+      "network": "Wi-Fi network",
+      "not_connected": "Not connected",
+      "signal": "Signal strength",
+      "ip": "IP address",
+      "scan": "Scan to open the controller's page",
+      "brightness": "Brightness",
+      "update": {
+        "label": "Update",
+        "installing": "Installing",
+        "checking": "Looking for a new version",
+        "available": "Update available",
+        "up_to_date": "Up to date",
+        "unchecked": "Not checked yet",
+        "pending": {
+          "override": "Waits for the forced speed to end",
+          "fill": "Waits for the fill to end"
+        },
+        "error": {
+          "check": "The check didn't succeed",
+          "install": "The install didn't succeed"
+        }
+      },
+      "setup": {
+        "label": "Setup",
+        "configured": "Complete",
+        "missing": "Still to do: {items}",
+        "item": {
+          "page_password": "page password",
+          "wifi": "Wi-Fi",
+          "position": "location",
+          "probes": "pool probe",
+          "api_key": "Home Assistant"
+        }
+      },
+      "version": "Version",
+      "uptime": "Running for"
+    }
+  }
+}

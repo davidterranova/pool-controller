@@ -2,7 +2,8 @@
 // the controller comes back on another firmware.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EspHass, STREAM_SILENT_MS, entityId, firmwareChanged, streamSilent } from "../esphome-hass.js";
+import { readFileSync } from "node:fs";
+import { E, EspHass, STREAM_SILENT_MS, entityId, firmwareChanged, restartedSince, streamSilent } from "../esphome-hass.js";
 
 test("ESPHome 2026.11: the id is « domain/Name »", () => {
   assert.equal(entityId({ id: "sensor/Pool Return Temperature", state: "13.2 °C" }), "sensor/Pool Return Temperature");
@@ -40,6 +41,14 @@ test("text.set_value (the card's passwords and time zone) posts the text's set, 
   } finally {
     globalThis.fetch = fetch0;
   }
+});
+
+test("every entity of the touch panel (local-panel.yaml) is one the page knows, so none lands in « Autres entités »", () => {
+  const yaml = readFileSync(new URL("../../local-panel.yaml", import.meta.url), "utf8");
+  const names = [...yaml.matchAll(/^\s*name: "([^"]+)"/gm)].map((m) => m[1]);
+  assert.ok(names.length >= 6, "the panel's entities were found");
+  const known = new Set(Object.values(E).map((id) => id.slice(id.indexOf("/") + 1)));
+  for (const name of names) assert.ok(known.has(name), `${name} is in esphome-hass.js's E`);
 });
 
 test("a stream quiet for longer than three pings is dead, though still open", () => {
@@ -125,3 +134,12 @@ test("a restart that closes the stream: a new one as soon as the controller answ
   }
 });
 
+test("restartedSince: a controller younger than it would be had it kept running restarted", () => {
+  const at = 1_000_000;
+  assert.equal(restartedSince(3600, at, 12, at + 30_000), true, "rebooted: 12 s old, 30 s after it was an hour old");
+  assert.equal(restartedSince(3600, at, 3630, at + 30_000), false, "a reconnect: it kept running");
+  assert.equal(restartedSince(3600, at, 3627, at + 30_000), false, "whole seconds, read a little late");
+  assert.equal(restartedSince(10, at, 4, at + 30_000), true, "restarted soon after a restart");
+  assert.equal(restartedSince(NaN, 0, 12, at), false, "no reading before");
+  assert.equal(restartedSince(0, 0, 12, at), false, "no reading before (uptime still null)");
+});
