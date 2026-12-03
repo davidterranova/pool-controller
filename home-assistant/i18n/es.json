@@ -177,7 +177,7 @@
       "log": "Registro",
       "reset": "Ajustes de fábrica"
     },
-    "pend_banner": "El tiempo de filtración ha cambiado: solo se tiene en cuenta una vez aplicado, lo que recalcula el plan de hoy.",
+    "pend_banner": "Ajustes de filtración modificados: solo cuentan una vez aplicados, lo que recalcula el plan de hoy.",
     "chart_range": "Período del gráfico",
     "range": {
       "24h": "24 h",

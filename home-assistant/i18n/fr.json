@@ -177,7 +177,7 @@
       "log": "Journal",
       "reset": "Réglages d'usine"
     },
-    "pend_banner": "Durée de filtration modifiée : elle ne compte qu'une fois appliquée, ce qui recalcule le plan du jour.",
+    "pend_banner": "Paramètres de filtration modifiés : ils ne comptent qu'une fois appliqués, ce qui recalcule le plan du jour.",
     "chart_range": "Période du graphique",
     "range": {
       "24h": "24 h",

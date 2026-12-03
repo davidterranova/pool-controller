@@ -177,7 +177,7 @@
       "log": "Log",
       "reset": "Factory settings"
     },
-    "pend_banner": "Filtration time changed: it only counts once applied, which recomputes today's plan.",
+    "pend_banner": "Filtration settings changed: they only count once applied, which recomputes today's plan.",
     "chart_range": "Chart period",
     "range": {
       "24h": "24 h",
