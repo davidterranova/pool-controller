@@ -286,10 +286,6 @@
         "label": "Warmest-hour offset",
         "sub": "Centre of the 2nd block relative to solar noon"
       },
-      "apply": {
-        "label": "Apply the settings",
-        "sub": "Recomputes today's plan"
-      },
       "boostDuration": {
         "label": "Pulse duration"
       },

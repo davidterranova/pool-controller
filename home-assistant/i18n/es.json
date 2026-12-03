@@ -286,10 +286,6 @@
         "label": "Desfase del pico de calor",
         "sub": "Centro del segundo bloque con respecto al mediodía solar"
       },
-      "apply": {
-        "label": "Aplicar los ajustes",
-        "sub": "Recalcula el plan de hoy"
-      },
       "boostDuration": {
         "label": "Duración del pulso"
       },

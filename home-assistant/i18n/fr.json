@@ -286,10 +286,6 @@
         "label": "Décalage du pic de chaleur",
         "sub": "Centre du 2ᵉ bloc par rapport au midi solaire"
       },
-      "apply": {
-        "label": "Appliquer les réglages",
-        "sub": "Recalcule le plan du jour"
-      },
       "boostDuration": {
         "label": "Durée d'une impulsion"
       },

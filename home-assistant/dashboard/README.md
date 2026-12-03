@@ -63,7 +63,7 @@ The panel has three tabs, the controller's own page's, so the pop-up needs no da
   « Acknowledge » (« Acquitter »);
 - « Settings » (« Réglages »): today's plan in detail with « Recompute » (« Recalculer ») and the probes with « Re-read » (« Relire ») (a tap on
   one opens Home Assistant's more-info, with its history), then « Filtration and freeze protection » (« Filtration et hors gel »), every
-  setting with its Apply gate, and the last 7 days of filtration against the plan. On a screen, the plan and the probes on the left,
+  setting, applied from the « Pending » (« En attente ») banner while one is pending, and the last 7 days of filtration against the plan. On a screen, the plan and the probes on the left,
   the settings and the 7 days on the right, as on the controller's own page;
 - « Controller settings » (« Réglages contrôleur »), four sub-tabs as on the controller's own page, which draws the same sections
   (`variant: controller`): « Probes » (« Sondes »), each probe on
