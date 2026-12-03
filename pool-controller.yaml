@@ -4,6 +4,8 @@ esphome:
   # Fill Water Import's parser (text: below). A list: the packages add theirs.
   includes:
     - fill_import.h
+    # Which water temperature sizes the day's plan (evaluate_speed's Part 1).
+    - plan_temperature.h
   # What Home Assistant and the update check see: firmware_version is the
   # release's tag (v1.4.0) in a CI release, see substitutions: below.
   project:
@@ -453,6 +455,21 @@ sensor:
     lambda: |-
       return (id(sched_block1_end) - id(sched_block1_start) +
               id(sched_block2_end) - id(sched_block2_start)) / 3600.0f;
+  # The water temperature today's plan was sized from (hours = this / 2,
+  # then Min/Max and the offset), and Plan Temperature Source below says
+  # where it came from. Unknown until a first plan. Not Pool Return
+  # Temperature at midnight: with the pump stopped that probe reads the pad.
+  - platform: template
+    name: "Plan Water Temperature"
+    web_server: {sorting_group_id: grp_plan, sorting_weight: 12}
+    id: plan_water_temperature
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer-check
+    accuracy_decimals: 1
+    update_interval: 60s
+    lambda: 'return id(sched_temp_source) == plan_temperature::NONE ? NAN : id(sched_temp_c);'
   # The measured counterpart to Planned Filtration Hours above: what the pump
   # actually did today, counted on-device. See filtration_ms_today in
   # globals: below for why this isn't left to Home Assistant to derive.
@@ -616,6 +633,20 @@ text_sensor:
     lambda: |-
       if (id(sched_last_recompute) == 0) return std::string("--");
       return ESPTime::from_epoch_local(id(sched_last_recompute)).strftime("%Y-%m-%d %H:%M:%S");
+  # Where Plan Water Temperature came from (plan_temperature.h), a code:
+  #   flowing             Pool Return Temperature, the pump having run 10 min+
+  #   history:YYYY-MM-DD  the midpoint of that day's Pool Water Min/Max
+  #                       (yesterday, or the newest measured day of the last 7)
+  #   current             Pool Return Temperature with the pump stopped: no
+  #                       day measured yet (fresh install) or lately
+  #   --                  no plan yet
+  - platform: template
+    name: "Plan Temperature Source"
+    web_server: {sorting_group_id: grp_plan, sorting_weight: 14}
+    id: plan_temperature_source
+    icon: mdi:thermometer-lines
+    update_interval: 60s
+    lambda: 'return plan_temperature::code(id(sched_temp_source), id(sched_temp_date));'
   # The last 7 completed days, newest first: how long the pump ran, and the
   # pool's min/max temperature (see Pool Water Min/Max Today), e.g.
   # "2026-11-13: 6.42 h 25.9/26.6 °C, 2026-11-12: 6.70 h" -- the range is
@@ -1099,8 +1130,10 @@ button:
     name: "Recompute Schedule Now"
     web_server: {sorting_group_id: grp_plan, sorting_weight: 130}
     icon: mdi:refresh
-    # Re-derives today's plan from whatever pool_return_temp reads right now
-    # and the currently-*active* schedule tunables -- NOT the staged number
+    # Re-derives today's plan from the same water temperature as the midnight
+    # recompute (Pool Return Temperature if the pump has run 10 min, else the
+    # newest measured day's range -- see Plan Temperature Source) and the
+    # currently-*active* schedule tunables -- NOT the staged number
     # values, which need Apply Filtration Config above instead. Useful to
     # refresh the plan against a just-updated temperature reading without
     # touching any pending, not-yet-applied config edits.
@@ -1411,6 +1444,21 @@ globals:
   # not something to erase to 0 on every reboot.
   - id: sched_last_recompute
     type: time_t
+    restore_value: true
+    initial_value: '0'
+  # The water temperature that plan was sized from, where it came from
+  # (plan_temperature::Source: 0 none yet, 1 flowing, 2 history, 3 current)
+  # and, for history, which day's range. Restored with the plan they explain.
+  - id: sched_temp_c
+    type: float
+    restore_value: true
+    initial_value: '0'
+  - id: sched_temp_source
+    type: uint8_t
+    restore_value: true
+    initial_value: '0'
+  - id: sched_temp_date
+    type: uint32_t
     restore_value: true
     initial_value: '0'
   # "What the autonomous plan alone says right now" -- kept live every
@@ -1857,12 +1905,25 @@ script:
               pool_settings::position_set(id(latitude), id(longitude)) && !id(timezone_posix).empty()) {
             int today = id(local_time).now().day_of_year;
             if (today != id(sched_computed_day)) {
-              float temp = id(pool_return_temp).state;
-              // Only cache on success -- a recompute landing before
-              // pool_return_temp's first post-boot reading (or a transient
-              // sensor fault) shouldn't lock in a bad plan for the whole day;
-              // it just retries next tick instead.
-              if (!isnan(temp)) {
+              // Close yesterday into the history first, so right after
+              // midnight its water range is there to size today's plan.
+              id(filtration_accrue).execute();
+              // The water temperature to size the plan from
+              // (plan_temperature.h): the live reading if the pump has
+              // flushed the return pipe, else the newest measured day's
+              // min/max midpoint, else the live reading anyway (fresh
+              // install). Only cache on success -- a recompute landing
+              // before pool_return_temp's first post-boot reading with no
+              // history (or a transient sensor fault) shouldn't lock in a
+              // bad plan for the whole day; it just retries next tick.
+              auto now_t = id(local_time).now();
+              uint32_t today_ymd = now_t.year * 10000UL + now_t.month * 100UL + now_t.day_of_month;
+              plan_temperature::Choice choice = plan_temperature::choose(
+                  id(pool_return_temp).state,
+                  plan_temperature::flowing(id(pump_started_ms), millis()), today_ymd,
+                  id(history_dates), id(history_water_min), id(history_water_max), 7);
+              float temp = choice.celsius;
+              if (choice.source != plan_temperature::NONE) {
                 // The offset may be negative: never under 0 h, never over a day.
                 float hours = clamp(clamp(temp / 2.0f, id(active_min_filtration_hours),
                                           id(active_max_filtration_hours))
@@ -1943,6 +2004,13 @@ script:
                   // Without this there's no way to tell "recomputed, landed
                   // on the same plan" apart from "did nothing."
                   id(sched_last_recompute) = id(local_time).now().timestamp;
+                  id(sched_temp_c) = temp;
+                  id(sched_temp_source) = choice.source;
+                  id(sched_temp_date) = choice.date;
+                  ESP_LOGI("schedule", "Plan sized from %.1f °C (%s): %.2f h",
+                           temp, plan_temperature::code(choice.source, choice.date).c_str(), hours);
+                  id(plan_water_temperature).update();
+                  id(plan_temperature_source).update();
                 }
                 // else: sun lookup failed -- leave sched_computed_day alone,
                 // retry next tick.
