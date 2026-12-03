@@ -350,7 +350,6 @@ const sect = (host, key) => {
   valueRow(host, { id: E.notComputed, label: "card.sec.plan", problem: "page.plan.not_computed",
     sub: () => (s(E.notComputed) === "on" && WAITING_FOR[s(E.waitingFor)] ? t("page.plan.waits", { what: t(WAITING_FOR[s(E.waitingFor)]) }) : "") });
   valueRow(host, { id: E.overrideActive, label: "page.plan.forced_nolimit", problem: "page.plan.forced_30" });
-  buttonRow(host, { id: E.recompute, label: "card.row.recompute.label", text: "card.row.recompute.button", ok: "card.row.recompute.ok" });
 }
 
 /* ---- 7 derniers jours: closed days from the device's Daily History, each with its plan from Daily Plan History

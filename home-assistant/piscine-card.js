@@ -94,7 +94,7 @@
  *                        # Months), 30 j and 12 mois.
  *
  * « Réglages » and « Réglages contrôleur »: between them, every control the controller has, as on its own page, so
- * the pop-up needs no dashboard behind it. « Réglages », read in this order: today's plan with « Recalculer », the
+ * the pop-up needs no dashboard behind it. « Réglages », read in this order: today's plan, the
  * probes with « Relire » (a tap on one opens Home Assistant's more-info, its history), « Filtration et hors gel »
  * (the same rows as `variant: settings`), then the last 7 days of filtration against the plan (Daily History, each day's plan from Daily Plan History).
  * « Réglages contrôleur » has the controller page's four sub-tabs (mock-up 2026-11-30): Général (« Firmware », then
@@ -360,7 +360,8 @@ const W_PERIOD = { "30d": "day", "90d": "week", "12m": "month" };
  * variant: settings and the panel's « Réglages » › « Filtration et hors gel » — the device page's, in its order and
  * words. A row's words are card.row.<key>.label and, with `sub`, .sub; a section's, `sect` (a key). `icon` when the
  * entity has none. Not Manual Override Timeout: « Contrôle » › Manuel › « Retour en Auto » sets it, with the override
- * it applies to. In the wide panel the rows split after « Appliquer » (APPLY_CUT).
+ * it applies to. No « Appliquer » row: the pending banner's « Appliquer » is the one way to apply the filtration
+ * settings, shown only while one is pending.
  */
 const SETTINGS = [
   { sect: "card.settings.filtration_section" },
@@ -368,7 +369,6 @@ const SETTINGS = [
   { key: "max", sub: true, icon: "timer-sand" },
   { key: "offset", sub: true, icon: "timer-plus" },
   { key: "warm", sub: true, icon: "sun-clock" },
-  { key: "apply", sub: true, icon: "check-bold", button: "common.apply" },
   { sect: "card.sect.pulses" },
   { key: "boostDuration", icon: "flash" },
   { key: "boostInterval", sub: true, icon: "flash-outline" },
@@ -376,7 +376,6 @@ const SETTINGS = [
   { sect: "card.sect.freeze" },
   { key: "freezeAt", sub: true, icon: "snowflake-thermometer" },
 ];
-const APPLY_CUT = SETTINGS.findIndex((d) => d.key === "apply") + 1;
 
 /**
  * Panel, tab « Réglages »: Plan du jour, the device page's rows (webui/app.js) in its words: card.row.<key>.label, and
@@ -397,7 +396,6 @@ const PLAN_ROWS = [
     val: (c) => (hhmm(c._s("nextAt")) !== null ? `${clock(c._s("nextAt"))} → ${speedTxt(c._s("nextTo"))}` : c._t("card.nothing_today")) },
   { key: "nextBoostStart", icon: "flash", val: (c) => span(c, "nextBoostStart", "nextBoostEnd") },
   { key: "recomputed", icon: "calendar-clock", val: (c) => stamp(c._s("recomputed")) },
-  { key: "recompute", icon: "refresh", button: true },
 ];
 /**
  * Panel, tab « Réglages » › Sondes: the probes, as the device page's Capteurs internes › Capteurs. `more`: a tap opens
@@ -2624,10 +2622,6 @@ class PiscineCard extends HTMLElement {
     this._hass.callService("button", "press", { entity_id: this._e[key] }).then(() => this._toast(ok), (err) => this._refused(err))
       .finally(() => btn.classList.remove("busy"));
   }
-  /**
-   * The settings rows (SETTINGS) into #rows, with the pending banner's « Appliquer »: the variant and the panel's tab.
-   * The panel's « Réglages » has a second host, #rows2, for the rows after « Appliquer » (its wide layout's right column).
-   */
   /** A number's slider row (r: {def, row, input, out, editing}): it wins over pushed states while it is moved, then until the controller's echo. */
   _wireSlider(r, label) {
     r.input.setAttribute("aria-label", label);
@@ -2645,14 +2639,13 @@ class PiscineCard extends HTMLElement {
     r.input.min = a.min; r.input.max = a.max; r.input.step = a.step;
     if (now > r.editing) { r.input.value = e.state; r.out.textContent = this._numTxt(r.def.key, e.state); r.row.classList.remove("dirty"); }
   }
+  /** The settings rows (SETTINGS) into #rows, with the pending banner's « Appliquer »: the variant and the panel's tab. */
   _wireSettingRows() {
-    const apply = (btn) => this._press(btn, "apply", this._t("card.applied"));
-    this._$("applyNow").addEventListener("click", (ev) => apply(ev.currentTarget));
-    const first = this._$("rows"), rest = this._$("rows2") || first;
+    this._$("applyNow").addEventListener("click", (ev) => this._press(ev.currentTarget, "apply", this._t("card.applied")));
+    const host = this._$("rows");
     let sect = null;
     this._sects = [];
-    SETTINGS.forEach((def, i) => {
-      const host = i < APPLY_CUT ? first : rest;
+    SETTINGS.forEach((def) => {
       if (def.sect) {
         const el = document.createElement("div"); el.className = "esect"; el.textContent = this._t(def.sect); host.appendChild(el);
         this._sects.push(sect = { el, rows: [] });
@@ -2660,13 +2653,12 @@ class PiscineCard extends HTMLElement {
       }
       const row = document.createElement("div"); row.className = "erow";
       row.innerHTML = `<span class="ic"></span><span class="name"><span></span>${def.sub ? "<small></small>" : ""}</span>`
-        + (def.button ? `<button class="btn"></button>` : `<span class="ctl"><input type="range"><span class="v num"></span></span>`);
+        + `<span class="ctl"><input type="range"><span class="v num"></span></span>`;
       const label = this._t(`card.row.${def.key}.label`);
       row.querySelector(".name span").textContent = label;
       if (def.sub) row.querySelector("small").textContent = this._t(`card.row.${def.key}.sub`);
-      const r = { def, row, input: row.querySelector("input"), out: row.querySelector(".v"), btn: row.querySelector("button"), editing: 0, icon: null };
-      if (r.btn) { r.btn.textContent = this._t(def.button); r.btn.addEventListener("click", () => apply(r.btn)); }
-      else this._wireSlider(r, label);
+      const r = { def, row, input: row.querySelector("input"), out: row.querySelector(".v"), editing: 0, icon: null };
+      this._wireSlider(r, label);
       host.appendChild(row);
       this._setRows.push(r);
       if (sect) sect.rows.push(r);
@@ -2682,7 +2674,6 @@ class PiscineCard extends HTMLElement {
       if (!e) continue;
       const ic = e.attributes.icon || r.def.icon;
       if (r.icon !== ic) { r.row.querySelector(".ic").innerHTML = this._icon(ic); r.icon = ic; }
-      if (r.btn) { r.btn.disabled = !pending; continue; }
       this._sliderState(r, e, now);
     }
     for (const sc of this._sects) sc.el.hidden = sc.rows.every((r) => r.row.hidden);

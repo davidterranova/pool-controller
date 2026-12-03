@@ -107,6 +107,8 @@ const at = (min) => stamp(new Date(Date.now() + min * 60000));
 export const SCENARIOS = [
   { id: "normal", name: "Journée normale", note: "Auto, le plan tourne, le contrôleur parle" },
   { id: "normal-settings", name: "Réglages", note: "L'onglet « Réglages » d'une journée normale", tab: "settings" },
+  { id: "settings-pending", name: "Réglage en attente", note: "Paramètres de filtration modifiés : le bandeau « En attente » et son « Appliquer », seul moyen d'appliquer", tab: "settings",
+    states: { pending: "on" } },
   { id: "normal-controller", name: "Réglages contrôleur", note: "Position et firmware", tab: "controller" },
   { id: "sections", name: "Sections partagées", note: "variant: controller : chaque section seule, comme la page du contrôleur les intègre", tab: "sections" },
   { id: "manual", name: "Manuel High, retour à l'heure", note: "Override High depuis 20 min, retour en Auto dans 40 min",

@@ -178,7 +178,7 @@
       "reset": "Ajustes de fábrica",
       "screen": "Pantalla"
     },
-    "pend_banner": "El tiempo de filtración ha cambiado: solo se tiene en cuenta una vez aplicado, lo que recalcula el plan de hoy.",
+    "pend_banner": "Ajustes de filtración modificados: solo cuentan una vez aplicados, lo que recalcula el plan de hoy.",
     "chart_range": "Período del gráfico",
     "range": {
       "24h": "24 h",
@@ -287,10 +287,6 @@
         "label": "Desfase del pico de calor",
         "sub": "Centro del segundo bloque con respecto al mediodía solar"
       },
-      "apply": {
-        "label": "Aplicar los ajustes",
-        "sub": "Recalcula el plan de hoy"
-      },
       "boostDuration": {
         "label": "Duración del pulso"
       },
@@ -335,11 +331,6 @@
       },
       "recomputed": {
         "label": "Plan calculado a las"
-      },
-      "recompute": {
-        "label": "Recalcular el plan ahora",
-        "button": "Recalcular",
-        "ok": "Se ha recalculado el plan de hoy"
       },
       "water": {
         "label": "Agua (retorno del filtro)",

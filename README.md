@@ -277,7 +277,7 @@ and a panel shown in a pop-up with three tabs, the device page's own.
 « Control » (« Contrôle ») has the pump's state, today's plan timeline, the pool's
 temperature (24 h, 7, 30 and 90 days, a year), Auto/Manual (« Auto » / « Manuel »), the forced speed
 and its duration, then the fill water today, this month and by day, week or
-month with the period's total; « Settings » (« Réglages ») today's plan with « Recompute » (« Recalculer »)
+month with the period's total; « Settings » (« Réglages ») today's plan
 and the probes (a tap opens Home Assistant's more-info), then « Filtration and freeze protection » (« Filtration et hors gel »), every setting the controller has,
 and the last 7 days; « Controller settings » (« Réglages contrôleur ») has four sub-tabs, the controller page's own.
 « General » (« Général »): its firmware (installed and latest version, a tap opening Home Assistant's own update
