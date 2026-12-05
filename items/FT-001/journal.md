@@ -74,9 +74,9 @@ Append-only (board-core §3.3). The only fields ever updated are a Question's or
 | Recommended answer | Option 1: it matches « in case nothing has been changed » and « in case location is changed » as stated |
 | Blocking | no |
 | Provisional assumption | `A-1` = option 1 |
-| Status | `open` |
+| Status | `answered` |
 | Routed to | human owner |
-| Answer / answered by / date | — |
+| Answer / answered by / date | Human owner (David Terranova), 2026-12-05, chat message, verbatim: « following your recommandations ». Recorded as option 1, the recommended one, for this Question, by Product manager, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session f60dfbab-073a-41fb-a1a1-69d1d7239727 (the message names no Question: it was sent after the exit Handoff `H-04` listed `Q-01`–`Q-05` and `Q-09` as open, each with its recommended option first; see `D-05`) |
 
 ## Question `Q-02`: invalid or empty input, 2026-12-05
 
@@ -93,9 +93,9 @@ Append-only (board-core §3.3). The only fields ever updated are a Question's or
 | Recommended answer | Option 1: a hidden button next to a typed value reads as « nothing to save », which is untrue |
 | Blocking | no |
 | Provisional assumption | `A-2` = option 1 |
-| Status | `open` |
+| Status | `answered` |
 | Routed to | human owner |
-| Answer / answered by / date | — |
+| Answer / answered by / date | Human owner (David Terranova), 2026-12-05, chat message, verbatim: « following your recommandations ». Recorded as option 1, the recommended one, for this Question, by Product manager, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session f60dfbab-073a-41fb-a1a1-69d1d7239727 (the message names no Question: it was sent after the exit Handoff `H-04` listed `Q-01`–`Q-05` and `Q-09` as open, each with its recommended option first; see `D-05`) |
 
 ## Question `Q-03`: the preset zone on a controller with no position, 2026-12-05
 
@@ -112,9 +112,9 @@ Append-only (board-core §3.3). The only fields ever updated are a Question's or
 | Recommended answer | Option 1: the save writes that zone too, so it is something waiting to be saved |
 | Blocking | no |
 | Provisional assumption | `A-3` = option 1 |
-| Status | `open` |
+| Status | `answered` |
 | Routed to | human owner |
-| Answer / answered by / date | — |
+| Answer / answered by / date | Human owner (David Terranova), 2026-12-05, chat message, verbatim: « following your recommandations ». Recorded as option 1, the recommended one, for this Question, by Product manager, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session f60dfbab-073a-41fb-a1a1-69d1d7239727 (the message names no Question: it was sent after the exit Handoff `H-04` listed `Q-01`–`Q-05` and `Q-09` as open, each with its recommended option first; see `D-05`) |
 
 ## Question `Q-04`: the controller's own page, 2026-12-05
 
@@ -131,9 +131,9 @@ Append-only (board-core §3.3). The only fields ever updated are a Question's or
 | Recommended answer | Option 1: the project's rule is one card implementation shared by Home Assistant and the page (Project Context §3.3) |
 | Blocking | no |
 | Provisional assumption | `A-4` = option 1 |
-| Status | `open` |
+| Status | `answered` |
 | Routed to | human owner |
-| Answer / answered by / date | — |
+| Answer / answered by / date | Human owner (David Terranova), 2026-12-05, chat message, verbatim: « following your recommandations ». Recorded as option 1, the recommended one, for this Question, by Product manager, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session f60dfbab-073a-41fb-a1a1-69d1d7239727 (the message names no Question: it was sent after the exit Handoff `H-04` listed `Q-01`–`Q-05` and `Q-09` as open, each with its recommended option first; see `D-05`) |
 
 ## Question `Q-05`: reading of the brief and the promote, 2026-12-05
 
@@ -150,9 +150,9 @@ Append-only (board-core §3.3). The only fields ever updated are a Question's or
 | Recommended answer | Option 1: the item is small and nothing in it depends on a missing section |
 | Blocking | no |
 | Provisional assumption | `A-5`; `D-01` stands |
-| Status | `open` |
+| Status | `answered` |
 | Routed to | human owner |
-| Answer / answered by / date | — |
+| Answer / answered by / date | Human owner (David Terranova), 2026-12-05, chat message, verbatim: « following your recommandations ». Recorded as option 1, the recommended one, for this Question, by Product manager, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session f60dfbab-073a-41fb-a1a1-69d1d7239727 (the message names no Question: it was sent after the exit Handoff `H-04` listed `Q-01`–`Q-05` and `Q-09` as open, each with its recommended option first; see `D-05`) |
 
 The five Questions are non-blocking: the exit Handoff carries them to the human, and each provisional assumption is in `product.md` §7 for `G-RELEASE` (`FW-CPX-010`, `FW-REF-006`). They were not put to the human with `ask_user_question`, which stops the session until answered, because none of them blocks `FW-REF-PRODUCT` or the next sub-phases.
 
@@ -270,9 +270,9 @@ The five Questions are non-blocking: the exit Handoff carries them to the human,
 | Recommended answer | Option 1 |
 | Blocking | no |
 | Provisional assumption | Option 1: `SC-F-25` is limited to a form that shows the controller's values exactly, and the rounded case is not specified |
-| Status | `open` |
+| Status | `answered` |
 | Routed to | human owner |
-| Answer / answered by / date | — |
+| Answer / answered by / date | Human owner (David Terranova), 2026-12-05, chat message, verbatim: « following your recommandations ». Recorded as option 1, the recommended one, for this Question, by Product manager, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session f60dfbab-073a-41fb-a1a1-69d1d7239727 (the message names no Question: it was sent after the exit Handoff `H-04` listed `Q-01`–`Q-05` and `Q-09` as open, each with its recommended option first; see `D-05`) |
 
 ---
 
@@ -303,3 +303,15 @@ The five Questions are non-blocking: the exit Handoff carries them to the human,
 | Known issues | For the **Architect** (`FW-REF-TECH`, `FW-REF-PLAN`): (1) **Size and class.** The preview needs (QA's `N1`–`N6`, `Q-08`) are likely to take the item over `P-XS-SIZE`, so the class may become `S` (`D-04`). (2) **« Enter »**: the form has four text fields and, once the button is absent, no submit button: implicit submission is not guaranteed even in Chromium, so « Enter » must be handled explicitly (`SC-F-24`–`SC-F-26`); Safari and the Home Assistant apps are the owner's on-device step (`SC-F-27`). (3) **`SC-F-25` and `Q-09`**: today `_savePos` compares the form's rounded value with the controller's raw one, so « Enter » on an untouched form showing 48.8566 would save 48.86; the criterion is limited to exact values pending the human's answer. (4) **`SC-F-10`**: only the pointer is blocked while busy; the keyboard double press is as today and outside the criterion; the busy class comes off when the write calls return, before the echo. (5) **`SC-N-04`** (focus): the sampling method of the pass condition is QA's; the focus must move before the button goes. (6) **`SC-N-11`** asks that the card-preview run fail when the button's presence is wrong in four states, which needs `N1`. (7) `SC-N-06` needs the Save-shown state captured in 12 combinations, which needs the `N2` scenarios. (8) `EXT-REFINEMENT`: no new text, entity or state code (`SC-N-05`, `SC-N-10`). For the **human owner**: the harness path in the task prompt does not exist and the copy at `/Users/davidterranova/Developer/ai-harness` was read (`H-01`); nothing was run in this phase: QA's procedures come from reading the preview tooling (the Playwright image is not on this machine), so the first run happens in `FW-PROG-TEST` |
 | Location and revision of work in progress | Branch `feat/FT-001-position-save-only-when-changed` from `main` `712b71a`; `items/FT-001/` committed as `docs(items): FT-001 criteria`. No scratch line; the QA subagent has finished and made no commit; no process, environment or resource started |
 | Next action | The human sends `APPROVE G-SCOPE (not applicable, class XS)` in the `G-SCOPE` column; the harness then moves the card to `FW-REF-TECH` (Architect) |
+
+---
+
+## Decision `D-05`: the human's answer to the open Questions, 2026-12-05
+
+| Field | Value |
+|---|---|
+| Kind | `answer` (to `Q-01`–`Q-05` and `Q-09`) |
+| Decided by | David Terranova, human owner, in a chat message after `H-04`: « following your recommandations » (verbatim). Recorded by: Product manager, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session f60dfbab-073a-41fb-a1a1-69d1d7239727 |
+| Statement | Read as option 1 (the recommended one) of each open Question: `Q-01` « changed » = the form equals the controller's values (`A-1`); `Q-02` an invalid or empty value shows the button (`A-2`); `Q-03` the preset zone of a controller with no position counts as a change (`A-3`); `Q-04` the controller's own page changes too (`A-4`); `Q-05` the creation of the task is the `G-INTAKE` `promote` (`D-01` stands) and the reading of the brief in `D-02` and `A-5` is confirmed; `Q-09` « Enter » on an untouched form that shows a rounded value saves as today (`NG-2`), and `SC-F-25` stays limited to a form that shows the controller's values exactly. Not covered: the harness path in `H-01` known issue (1), which was not put as a Question |
+| Rationale | The Questions each carried a recommended option; « following your recommendations » picks them. If the human meant otherwise for one, it is a new answer and a scope amendment (`AG-PM-103`) |
+| Artifacts affected | none changed. `A-1`–`A-5` of [product.md](product.md) § 7 are now confirmed by the human rather than provisional, and the criteria that name them in `Depends on` (`A-1`–`A-4`, `Q-09`) hold as written. No text of `product.md`, `design.md` or `criteria.md` is changed by this Decision, so no amendment is needed |
