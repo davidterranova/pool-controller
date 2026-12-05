@@ -315,3 +315,15 @@ The five Questions are non-blocking: the exit Handoff carries them to the human,
 | Statement | Read as option 1 (the recommended one) of each open Question: `Q-01` « changed » = the form equals the controller's values (`A-1`); `Q-02` an invalid or empty value shows the button (`A-2`); `Q-03` the preset zone of a controller with no position counts as a change (`A-3`); `Q-04` the controller's own page changes too (`A-4`); `Q-05` the creation of the task is the `G-INTAKE` `promote` (`D-01` stands) and the reading of the brief in `D-02` and `A-5` is confirmed; `Q-09` « Enter » on an untouched form that shows a rounded value saves as today (`NG-2`), and `SC-F-25` stays limited to a form that shows the controller's values exactly. Not covered: the harness path in `H-01` known issue (1), which was not put as a Question |
 | Rationale | The Questions each carried a recommended option; « following your recommendations » picks them. If the human meant otherwise for one, it is a new answer and a scope amendment (`AG-PM-103`) |
 | Artifacts affected | none changed. `A-1`–`A-5` of [product.md](product.md) § 7 are now confirmed by the human rather than provisional, and the criteria that name them in `Depends on` (`A-1`–`A-4`, `Q-09`) hold as written. No text of `product.md`, `design.md` or `criteria.md` is changed by this Decision, so no amendment is needed |
+
+---
+
+## Decision `D-06`: the owner validates the mocks, 2026-12-05
+
+| Field | Value |
+|---|---|
+| Kind | `answer` (validation of the mocks of `items/FT-001/mocks/`, commit `114611a`) |
+| Decided by | David Terranova, human owner, in a chat message after `H-04`, `D-05` and the mocks: « I agree with the changes, let's move forward » (verbatim). Recorded by: Product manager, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session f60dfbab-073a-41fb-a1a1-69d1d7239727 |
+| Statement | The owner has seen the mocks (the real card at `main` `712b71a`, today and proposed, state by state, and the live card) and agrees with the behaviour they show: the Position « Save » button is shown only while the form differs from the controller (`design.md` § 2, § 4). No change to `product.md`, `design.md` or `criteria.md` is asked |
+| Not covered | The message is **not** the `APPROVE G-SCOPE (not applicable, class XS)` that `D-04` and `H-04` name as the next action, and it is not an approval of `G-RELEASE`. For class XS, `G-SCOPE` has nothing to approve (`D-04`), and `item.md` has no open gate to clear. Moving the card out of the `G-SCOPE` column is the owner's or the harness's act (harness-common §4, §6), not this role's. Questions `Q-01`–`Q-05`, `Q-09` were answered by `D-05` |
+| Artifacts affected | none |
