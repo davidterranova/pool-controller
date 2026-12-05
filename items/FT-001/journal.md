@@ -174,3 +174,62 @@ The five Questions are non-blocking: the exit Handoff carries them to the human,
 | Overlapping open items | none found (board `Harness · Feature`: this task only; `items/`: none before; open PRs: #83 only, the S3 panel, which does not cover these scenarios) |
 | Exit criteria | `FW-REF-PRODUCT-001` met: every section required for class XS is complete (Risks omitted for XS), `product.md` §1–§5, §7, §8. `-002` met: `SC-1`–`SC-3` each name `G-1` or `G-2`, and each goal cites `B1` or `B2`. `-003` met: `product.md` §8 and `item.md` (`user-facing` yes, class `XS` provisional, triggers evaluated). `-004` met: no Question about `ART-PRODUCT` is `open` and blocking (`Q-01`–`Q-05` are non-blocking). `-005` met: `A-1`–`A-5` in `product.md` §7. `-006` met: overlap result above. `-007` met: `product.md` status `ready` |
 | Next action | The harness moves the card to `FW-REF-DESIGN` |
+
+---
+
+## Question `Q-06`: feasibility of `ART-DESIGN` version 1, 2026-12-05
+
+| Field | Value |
+|---|---|
+| id | `Q-06` |
+| Asking role | Designer, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session c914dfe4-d81e-469c-adfc-9de02b651731 |
+| Addressee | Architect (consultation, run as a subagent of the asker, harness-common §5) |
+| Phase | `FW-REF-DESIGN` (`AG-DES-009`, `FW-REF-DESIGN-003`) |
+| Date | 2026-12-05 |
+| Question | Is [design.md](design.md) version 1 feasible in the card (`home-assistant/piscine-card.js` at `main` `712b71a`), and at what cost? Specifically: (1) **new patterns**: none claimed; (2) **states that need data or timing the card may not have**: `4.2`/`4.3`/`4.4`, the button's presence is the comparison of the form (as `_savePos` reads it) with the controller's states at every render, input and state push, and it goes on the controller's echo after a save, including the zone's POSIX echo; `4.1` after « Use » (`_posFromHa`); `SCN-10` (a concurrent change while typing); (3) **« Enter » on an unchanged form** (`FLW-02`) toasts « Nothing changed » and must not depend on the button being drawn (the submit handler reads the button today); offline it does nothing; (4) **focus** (§ 4.4): after a keyboard save the focus goes to the last visible control of the form, not to the page start; (5) **variants**: 390 and 760 px, en/fr/es, light and dark, the page's copy of the card (`webui/piscine-card.js` is a symlink), the wizard (no button, `NG-4`) |
+| Context | `design.md` §3–§9; `product.md` `SCN-01`–`SCN-14`, `A-1`–`A-4`; `X1` (50 lines) is the class XS size limit |
+| Options | none: a consultation, answered with objections (each naming the section, the problem and a proposed change) or « no objection » (`AG-COMMON-204`) |
+| Recommended answer | no objection |
+| Blocking | yes for `FW-REF-DESIGN-003` (the exit), not for other roles |
+| Provisional assumption | none |
+| Status | `answered` (on version 1; re-asked on version 2 as `Q-07`) |
+| Routed to | Architect (subagent of Designer, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session c914dfe4-d81e-469c-adfc-9de02b651731) |
+| Answer / answered by / date | Architect (subagent), 2026-12-05, reviewed `design.md` version 1, code at `main` 712b71a. **Point 1** minor objection: § 7 must say what « absent » means. **Point 2** objections: offline entities are unavailable, so a literal comparison shows the button on an untouched offline form (§ 4.6); empty degrees give `null !== NaN`, which contradicts § 4.7, and treating null as NaN would hide the button for unparsable text over an empty controller (A-2); the form rounds degrees to 0.01° but the controller's value is raw, so an untouched form can differ (a shared helper with `_savePos` would change its « same » result, touching `NG-2`); while the cursor is in a field the form is not refilled, so SCN-09's « hidden » does not hold then; after « Use » without a zone, a controller with no zone keeps the preset and the button stays. Echo timing: no flicker beyond `_savePos`'s wait for Setup State (up to 3 s). **Point 3** major objection: the submit handler reads the button and would throw if it were removed; with more than one text field, Enter needs a default submit button, so removing the button from the page makes Enter do nothing; keep it in the page and hidden, or add a key handler (Safari/iOS unverifiable in the preview, Chromium only). **Point 4** objection: the focus move must happen as the button goes, before the handler ends (the echo can remove it first). **Point 5** no objection. Estimate: about 35 to 50 lines, borderline for `X1`; a unit test of a helper or a typing hook would pass 50 and make the class `S`. Preview: state 4.1 exists (`normal-controller`, `sections`); 4.2 needs a scenario with unknown position and zone (about 4 lines) and, for typed values and offline with a pending change, a typing hook in `tools/card-preview/index.html` (about 8 lines) |
+
+**Designer's resolution (version 2 of `design.md`):** point 1: § 7 defines « absent » and leaves whether the element stays in the page to the Architect. Point 2: § 2 gets the per-field rules (degrees at 0.01°; empty over empty is no change; empty over a held value and unparsable text differ; offline: pending only if the owner edited since the last fill) and the cursor-in-field limit; § 4.4 narrows « Use »; § 4.6 and § 4.7 follow. The helper-versus-`_savePos` question is left to the Architect: the design asks for the pending-change test only and does not change what `_savePos` writes or reports (`NG-2`). Point 3: § 5 requires « Enter » to work with the button shown or absent, in every supported browser, and leaves the mechanism to the Architect (`FW-REF-DESIGN-102`). Point 4: § 4.4 requires the focus to move as the button goes. No scenario, goal or scope entry is added (`FW-REF-DESIGN-101`).
+
+---
+
+## Question `Q-07`: feasibility of `ART-DESIGN` version 2, 2026-12-05
+
+| Field | Value |
+|---|---|
+| id | `Q-07` |
+| Asking role | Designer, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session c914dfe4-d81e-469c-adfc-9de02b651731 |
+| Addressee | Architect (subagent, the instance that answered `Q-06`, resumed) |
+| Phase | `FW-REF-DESIGN` (`FW-REF-DESIGN-003`: the Question is about the current version) |
+| Date | 2026-12-05 |
+| Question | Are the objections of `Q-06` resolved in `design.md` version 2 (§ 2, 4.4, 4.6, 4.7, 5, 7)? Does version 2 prescribe an implementation technology anywhere? Does the estimate still fit class XS? |
+| Options | none: a consultation |
+| Recommended answer | no objection |
+| Blocking | yes for `FW-REF-DESIGN-003` |
+| Status | `answered` |
+| Routed to | Architect (subagent of Designer, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session c914dfe4-d81e-469c-adfc-9de02b651731) |
+| Answer / answered by / date | Architect (subagent), 2026-12-05, reviewed `design.md` version 2: **no objection** on the five points (patterns, comparison and timing, « Enter », focus, variants); no implementation technology prescribed (§ 7 cites `hidden` only as the existing pattern; optional tidy-up applied: « as an example of the pattern »). Notes for later roles: the preview is Chromium only, so « every supported browser » (Safari, the Home Assistant apps) cannot be verified with the card-preview tooling: the Architect will specify the mechanism in the RFC (an explicit Enter handler if the button stays in the page), or QA's check is manual on the Home Assistant app. Size: 35 to 50 lines, borderline for `X1`; a typing hook in the preview (about 8 lines), a unit test of the comparison or an Enter handler can pass 50 and raise the class to `S`. Effect on the Designer's artifact: no change besides the tidy-up |
+
+---
+
+## Handoff `H-03`: exit of `FW-REF-DESIGN`, 2026-12-05
+
+| Field | Value |
+|---|---|
+| Phase | `FW-REF-DESIGN` |
+| Role and instance | Designer, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session c914dfe4-d81e-469c-adfc-9de02b651731 (about 25 tool calls, 2 consultation subagents; Kandev does not meter turns) |
+| Date | 2026-12-05 |
+| Reason | `exit` |
+| Transition | `FW-REF-DESIGN` → next (the harness's move; `FW-REF-CRITERIA` can run, the Architect's sub-phases follow) |
+| Work done | `design.md` version 2, `ready`, based on `product.md` version 1: flows `FLW-01`, `FLW-02`; changed states only (class XS); layout when the button appears (no reserved space, only what is under the form moves); accessibility, variants, texts (none new). Feasibility asked as `Q-06` (version 1, objections) and `Q-07` (version 2, no objection) |
+| Exit criteria | `FW-REF-DESIGN-001` met: every section required for class XS is complete (flows § 3, states § 4–§ 5, representations in each state, content § 4.5 and § 10, patterns § 7, accessibility § 8, variants § 9). `-002` met: § 3 coverage line: `SCN-01`–`SCN-14` each in a flow (`SCN-13` and `SCN-14` as unchanged states and a variant) and each flow cites scenarios. `-003` met: `Q-07`, `answered`, no objection, on version 2 (`Q-06`'s objections are resolved in it, see `Q-06`). `-004` met: no Question whose answer belongs in `ART-DESIGN` is open and blocking. `-005` met: `design.md` header names `ART-PRODUCT` version 1, `ready`. `-006` met: `design.md` status `ready`. `FW-REF-DESIGN-101` to `-103`: no scenario, goal or scope entry added; no technology prescribed; existing patterns only, none new |
+| Known issues | For the **Product manager** (`FW-REF-CRITERIA`): (1) `SCN-06` says « the form's hint says what is wrong »: only the time zone has an inline hint today; invalid or empty degrees are explained by the toast on pressing « Save » (`card.pos.bad_degrees`). The design adds no new text (`NG-5`), so the criteria should word `SCN-06` that way. (2) `SCN-09` says the button stays hidden: while the owner's cursor is in a field the form is not refilled, so the button shows until it leaves (`design.md` § 2, a limit as today). (3) Offline, an untouched form has no pending change (§ 2); `SCN-07` holds. (4) Degrees are compared at 0.01° (§ 2); the pending-change test may differ from `_savePos`'s « same » for a controller value such as 48.8566 set by an automation: `_savePos` is not to change (`NG-2`). (5) After « Use » without a zone from Home Assistant, a controller with no zone keeps the button (§ 4.4, `A-3`). (6) A controller with a zone set and empty degrees, untouched, has no button (§ 4.7). For the **Architect** (`FW-REF-TECH`): « Enter » must work with the button shown or absent (the submit handler reads the button today, and implicit submission needs a default button with two text fields); Safari and the Home Assistant apps are not covered by the Chromium-only preview; the focus must move before the button goes (§ 4.4); the size is borderline for `X1`; the preview needs a scenario with unknown position and zone, and a typing hook for typed values (`design.md` § 11) |
+| Location and revision of work in progress | Branch `feat/FT-001-position-save-only-when-changed`; `items/FT-001/` committed as `docs(items): FT-001 design`. No scratch line, no process, environment or resource started; the two subagents are finished |
+| Next action | `FW-REF-CRITERIA` (Product manager) in parallel with or before `FW-REF-TECH` |
