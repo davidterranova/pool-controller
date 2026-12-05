@@ -327,3 +327,21 @@ The five Questions are non-blocking: the exit Handoff carries them to the human,
 | Statement | The owner has seen the mocks (the real card at `main` `712b71a`, today and proposed, state by state, and the live card) and agrees with the behaviour they show: the Position « Save » button is shown only while the form differs from the controller (`design.md` § 2, § 4). No change to `product.md`, `design.md` or `criteria.md` is asked |
 | Not covered | The message is **not** the `APPROVE G-SCOPE (not applicable, class XS)` that `D-04` and `H-04` name as the next action, and it is not an approval of `G-RELEASE`. For class XS, `G-SCOPE` has nothing to approve (`D-04`), and `item.md` has no open gate to clear. Moving the card out of the `G-SCOPE` column is the owner's or the harness's act (harness-common §4, §6), not this role's. Questions `Q-01`–`Q-05`, `Q-09` were answered by `D-05` |
 | Artifacts affected | none |
+
+---
+
+## Handoff `H-05`: `FW-REV-ACCEPT` not started, entry criteria not met, 2026-12-05
+
+| Field | Value |
+|---|---|
+| Phase | `FW-REV-ACCEPT` (feature acceptance) |
+| Role and instance | QA, Kandev task 7b3acd6e-f8c2-4974-8e53-f1083272bbac, session 7761fd89-5b31-44da-84d4-69f9f7dc7e27 (about 6 tool calls; Kandev does not meter turns) |
+| Date | 2026-12-05 |
+| Reason | `interruption` (entry criteria not met; `AG-COMMON-505`-type wrong-column stop, not a failure of the item) |
+| Transition | none. `step_complete_kandev` was **not** called; the card stays in its column |
+| Work done | Entry check only. The phase requires every increment `integrated` or `cancelled` in `plan.md`. Result: **not met**. (1) `items/FT-001/plan.md` does not exist (`ls items/FT-001`: `brief.md criteria.md design.md item.md journal.md mocks product.md`). (2) `item.md` `increments`: « none (before `FW-REF-PLAN`) ». (3) No `design`-phase `rfc.md`, no `change-INC-nn.md`, no `test-INC-nn.md`, no `review-*` and no `trace.md`. (4) `git diff main --stat` outside `items/` is empty: `piscine-card.js` and the controller's page are unchanged, so nothing exists to accept. (5) The journal's last entries are `H-04` (exit of `FW-REF-CRITERIA`), `D-05` and `D-06`; `FW-REF-TECH`, `FW-REF-PLAN`, `FW-PROG-IMPL`, `FW-PROG-TEST` and the `FW-REV-*` reviews have not run. `ART-ACCEPT` (`accept.md`), the final `ART-TRACE` and the `G-RELEASE` Request were therefore **not** produced: there is no integrated whole to check the 45 criteria against, and the Product manager and Security analyst subagents were not run |
+| Exit criteria | `FW-REV-ACCEPT-001` to `-008`: not evaluated (phase not entered) |
+| Open Questions | none new. `Q-01`–`Q-05`, `Q-09` were answered by `D-05` |
+| Known issues | The card sits in `FW-REV-ACCEPT` although the item is at the end of refinement. `D-06` notes that the human's « let's move forward » is not the `APPROVE G-SCOPE (not applicable, class XS)` of `D-04`/`H-04`. Harness path in the task prompt (`/Users/davidterranova/Documents/development/personnal/ai-harness`) still does not exist; the copy at `/Users/davidterranova/Developer/ai-harness` was read (`H-01`) |
+| Location and revision of work in progress | Branch `feat/FT-001-position-save-only-when-changed`, this entry committed as `docs(items): FT-001 QA handoff, acceptance entry criteria not met`. Nothing else changed; no process, environment or resource started |
+| Next action | **Human owner:** drag the card back to the first unfinished column, `FW-REF-TECH` (Architect), after `APPROVE G-SCOPE (not applicable, class XS)` if the gate column is still pending. Loop-back: none of `LB-*` applies, this is a mis-placed card, not a rejection. The sequence then runs `FW-REF-TECH` → `FW-REF-PLAN` (plan, `G-PLAN` at class XS merged into `G-RELEASE`) → `FW-PROG-IMPL` → `FW-PROG-TEST` → `FW-REV-*` → `FW-REV-ACCEPT`. QA re-enters here once `plan.md` shows every increment `integrated` or `cancelled` |
