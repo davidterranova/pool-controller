@@ -24,7 +24,7 @@ PORT ?= $(shell ls /dev/cu.usbserial-* /dev/cu.SLAB_USBtoUART* /dev/cu.wchusbser
 HOSTNAME := pool-controller.local
 HOST ?= $(shell ping -c1 $(HOSTNAME) 2>/dev/null | sed -nE 's/^PING [^ ]+ \(([0-9.]+)\).*/\1/p')
 
-.PHONY: validate build validate-s3 build-s3 flash-s3 ota-s3 s3-ota-guard logs-s3 firmware-test panel-i18n panel-glyphsets panel-preview-image panel-preview-build panel-shots panel-preview-check flash status kill-port ota ip logs webui webui-test card i18n-check ha-files i18n-export i18n-import mock-ui mock-webui mock-ui-check ha-dashboard-check card-preview card-shots card-preview-check migrate-build migrate migrate-check migrate-clean migrate-test transfer transfer-test clean
+.PHONY: carrier-check carrier-fab validate build validate-s3 build-s3 flash-s3 ota-s3 s3-ota-guard logs-s3 firmware-test panel-i18n panel-glyphsets panel-preview-image panel-preview-build panel-shots panel-preview-check flash status kill-port ota ip logs webui webui-test card i18n-check ha-files i18n-export i18n-import mock-ui mock-webui mock-ui-check ha-dashboard-check card-preview card-shots card-preview-check migrate-build migrate migrate-check migrate-clean migrate-test transfer transfer-test clean
 
 # Parses the YAML and checks component schemas, without compiling any C++.
 validate: webui
@@ -416,6 +416,15 @@ panel-glyphsets:
 
 ha-files:
 	$(I18N_NODE) tools/i18n/ha-files.mjs
+
+# The carrier PCB (hardware/carrier/, KiCad 10). carrier-check runs ERC and DRC;
+# carrier-fab checks, then writes the Gerbers, BOM and placement for the fab.
+carrier-check:
+	$(or $(KICAD_CLI),kicad-cli) sch erc --exit-code-violations -o /tmp/carrier-erc.rpt hardware/carrier/carrier.kicad_sch
+	$(or $(KICAD_CLI),kicad-cli) pcb drc --schematic-parity --exit-code-violations -o /tmp/carrier-drc.rpt hardware/carrier/carrier.kicad_pcb
+
+carrier-fab:
+	python3 hardware/carrier/gen/fab.py
 
 i18n-export:
 	$(I18N_NODE) tools/i18n/export.mjs --out .i18n/translations.en.md
