@@ -197,7 +197,9 @@
     },
     "leg": {
       "pulse": "{speed} pulse",
-      "forced": "Forced to {speed}"
+      "forced": "Forced to {speed}",
+      "sun": "Sunrise, sunset",
+      "night": "Night"
     },
     "plan": {
       "not_computed": "plan not computed"
@@ -313,6 +315,16 @@
       },
       "b2s": {
         "label": "Filtration block 2"
+      },
+      "sunrise": {
+        "label": "Sunrise"
+      },
+      "noon": {
+        "label": "Solar noon",
+        "sub": "Halfway between sunrise and sunset"
+      },
+      "sunset": {
+        "label": "Sunset"
       },
       "planned": {
         "label": "Plan's speed now"

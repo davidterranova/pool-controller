@@ -69,7 +69,8 @@ export function base(now = new Date()) {
     nextBoostStart: hm(nextBoost), nextBoostEnd: hm(new Date(+nextBoost + 5 * 60000)),
     apply: "unknown", recompute: "unknown", updateTemps: "unknown", checkUpdate: "unknown", cancelUpdate: "unknown",
     restart: "unknown",
-    sun: { s: "above_horizon", a: { next_rising: today(7, 41, now).toISOString(), next_setting: today(17, 9, now).toISOString() } },
+    // the controller's Sunrise Today / Sunset Today: the timeline's and the 24 h graph's sun marks
+    sunrise: "07:41", sunset: "17:09",
     clock: { s: stamp(now), seen: 0.1, ago: 0.1 },
     fwVersion: "v1.8.0",
     esphomeVersion: "2026.11.0b6 (config hash 0x528082c4, built 2026-11-18 17:05:00 +0000)",
@@ -105,7 +106,9 @@ export function base(now = new Date()) {
 const at = (min) => stamp(new Date(Date.now() + min * 60000));
 
 export const SCENARIOS = [
-  { id: "normal", name: "Journée normale", note: "Auto, le plan tourne, le contrôleur parle" },
+  { id: "normal", name: "Journée normale", note: "Auto, le plan tourne, le contrôleur parle",
+    // on the pump tab: the timeline's sunrise, solar noon and sunset, their times above it, the night shaded on both sides
+    expect: { ".tl .sun": 3, "#tlSun span": 3, ".tl .night": 2 } },
   { id: "normal-settings", name: "Réglages", note: "L'onglet « Réglages » d'une journée normale", tab: "settings" },
   { id: "settings-pending", name: "Réglage en attente", note: "Paramètres de filtration modifiés : le bandeau « En attente » et son « Appliquer », seul moyen d'appliquer", tab: "settings",
     states: { pending: "on" } },
@@ -119,7 +122,9 @@ export const SCENARIOS = [
     states: { water: { s: 2.1, a: { unit_of_measurement: "°C" } }, waterMin: "1.8", waterMax: "2.6", outdoor: "-4.0", outdoorMin: "-6.2", outdoorMax: "1.4",
       outdoorHistory: "--", commanded: "Low" } },
   { id: "not-computed", name: "Plan non calculé", note: "Pas de température ni de lever du soleil au matin",
-    states: { notComputed: "on", b1s: "--", b1e: "--", b2s: "--", b2e: "--", nextAt: "--", hoursPlanned: "unknown", commanded: "Off", planned: "Off" } },
+    states: { notComputed: "on", b1s: "--", b1e: "--", b2s: "--", b2e: "--", nextAt: "--", hoursPlanned: "unknown", commanded: "Off", planned: "Off",
+      sunrise: "--:--", sunset: "--:--" }, // no plan, no sun: no marks
+    expect: { ".tl .sun": 0, "#tlSun span": 0, ".tl .night": 0 } },
   { id: "quiet", name: "Contrôleur muet", note: "Plus aucun message depuis 6 min : lumière ambre", quiet: 6 },
   { id: "offline-short", name: "Hors ligne 5 min", note: "Un redémarrage, une OTA : ambre", offline: 5,
     states: { online: { s: "off", ago: 5 } } },

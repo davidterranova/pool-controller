@@ -269,6 +269,8 @@ N = {
     "b1e": "Schedule Block 1 End",
     "b2s": "Schedule Block 2 Start",
     "b2e": "Schedule Block 2 End",
+    "sunrise": "Sunrise Today",
+    "sunset": "Sunset Today",
     "next_change": "Next Speed Change",
     "next_speed": "Next Planned Speed",
     "next_boost_start": "Next Boost Start",
@@ -1196,6 +1198,10 @@ class PoolSim:
         self.last_recompute = now
         self.plan_temp, self.plan_temp_source = round(temp, 1), source
 
+    def plan_is_today(self, now: float) -> bool:
+        """Sunrise Today / Sunset Today: the clock is set and today's plan is computed."""
+        return self.wifi.clock_ok and self.computed_day == datetime.fromtimestamp(now).date()
+
     def plan_at(self, t: int) -> str:
         b1s, b1e, b2s, b2e = self.blocks
         if b1s <= t < b1e:
@@ -1495,6 +1501,9 @@ class PoolSim:
             N["pad_history"]: ", ".join(f"{d.isoformat()}: {lo:.1f}/{hi:.1f} °C" for d, lo, hi in self.pad_history
                                         if lo is not None and hi is not None) or "--",
             N["b1s"]: _hhmm(b1s), N["b1e"]: _hhmm(b1e), N["b2s"]: _hhmm(b2s), N["b2e"]: _hhmm(b2e),
+            # as the firmware: "--:--" unless the clock is set and the plan is today's (block 1 starts at sunrise)
+            N["sunrise"]: _hhmm(b1s) if self.plan_is_today(now) else "--:--",
+            N["sunset"]: _hhmm(self.sunset) if self.plan_is_today(now) else "--:--",
             N["next_change"]: _hhmm(nxt),
             N["next_speed"]: nxt_speed if nxt else "--",
             N["next_boost_start"]: _hhmm(nbs),

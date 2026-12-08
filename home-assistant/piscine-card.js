@@ -173,7 +173,7 @@ const DICTS = { en, fr, es };
  */
 let T = makeT(DICTS, "en"), F = makeFmt("en");
 
-const VERSION = "1.24.0";
+const VERSION = "1.25.0";
 
 const DEFAULT_ENTITIES = {
   override: "select.pool_controller_manual_override",
@@ -203,7 +203,6 @@ const DEFAULT_ENTITIES = {
   boostInterval: "number.piscine_pool_controller_boost_pulse_interval",
   boostDuration: "number.piscine_pool_controller_boost_pulse_duration",
   highEvery: "number.piscine_pool_controller_high_boost_frequency",
-  sun: "sun.sun",
   timeout: "number.piscine_pool_controller_manual_override_timeout",
   freezeAt: "number.piscine_pool_controller_freeze_protection_temperature",
   endsAt: "sensor.piscine_pool_controller_manual_override_ends_at",
@@ -236,6 +235,10 @@ const DEFAULT_ENTITIES = {
   padMin: "sensor.pool_controller_equipment_pad_min_today",
   padMax: "sensor.pool_controller_equipment_pad_max_today",
   padHistory: "sensor.pool_controller_daily_equipment_pad_history",
+  // Today's sunrise and sunset, the ones the plan was computed from (1.25.0): the timeline's and the 24 h graph's sun
+  // marks, and Plan du jour's rows. "--:--" while the controller has no clock or no plan for today: no marks.
+  sunrise: "sensor.pool_controller_sunrise_today",
+  sunset: "sensor.pool_controller_sunset_today",
   // Each probe's calibration (1.18.0), °C added to its readings: a slider under its probe in « Réglages contrôleur » › Sondes
   poolOffset: "number.pool_controller_pool_probe_offset",
   padOffset: "number.pool_controller_pad_probe_offset",
@@ -326,7 +329,8 @@ const PROBE_GLITCH_C = 12; // a day the probe spans more than this had a bad rea
 const OUT_SANE = [-40, 60]; // firmware: an outdoor reading outside this is a bad one (Outdoor Min/Max Today); a day beyond it is dropped
 /** The controller's light (`controller_health`): minutes before amber, before red; seconds between two heartbeats. */
 const HEALTH = { warn: 3, alert: 15, beat: 4 };
-/** Never keys: the sun and the two scripts are Home Assistant's, not the controller's. */
+/** Never keys: the two scripts are Home Assistant's, not the controller's; `sun` (sun.sun), which dashboards older than
+ * 1.25.0 still map, is no longer read. */
 const NOT_CONTROLLER = new Set(["sun", "sForce", "sAuto"]);
 /**
  * The controller's two id prefixes: a device first named « Piscine Pool Controller » (piscine_pool_controller_…) and a
@@ -366,6 +370,15 @@ const SETTINGS = [
  * Panel, tab « Réglages »: Plan du jour, the device page's rows (webui/app.js) in its words: card.row.<key>.label, and
  * for a button .button and .ok (its toast). A row whose entity is missing is hidden. `val`/`sub` take the card.
  */
+/** Today's sunrise, solar noon and sunset in minutes of the day, from Sunrise Today / Sunset Today; null without both. */
+const planSun = (c) => {
+  const rise = hhmm(c._s("sunrise")), set = hhmm(c._s("sunset"));
+  return rise !== null && set !== null && set > rise ? { rise, noon: Math.round((rise + set) / 2), set } : null;
+};
+/** Minutes of the day -> a time in the card's format. */
+const minTxt = (m) => { const d = new Date(); d.setHours(0, Math.round(m), 0, 0); return fmtT(d); };
+/** The sun marks' names: their rows' labels. */
+const SUN_LABEL = { rise: "card.row.sunrise.label", noon: "card.row.noon.label", set: "card.row.sunset.label" };
 const span = (c, a, b) => (hhmm(c._s(a)) !== null && c._s(a) !== c._s(b) ? `${clock(c._s(a))} → ${clock(c._s(b))}` : "—"); // start == end: none
 const degC = (k) => (c) => `${fmt1(c._n(k))} °C`;
 const PLAN_ROWS = [
@@ -374,6 +387,11 @@ const PLAN_ROWS = [
     sub: (c) => (c._n("hoursPlanned") > 0 ? c._t("card.row.hoursToday.pct", { pct: Math.round((c._n("hoursToday") / c._n("hoursPlanned")) * 100) }) : "") },
   { key: "b1s", icon: "clock-start", val: (c) => span(c, "b1s", "b1e") },
   { key: "b2s", icon: "clock-end", val: (c) => span(c, "b2s", "b2e") },
+  // `need`: shown while that entity exists (noon has none of its own: the midpoint of sunrise and sunset)
+  { key: "sunrise", icon: "weather-sunset-up", val: (c) => (planSun(c) ? minTxt(planSun(c).rise) : "—") },
+  { key: "noon", need: "sunset", icon: "white-balance-sunny", val: (c) => (planSun(c) ? minTxt(planSun(c).noon) : "—"),
+    sub: (c) => c._t("card.row.noon.sub") },
+  { key: "sunset", icon: "weather-sunset-down", val: (c) => (planSun(c) ? minTxt(planSun(c).set) : "—") },
   { key: "planned", icon: "pump", val: (c) => speedTxt(c._planned()) },
   { key: "commanded", icon: "pump", val: (c) => speedTxt(c._commanded()),
     sub: (c) => (c._inOvr() ? c._t("card.row.commanded.forced", { speed: speedTxt(c._override()) }) : c._t("card.row.commanded.follows")) },
@@ -417,6 +435,10 @@ const ICONS = {
   chevron: "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z",
   timer: "M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M11,14H13V8H11M15,1H9V3H15V1Z",
 };
+// the timeline's and the 24 h graph's sun marks (@mdi/js 7.4.47: weather-sunset-up, white-balance-sunny, weather-sunset-down)
+ICONS.rise = "M3,12H7A5,5 0 0,1 12,7A5,5 0 0,1 17,12H21A1,1 0 0,1 22,13A1,1 0 0,1 21,14H3A1,1 0 0,1 2,13A1,1 0 0,1 3,12M15,12A3,3 0 0,0 12,9A3,3 0 0,0 9,12H15M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.16 6.36,7.78 5.94,8.5C5.5,9.24 5.25,10 5.11,10.79L3.34,7M20.65,7L18.88,10.79C18.74,10 18.47,9.23 18.05,8.5C17.63,7.78 17.1,7.15 16.5,6.64L20.65,7M12.71,16.3L15.82,19.41C16.21,19.8 16.21,20.43 15.82,20.82C15.43,21.21 14.8,21.21 14.41,20.82L12,18.41L9.59,20.82C9.2,21.21 8.57,21.21 8.18,20.82C7.79,20.43 7.79,19.8 8.18,19.41L11.29,16.3C11.5,16.1 11.74,16 12,16C12.26,16 12.5,16.1 12.71,16.3Z";
+ICONS.noon = "M3.55 19.09L4.96 20.5L6.76 18.71L5.34 17.29M12 6C8.69 6 6 8.69 6 12S8.69 18 12 18 18 15.31 18 12C18 8.68 15.31 6 12 6M20 13H23V11H20M17.24 18.71L19.04 20.5L20.45 19.09L18.66 17.29M20.45 5L19.04 3.6L17.24 5.39L18.66 6.81M13 1H11V4H13M6.76 5.39L4.96 3.6L3.55 5L5.34 6.81L6.76 5.39M1 13H4V11H1M13 20H11V23H13";
+ICONS.set = "M3,12H7A5,5 0 0,1 12,7A5,5 0 0,1 17,12H21A1,1 0 0,1 22,13A1,1 0 0,1 21,14H3A1,1 0 0,1 2,13A1,1 0 0,1 3,12M15,12A3,3 0 0,0 12,9A3,3 0 0,0 9,12H15M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.16 6.36,7.78 5.94,8.5C5.5,9.24 5.25,10 5.11,10.79L3.34,7M20.65,7L18.88,10.79C18.74,10 18.47,9.23 18.05,8.5C17.63,7.78 17.1,7.15 16.5,6.64L20.65,7M12.71,20.71L15.82,17.6C16.21,17.21 16.21,16.57 15.82,16.18C15.43,15.79 14.8,15.79 14.41,16.18L12,18.59L9.59,16.18C9.2,15.79 8.57,15.79 8.18,16.18C7.79,16.57 7.79,17.21 8.18,17.6L11.29,20.71C11.5,20.9 11.74,21 12,21C12.26,21 12.5,20.9 12.71,20.71Z";
 const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
 /** Numbers in the card's language (HA's number format): one decimal, « 25,9 » in French; no grouping, as before. */
@@ -495,6 +517,7 @@ const STYLE = `
 :host {
   --acc:#0e86c4; --acc-soft:rgba(14,134,196,.14); --on-acc:#fff;
   --amber:#c98500; --amber-soft:rgba(227,154,6,.17);
+  --night:rgba(20,24,30,.07);
   --cool:#2a72cf; --cool-soft:rgba(42,114,207,.13);
   --danger:#cc3a2f; --danger-soft:rgba(204,58,47,.12);
   --good:#2e9a4a;
@@ -512,6 +535,7 @@ const STYLE = `
 :host([dark]) {
   --acc:#3fb0ec; --acc-soft:rgba(63,176,236,.18); --on-acc:#06202e;
   --amber:#f0b03a; --amber-soft:rgba(240,176,58,.17);
+  --night:rgba(0,0,0,.28);
   --cool:#5f9dee; --cool-soft:rgba(95,157,238,.17);
   --danger:#ff6b60; --danger-soft:rgba(255,107,96,.15);
   --good:#4cc26a;
@@ -652,7 +676,20 @@ ha-card.tile.vertical { flex-direction:column; justify-content:center; text-alig
 .tl-leg i.Off, .tl-leg i.Low, .tl-leg i.Medium, .tl-leg i.High { border:1px dashed var(--danger); }
 .tl .now { position:absolute; top:0; bottom:0; width:2px; background:var(--fg); transform:translateX(-1px); }
 .tl .now::after { content:""; position:absolute; top:-1px; left:-3px; width:8px; height:8px; border-radius:50%; background:var(--fg); }
-.tl .sun { position:absolute; top:0; bottom:0; width:0; border-left:1px dotted var(--muted); opacity:.6; }
+/* the sun (Sunrise Today / Sunset Today): the night shaded on either side, sunrise and sunset solid, solar noon dashed,
+   their times on a row above the bar, each centred on its line and kept inside it near either end */
+.tl .night { position:absolute; top:0; bottom:0; background:var(--night); }
+.tl .sun { position:absolute; top:0; bottom:0; width:0; border-left:1.5px solid var(--amber); opacity:.8; transform:translateX(-.75px); }
+.tl .sun.noon { border-left-style:dashed; opacity:.65; }
+.tl-sun { position:relative; height:16px; font-size:11px; font-weight:500; color:var(--amber); }
+.tl-sun span { position:absolute; bottom:0; transform:translateX(-50%); display:inline-flex; align-items:center; gap:2px; white-space:nowrap; line-height:1; font-variant-numeric:tabular-nums; }
+.tl-sun span.l { transform:translateX(-7px); }
+.tl-sun span.r { transform:translateX(calc(-100% + 7px)); }
+.tl-sun svg { width:14px; height:14px; fill:currentColor; }
+.tl-leg .leg-sun { display:contents; }
+.tl-leg i.night, .tl-leg i.k-night { background:var(--night); box-shadow:inset 0 0 0 1px var(--line); }
+.tl-leg i.sunl, .tl-leg i.noonl { width:0; border-radius:0; border-left:1.5px solid var(--amber); margin:0 5px 0 3px; }
+.tl-leg i.noonl { border-left-style:dashed; }
 .tl-scale { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); padding:0 1px; }
 .tl-leg .leg-ovr { display:contents; }
 .tl-leg { display:flex; gap:4px 12px; flex-wrap:wrap; font-size:11px; color:var(--muted); }
@@ -729,6 +766,12 @@ ha-card.tile.vertical { flex-direction:column; justify-content:center; text-alig
 .chart text { font-size:10px; font-family:inherit; fill:var(--muted); }
 .chart text.vl { font-weight:500; fill:var(--fg); }
 .chart .band { fill:var(--acc); opacity:.09; }
+/* 24 h: the sun, as on the timeline: night shaded, sunrise / sunset solid, solar noon dashed, their times on a row on top */
+.chart .night { fill:var(--night); }
+.chart .sunl { stroke:var(--amber); stroke-width:1.5; opacity:.75; }
+.chart .sunl.noon { stroke-dasharray:4 3; opacity:.6; }
+.chart text.sunt { fill:var(--amber); font-weight:500; font-variant-numeric:tabular-nums; }
+.chart svg.sunic { fill:var(--amber); overflow:visible; }
 .chart .pool { stroke:var(--acc); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
 .chart .pipe { stroke:var(--muted); stroke-width:1.5; stroke-dasharray:3 3; stroke-linecap:round; opacity:.85; }
 .chart .xh { stroke:var(--fg); stroke-width:1; opacity:.45; }
@@ -1083,9 +1126,10 @@ const panelHtml = (t) => `
   </div>
   <div class="plan">
     <div class="plan-h"><p class="lbl">${t("card.sec.plan")}</p><span class="num" id="planSum"></span></div>
+    <div class="tl-sun num" id="tlSun" aria-hidden="true"></div>
     <div class="tl" id="tl"></div>
     <div class="tl-scale num"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
-    <div class="tl-leg"><span><i style="background:var(--acc-soft)"></i>${t("common.speed.Low")}</span><span><i style="background:var(--acc);opacity:.45"></i>${t("card.leg.pulse", { speed: t("common.speed.Medium") })}</span><span><i style="background:var(--acc);opacity:.8"></i>${t("common.speed.High")}</span><span id="legOvr" class="leg-ovr"></span></div>
+    <div class="tl-leg"><span><i style="background:var(--acc-soft)"></i>${t("common.speed.Low")}</span><span><i style="background:var(--acc);opacity:.45"></i>${t("card.leg.pulse", { speed: t("common.speed.Medium") })}</span><span><i style="background:var(--acc);opacity:.8"></i>${t("common.speed.High")}</span><span id="legSun" class="leg-sun" hidden><span><i class="sunl"></i>${t("card.leg.sun")}</span><span><i class="noonl"></i>${t("card.row.noon.label")}</span><span><i class="night"></i>${t("card.leg.night")}</span></span><span id="legOvr" class="leg-ovr"></span></div>
   </div>
   <div class="pilot">
   <div class="ctl">
@@ -2116,7 +2160,7 @@ class PiscineCard extends HTMLElement {
     const now = Date.now();
     const key = [range, this._tHover, W, H, this._tVer, Math.floor(now / M_MS),
       ...["water", "waterMin", "waterMax", "history", "hoursToday", "freezeAt", "outdoorMin", "outdoorMax", "outdoorHistory",
-        "pad", "padMin", "padMax", "padHistory"].map((k) => this._s(k))].join("|");
+        "pad", "padMin", "padMax", "padHistory", "sunrise", "sunset"].map((k) => this._s(k))].join("|");
     if (key === this._tDrawn) return;
     this._tDrawn = key;
 
@@ -2131,7 +2175,8 @@ class PiscineCard extends HTMLElement {
     if (T_STATS.has(range) && !this._stats) return showEmpty(t("card.temp.loading_stats"), nowTxt);
     empty.hidden = true;
 
-    const L = 8, R = W - 34, TOP = 10, BOT = H - 20;
+    const sun = range === "24h" ? planSun(this) : null; // 24 h: the sun's times take a row above the curve
+    const L = 8, R = W - 34, TOP = sun ? 26 : 10, BOT = H - 20;
     const fz = this._freezeC();
     /**
      * y scale over `vals`, padded to the half degree. The freeze-protection threshold joins it when the water comes
@@ -2170,6 +2215,23 @@ class PiscineCard extends HTMLElement {
       const pvals = this._outSeries(now, this._pHist).filter((p) => Number.isFinite(p.v)).map((p) => p.v); // the equipment pad: a line of text, not drawn
       const sc = yScale(vals, TOP, BOT, ovals);
       g += sc.grid;
+      if (sun) {
+        // The window runs from now − 24 h: yesterday's sun (today's times, a minute or two off) and today's. The night
+        // between them shaded, then the three lines, and their times on the row at the top, kept inside the plot.
+        const at = (day, m) => day + m * M_MS, yday = mid - 24 * H_MS, x0 = x(from), x1 = x(now);
+        for (const [a, b] of [[yday - 24 * H_MS + sun.set * M_MS, at(yday, sun.rise)], [at(yday, sun.set), at(mid, sun.rise)], [at(mid, sun.set), at(mid + 24 * H_MS, sun.rise)]]) {
+          const xa = Math.max(x(a), x0), xb = Math.min(x(b), x1);
+          if (xb > xa) g += `<rect class="night" x="${xa}" y="${TOP - 4}" width="${xb - xa}" height="${BOT - TOP + 4}"/>`;
+        }
+        for (const day of [yday, mid]) for (const [k, m] of [["rise", sun.rise], ["noon", sun.noon], ["set", sun.set]]) {
+          const tt = at(day, m);
+          if (tt < from || tt > now) continue;
+          const xx = x(tt), lbl = minTxt(m), wl = 13 + lbl.length * 6, lx = Math.min(Math.max(xx - wl / 2, L), R - wl);
+          g += `<line class="sunl${k === "noon" ? " noon" : ""}" x1="${xx}" x2="${xx}" y1="${TOP - 4}" y2="${BOT}"/>`
+            + `<svg class="sunic" x="${lx}" y="4" width="12" height="12" viewBox="0 0 24 24"><path d="${ICONS[k]}"/></svg>`
+            + `<text class="sunt" x="${lx + 14}" y="14">${lbl}</text>`;
+        }
+      }
       let s0 = null; // filtration periods behind the curve
       pts.forEach((p, i) => {
         if (p.on && s0 === null) s0 = p.t;
@@ -2236,7 +2298,9 @@ class PiscineCard extends HTMLElement {
       sum.innerHTML = s;
       leg.innerHTML = `<span><i class="k-pool"></i>${t("card.temp.leg_pool", { min: POOL_AFTER_MIN })}</span><span><i class="k-pipe"></i>${t("card.temp.leg_pipe")}</span>`
         + (oRange ? `<span><i class="k-out"></i>${t("card.temp.leg_out")}</span>` : "")
-        + `<span><i class="k-band"></i>${t("card.sec.filtration")}</span>${sc.legend}`;
+        + `<span><i class="k-band"></i>${t("card.sec.filtration")}</span>`
+        + (sun ? `<span><i class="sunl"></i>${t("card.leg.sun")}</span><span><i class="noonl"></i>${t("card.row.noon.label")}</span><span><i class="k-night"></i>${t("card.leg.night")}</span>` : "")
+        + sc.legend;
       box.setAttribute("aria-label", t("card.temp.aria24", { lo: fmt1(Math.min(...vals)), hi: fmt1(Math.max(...vals)) })
         + (oRange ? `. ${t("card.temp.aria_out24", oRange)}` : ""));
     } else {
@@ -3102,11 +3166,11 @@ class PiscineCard extends HTMLElement {
   _renderSetPane() {
     const now = Date.now();
     for (const r of this._paneRows) {
-      const e = this._st(r.def.key);
+      const e = this._st(r.def.need || r.def.key);
       // an offset only while its probe reads: a role with no probe has none to calibrate
       r.row.hidden = !e || (r.def.offset && !Number.isFinite(this._n(r.def.offset)));
       if (r.row.hidden) continue;
-      const ic = (e && e.attributes.icon) || r.def.icon;
+      const ic = (!r.def.need && e && e.attributes.icon) || r.def.icon;
       if (r.icon !== ic) { r.row.querySelector(".ic").innerHTML = this._icon(ic); r.icon = ic; }
       if (r.def.offset) {
         this._sliderState(r, e, now);
@@ -3411,9 +3475,10 @@ class PiscineCard extends HTMLElement {
     const tl = this._$("tl"); tl.innerHTML = "";
     const pct = (m) => `${(m / 1440) * 100}%`;
     const now = new Date(), nowM = minOfDay(now);
-    for (const k of ["next_rising", "next_setting"]) {
-      const d = new Date(this._attr("sun", k) || NaN);
-      if (!isNaN(d)) { const e = document.createElement("i"); e.className = "sun"; e.style.left = pct(minOfDay(d)); tl.appendChild(e); }
+    // The night first, under the blocks; the sun's lines go over them, below.
+    const sun = planSun(this), SUN = sun ? [["rise", sun.rise], ["noon", sun.noon], ["set", sun.set]] : [];
+    if (sun) for (const [a, b] of [[0, sun.rise], [sun.set, 1440]]) {
+      const e = document.createElement("i"); e.className = "night"; e.style.left = pct(a); e.style.width = pct(b - a); tl.appendChild(e);
     }
     const blocks = [[hhmm(this._s("b1s")), hhmm(this._s("b1e"))], [hhmm(this._s("b2s")), hhmm(this._s("b2e"))]].filter(([s, e]) => s !== null && e !== null && e > s);
     const interval = this._n("boostInterval", 30), dur = this._n("boostDuration", 5), every = Math.max(1, Math.round(this._n("highEvery", 3)));
@@ -3429,6 +3494,13 @@ class PiscineCard extends HTMLElement {
       }
       tl.appendChild(b);
     }
+    for (const [k, m] of SUN) { const e = document.createElement("i"); e.className = k === "noon" ? "sun noon" : "sun"; e.style.left = pct(m); tl.appendChild(e); }
+    const sunRow = SUN.map(([k, m]) => {
+      const x = (m / 1440) * 100;
+      return `<span class="${x < 6 ? "l" : x > 94 ? "r" : ""}" style="left:${x}%" title="${esc(this._t(SUN_LABEL[k]))} ${minTxt(m)}">${svg(k)}${minTxt(m)}</span>`;
+    }).join("");
+    if (this._sunRow !== sunRow) { this._sunRow = sunRow; this._$("tlSun").innerHTML = sunRow; }
+    this._$("tlSun").hidden = this._$("legSun").hidden = !sun;
     const seen = new Set();
     const mid = new Date(now); mid.setHours(0, 0, 0, 0);
     // Past: every override that ran today and has ended (or was replaced by another speed), what really happened.

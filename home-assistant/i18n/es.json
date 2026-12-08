@@ -197,7 +197,9 @@
     },
     "leg": {
       "pulse": "Pulso en {speed}",
-      "forced": "Forzada a {speed}"
+      "forced": "Forzada a {speed}",
+      "sun": "Salida, puesta del sol",
+      "night": "Noche"
     },
     "plan": {
       "not_computed": "plan no calculado"
@@ -313,6 +315,16 @@
       },
       "b2s": {
         "label": "Bloque 2"
+      },
+      "sunrise": {
+        "label": "Salida del sol"
+      },
+      "noon": {
+        "label": "Mediodía solar",
+        "sub": "A medio camino entre la salida y la puesta del sol"
+      },
+      "sunset": {
+        "label": "Puesta del sol"
       },
       "planned": {
         "label": "Velocidad actual del plan"
