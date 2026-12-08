@@ -44,6 +44,8 @@ export const E = {
   b1e: "text_sensor/Schedule Block 1 End",
   b2s: "text_sensor/Schedule Block 2 Start",
   b2e: "text_sensor/Schedule Block 2 End",
+  sunrise: "text_sensor/Sunrise Today",
+  sunset: "text_sensor/Sunset Today",
   nextAt: "text_sensor/Next Speed Change",
   nextTo: "text_sensor/Next Planned Speed",
   nextBoostStart: "text_sensor/Next Boost Start",

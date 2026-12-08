@@ -166,7 +166,7 @@ card.setConfig({
     // the long-fill alarm's banner, with « Acquitter » (fill-meter.yaml): this page's own, fed by the controller
     fillEnabled: E.fillEnabled, fillAlarmAfter: E.fillAlarmAfter, fillRunning: E.fillRunning, fillTooLong: E.fillTooLong,
     fillAck: E.fillAck, fillAcked: E.fillAcked,
-    sun: "sun.sun", // not on the device: the timeline just has no sunrise/sunset marks
+    sunrise: E.sunrise, sunset: E.sunset, // the timeline's sun marks, from the controller itself: no Home Assistant needed
   },
 });
 $("cardHost").appendChild(card);
@@ -338,6 +338,18 @@ const sect = (host, key) => {
     sub: () => (n(E.hoursPlanned) > 0 ? t("card.row.hoursToday.pct", { pct: Math.round((n(E.hoursToday) / n(E.hoursPlanned)) * 100) }) : "") });
   valueRow(host, { id: E.b1s, label: "card.row.b1s.label", iconName: "clock-start", value: range(E.b1s, E.b1e) });
   valueRow(host, { id: E.b2s, label: "card.row.b2s.label", iconName: "clock-end", value: range(E.b2s, E.b2e) });
+  // Today's sunrise, solar noon (their midpoint, as the controller computes it) and sunset; "—" without a clock or a plan
+  const sunMin = (id) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s(id) || "")); return m ? +m[1] * 60 + +m[2] : null; };
+  const noon = () => {
+    const a = sunMin(E.sunrise), b = sunMin(E.sunset);
+    if (a === null || b === null || b <= a) return "—";
+    const m = Math.round((a + b) / 2);
+    return hhmm(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+  };
+  const sunAt = (id) => () => (sunMin(id) !== null ? hhmm(s(id)) : "—");
+  valueRow(host, { id: E.sunrise, label: "card.row.sunrise.label", iconName: "weather-sunset-up", value: sunAt(E.sunrise) });
+  valueRow(host, { id: E.sunset, label: "card.row.noon.label", sub: "card.row.noon.sub", iconName: "white-balance-sunny", value: noon });
+  valueRow(host, { id: E.sunset, label: "card.row.sunset.label", iconName: "weather-sunset-down", value: sunAt(E.sunset) });
   valueRow(host, { id: E.planned, label: "card.row.planned.label", value: () => speed(s(E.planned)) });
   valueRow(host, { id: E.commanded, label: "card.row.commanded.label", value: () => speed(s(E.commanded)),
     sub: () => (s(E.override) && s(E.override) !== "Auto" ? t("card.row.commanded.forced", { speed: speed(s(E.override)) }) : t("card.row.commanded.follows")) });

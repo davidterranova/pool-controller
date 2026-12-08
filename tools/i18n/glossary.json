@@ -15,7 +15,10 @@
     { "en": "controller", "fr": "contrôleur", "es": "controlador", "note": "the ESP32 running the pump" },
     { "en": "equipment pad", "fr": "local technique", "es": "cuarto técnico", "note": "where the pump and filter are" },
     { "en": "offset", "fr": "décalage", "es": "compensación", "note": "°C added to a probe's reading, to calibrate it" },
-    { "en": "calibration", "fr": "étalonnage", "es": "calibración", "note": "setting each probe's offset against a reference thermometer" }
+    { "en": "calibration", "fr": "étalonnage", "es": "calibración", "note": "setting each probe's offset against a reference thermometer" },
+    { "en": "Sunrise", "fr": "Lever du soleil", "es": "Salida del sol", "note": "today's, from the pool's position: block 1 starts with it" },
+    { "en": "Sunset", "fr": "Coucher du soleil", "es": "Puesta del sol", "note": "today's, from the pool's position" },
+    { "en": "Solar noon", "fr": "Midi solaire", "es": "Mediodía solar", "note": "halfway between sunrise and sunset, as the controller computes it" }
   ],
   "keep_about": "Names a translation keeps as they are, when its English has them: the controller's entity names (Home Assistant shows them in English) and product names. make i18n-check and make i18n-import hold every text to it.",
   "keep": ["Manual Override Timeout", "Manual Override", "Setup State", "Fill Meter", "Fill Alarm After", "Fill Running Too Long", "Fill Running", "Fill Alarm Acknowledged", "Acknowledge Fill Alarm", "Home Assistant", "ESPHome", "Pool Controller"]
