@@ -571,6 +571,34 @@ text_sensor:
     lambda: |-
       if (id(sched_block2_end) == 0) return std::string("--:--");
       return ESPTime::from_epoch_local(id(sched_block2_end)).strftime("%H:%M");
+  # Today's sunrise and sunset, the ones today's plan was computed from, for
+  # the day plan's timeline and the temperature graph (solar noon is their
+  # midpoint, as Part 1 of evaluate_speed computes it). Block 1 starts at
+  # sunrise, so sched_block1_start is today's sunrise (Part 1). Stricter
+  # than the blocks above: "--:--" unless the clock is set and the plan is
+  # today's, so a reboot with no clock never shows yesterday's sun.
+  - platform: template
+    name: "Sunrise Today"
+    web_server: {sorting_group_id: grp_plan, sorting_weight: 62}
+    id: sunrise_today_display
+    icon: mdi:weather-sunset-up
+    update_interval: 60s
+    lambda: |-
+      auto now = id(local_time).now();
+      if (!now.is_valid() || id(sched_computed_day) != now.day_of_year || id(sched_block1_start) == 0)
+        return std::string("--:--");
+      return ESPTime::from_epoch_local(id(sched_block1_start)).strftime("%H:%M");
+  - platform: template
+    name: "Sunset Today"
+    web_server: {sorting_group_id: grp_plan, sorting_weight: 64}
+    id: sunset_today_display
+    icon: mdi:weather-sunset-down
+    update_interval: 60s
+    lambda: |-
+      auto now = id(local_time).now();
+      if (!now.is_valid() || id(sched_computed_day) != now.day_of_year || id(sched_sunset) == 0)
+        return std::string("--:--");
+      return ESPTime::from_epoch_local(id(sched_sunset)).strftime("%H:%M");
   # Look-ahead for the dashboard: when the next boost pulse (Medium, or
   # High every boost_high_every_n-th) starts/ends, computed fresh every
   # evaluate_speed tick (see Part 2b there). "--:--" once no more boosts
@@ -1432,7 +1460,8 @@ globals:
   # same restore_value: true reasoning) purely so Part 3's hot-night
   # keep-alive can tell overnight apart from daytime without re-querying the
   # sun component every tick. sched_block1_start doubles as today's sunrise
-  # for that same check (see Part 1). 0 means "not computed yet" -- gates
+  # for that same check (see Part 1). Both also feed Sunrise Today / Sunset
+  # Today (text_sensor: above). 0 means "not computed yet" -- gates
   # the keep-alive off until the first successful recompute.
   - id: sched_sunset
     type: time_t
