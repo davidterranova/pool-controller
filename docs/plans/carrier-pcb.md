@@ -30,6 +30,18 @@ A small carrier board holds the DevKitC and gives every peripheral its own prote
 - **Every pin the bench has verified keeps its job**, but for 8 and 18 above.
 - **External connectors are IP67** (M8/M12, BNC for pH/ORP probes), not IP63: they cost about the same, and the box sits in humid air near water. On a mains connector, the side that stays live when unplugged has sockets, never pins.
 
+**2026-12-08: the first design (P1 and P2 draft, asked by the owner)**
+- **KiCad 10**, the current release, rather than 9. A small generator (`hardware/carrier/gen/`) writes the schematic and the placement from one list of parts and nets (`design.py`); `route.py` routes with Freerouting. Once the board is ordered, the KiCad files become the sources and are edited in KiCad.
+- **A solder jumper (JP1) puts the flow switch on GPIO 38 or 48.** The board no longer waits on which of the two drives the clone's RGB LED: bridge the other side once P0 knows.
+- **Protection against wiring mistakes** (the owner: « ensure we don't fry the board in case it is misplugged »). A reversed ribbon swaps both supply wires at once, so no diode can stop it: keying does.
+  - The display and relay ribbons (J2–J4) plug into **latching JST-XH headers**, not bare pins. Each cable gets an XH housing at the board end and keeps its Dupont plug at the relay board.
+  - The 3V3 that leaves the box goes through **resettable fuses**: F2 (0.2 A) for the probes and the flow switch, F3 (0.5 A) for the I²C ports. A shorted cable can't take the ESP32 down.
+  - The inputs' series resistor is **4.7 kΩ** (was 330 Ω): 24 V wired onto an input pushes about 4 mA into the SRV05-4's clamp diodes, which they carry indefinitely.
+  - The display's SD_CS is held high through 10 kΩ (R22), not tied to 3V3.
+  - Not covered: 12/24 V on J1 (D1 clamps until F1 trips and may fail short), and on the 1-Wire data line (1-Wire needs a low series resistance).
+- **Placement:** seven field plugs at 3.81 mm and the 5.08 mm power plug don't fit along 100 mm, so J1 (5 V) and J10 (meter) sit on the left edge, below the DevKitC's USB. Two mounting holes move above the field plugs, which fill the bottom corners.
+- **A green power LED** (D2) on the 5 V rail.
+
 ## Open questions
 
 - **The loads' voltages**: fill valve, light, dosing pumps, electrolyser (230 V AC, 24 V AC, 12/24 V DC). They choose the relay boards' rating and the wall connectors (P5), not the PCB.
@@ -96,15 +108,15 @@ The S3 pin map of [s3-panel.md](s3-panel.md) « Hardware », extended. « Today 
 | Ref | Goes to | Connector · pins | Notes |
 |---|---|---|---|
 | J1 | 5 V supply | 2-pin pluggable 5.08 mm | feeds the DevKitC's 5V pin, the display and both relay boards |
-| J2 | Display (lid) | 1×14 male 2.54 mm, the display's order: VCC, GND, LCD_CS, LCD_RST, LCD_RS, SDI, SCK, LED, SDO, CTP_SCL, CTP_RST, CTP_SDA, CTP_INT, SD_CS | a straight 14-way ribbon; SDO not connected, SD_CS tied to 3V3 |
-| J3 | Relay board A, 8 channels | 1×10 male 2.54 mm: GND, IN1–IN8, VCC | the bench board's own order: a straight ribbon |
-| J4 | Relay board B, 4 channels | 1×6 male 2.54 mm: GND, IN1–IN4, VCC | dosing group |
+| J2 | Display (lid) | 14-pin JST-XH (latching, keyed), the display's order: VCC, GND, LCD_CS, LCD_RST, LCD_RS, SDI, SCK, LED, SDO, CTP_SCL, CTP_RST, CTP_SDA, CTP_INT, SD_CS | a straight 14-way cable; SDO not connected, SD_CS high through 10 kΩ |
+| J3 | Relay board A, 8 channels | 10-pin JST-XH: GND, IN1–IN8, VCC | the bench board's own order: a straight cable, Dupont at the relay end |
+| J4 | Relay board B, 4 channels | 6-pin JST-XH: GND, IN1–IN4, VCC | dosing group |
 | J5 | Auto button | 2-pin pluggable 3.81 mm | |
-| J6–J9 | 1-Wire probes | 3-pin pluggable 3.81 mm: 3V3, DATA, GND | one bus, one connector per probe |
+| J6–J9 | 1-Wire probes | 3-pin pluggable 3.81 mm: 3V3, DATA, GND | one bus, one connector per probe; 3V3 through F2 |
 | J10 | Water meter (reed contact) | 2-pin pluggable 3.81 mm | |
 | J11 | Level sensor | 4-pin pluggable 3.81 mm: GND, LOW, TARGET, HIGH | one 4-core cable, one M12 in the wall |
-| J12 | Flow switch | 3-pin pluggable 3.81 mm: 3V3, IN, GND | dry contact or 3.3 V sensor |
-| J13, J14 | I²C expansion | 4-pin JST-XH: 3V3, SDA, SCL, GND | pull-up footprints, not fitted by default |
+| J12 | Flow switch | 3-pin pluggable 3.81 mm: 3V3, IN, GND | dry contact or 3.3 V sensor; 3V3 through F2 |
+| J13, J14 | I²C expansion | 4-pin JST-XH: 3V3, SDA, SCL, GND | pull-up footprints, not fitted by default; 3V3 through F3 |
 | — | ESP32-S3 DevKitC | 2 × 1×22 female 2.54 mm | row spacing from P0 |
 
 Every connector's pin names and GPIOs are printed on the board.
@@ -112,7 +124,8 @@ Every connector's pin names and GPIOs are printed on the board.
 ### Circuits
 
 - **5 V input:** J1 → resettable fuse (3 A hold) → reverse-polarity P-MOSFET → SMBJ5.0A clamp and 470 µF → the 5 V rail. 3V3 comes from the DevKitC's regulator (the carrier draws under 150 mA from it).
-- **Each external input** (meter, button, level ×3, flow): 10 kΩ pull-up to 3V3, 330 Ω in series, 100 nF to GND, a channel of an SRV05-4 ESD array at the connector.
+- **Each external input** (meter, button, level ×3, flow): 10 kΩ pull-up to 3V3, 4.7 kΩ in series, 100 nF to GND, a channel of an SRV05-4 ESD array at the connector.
+- **3V3 to the field:** resettable fuses, F2 (0.2 A) for the probes and the flow switch, F3 (0.5 A) for the I²C ports.
 - **1-Wire:** 4.7 kΩ pull-up from 3V3 to DATA, 100 Ω in series, ESD; a second, unfitted pull-up footprint in parallel (about 2.2 kΩ with both) for long cables. No capacitor.
 - **Display and touch reset:** 10 kΩ to 3V3 and 1 µF to GND on LCD_RST and CTP_RST (sized in P0).
 - **Relay outputs:** GPIO straight to the board's IN pin, as on the bench.
@@ -177,7 +190,7 @@ Three floats on one rod, in a stilling tube next to the skimmer so waves don't m
 - Done when: the three open questions about the hardware are answered in Decisions, and the pin map's 38/48 row names one pin.
 
 **P1: schematic** (depends on P0's row spacing)
-- KiCad 9 project in `hardware/carrier/`: every net of the Contract, the BOM with supplier part numbers, a README (what the board is, how to order it).
+- KiCad 10 project in `hardware/carrier/`: every net of the Contract, the BOM with supplier part numbers, a README (what the board is, how to order it).
 - Done when: ERC passes; each connector's pinout matches the Contract table; the BOM lists every part with a reference.
 
 **P2: layout and fab outputs** (depends on P1)
@@ -205,8 +218,8 @@ Three floats on one rod, in a stilling tube next to the skimmer so waves don't m
 | WP | What | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|
 | P0 | Measure the DevKitC clone and the display's reset inputs | — | — | todo | — |
-| P1 | Schematic in KiCad | P0 | — | todo | — |
-| P2 | Layout and fab outputs | P1 | — | todo | — |
+| P1 | Schematic in KiCad | P0 | feat/s3-panel-carrier-p1-schematic | in progress: done on Espressif's DevKitC measurements, P0 to confirm; part numbers to pick | — |
+| P2 | Layout and fab outputs | P1 | feat/s3-panel-carrier-p1-schematic | in progress: routed, ERC/DRC clean, `make carrier-fab` | — |
 | P3 | Firmware without the display's reset pins | — | — | todo | — |
 | P4 | Order, assemble, bring up | P2, P3 | — | todo | — |
 | P5 | In the box, wiring guide (within S10) | P4 | — | todo | — |
