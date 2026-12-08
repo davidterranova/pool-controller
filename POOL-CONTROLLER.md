@@ -476,6 +476,14 @@ Re-evaluated every 30 seconds, highest priority wins:
    - **Schedule Block 1/2 Start/End** show today's computed windows
      (`--:--` if not yet computed). If Block 2 Start equals Block 1 End, the
      blocks were merged that day — not a bug.
+   - **Sunrise Today / Sunset Today** show the sunrise and sunset today's
+     plan was computed from (Block 1 starts at sunrise). Stricter than the
+     blocks: `--:--` unless the clock is set and today's plan is computed, so
+     after a restart with no clock (no SNTP) they never show yesterday's
+     sun. The pool card draws them on the day plan's timeline and on the
+     24 h temperature graph, with solar noon (their midpoint, the same one
+     the plan uses) and the night shaded, and lists the three times in
+     « Today's plan » (« Plan du jour »); with `--:--` it draws no sun marks.
    - **Next Boost Start/End** show the next upcoming boost pulse (`Medium`
      or `High`, per the escalation cadence above; `--:--` if none remain
      today — the current block is over, or boost pulses are disabled via a
@@ -698,7 +706,8 @@ reason.
      Planned Filtration Hours
    - **Text sensors**: Pump Commanded Speed (what's actually applied), Pump
      Planned Speed (what the autonomous schedule alone says right now),
-     Schedule Block 1/2 Start/End (today's computed windows), Next Boost
+     Schedule Block 1/2 Start/End (today's computed windows), Sunrise
+     Today / Sunset Today (the ones today's plan was computed from), Next Boost
      Start/End (when the next boost pulse is coming), Next Speed Change and
      Next Planned Speed (the single next upcoming transition, whichever
      kind, and what it changes to), Last Recomputed At (proof a recompute —

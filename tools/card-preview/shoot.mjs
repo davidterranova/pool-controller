@@ -1,7 +1,7 @@
 // Drives tools/card-preview/ headless, in Playwright's image (the Makefile's card-shots and card-preview-check):
 //
 //   node tools/card-preview/shoot.mjs [--only <scenario>[,<scenario>…]]   screenshots into tools/card-preview/shots/
-//   node tools/card-preview/shoot.mjs --check                            every scenario and tab, no screenshot
+//   node tools/card-preview/shoot.mjs --check                            every scenario and tab, no screenshot (and each scenario's `expect`)
 //   … --bundle                                                            the release's minified card (make card), not its source
 //   … --lang fr[,en,es]                                                   only these languages (default: all three)
 //   node tools/card-preview/shoot.mjs --text <file.json>                  what the cards show, per scenario, tab, width and
@@ -89,6 +89,11 @@ if (check || textOut) {
       for (const bad of ["undefined", "NaN", "[object Object]"]) if (text.includes(bad)) errors.push(`shows « ${bad} »`);
       const key = /\b(?:card|common)\.[a-z_]+(?:\.[\w-]+)*\b/.exec(text);
       if (key) errors.push(`shows the key « ${key[0]} »`);
+      // a scenario's `expect`, on the pump tab: how many elements each selector matches in the cards
+      if (tab === "pump") for (const [sel, n] of Object.entries(s.expect || {})) {
+        const got = await page.evaluate((q) => window.preview.cards.reduce((a, c) => a + (c.shadowRoot ? c.shadowRoot.querySelectorAll(q).length : 0), 0), sel);
+        if (got !== n) errors.push(`« ${sel} » matches ${got}, expected ${n}`);
+      }
       for (const e of errors) problems.push(`${s.id} ${tab} ${width} px ${lang}: ${e}`);
     }
     await ctx.close();

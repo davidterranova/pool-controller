@@ -198,7 +198,9 @@
     },
     "leg": {
       "pulse": "Impulsion {speed}",
-      "forced": "Forcée en {speed}"
+      "forced": "Forcée en {speed}",
+      "sun": "Lever, coucher du soleil",
+      "night": "Nuit"
     },
     "plan": {
       "not_computed": "plan non calculé"
@@ -314,6 +316,16 @@
       },
       "b2s": {
         "label": "Bloc de filtration 2"
+      },
+      "sunrise": {
+        "label": "Lever du soleil"
+      },
+      "noon": {
+        "label": "Midi solaire",
+        "sub": "À mi-chemin du lever et du coucher du soleil"
+      },
+      "sunset": {
+        "label": "Coucher du soleil"
       },
       "planned": {
         "label": "Vitesse de filtration courante"

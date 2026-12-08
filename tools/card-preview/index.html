@@ -103,7 +103,7 @@ const shot = q.has("shot");
 const view = { s: q.get("s") || "normal", w: +(q.get("w") || 390), theme: q.get("theme") || "light", tab: q.get("tab"), lang: q.get("lang") || "fr" };
 const $ = (id) => document.getElementById(id);
 let done, home = location.href;
-window.preview = { scenarios: SCENARIOS.map(({ id, name, tab }) => ({ id, name, tab: tab || "pump" })), errors: [] };
+window.preview = { scenarios: SCENARIOS.map(({ id, name, tab, expect }) => ({ id, name, tab: tab || "pump", expect })), errors: [] };
 // the shared sections' events (variant: controller), in the log and for the checks: what the page's wizard will hear
 window.preview.events = [];
 for (const what of ["change", "saved", "submit"]) document.addEventListener(`piscine-section-${what}`, (ev) => {

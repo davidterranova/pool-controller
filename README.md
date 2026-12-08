@@ -566,9 +566,10 @@ How it fits together:
   overrides.
 - **No framework.** Icons are path data from `@mdi/js` (the set HA uses),
   in [icons.js](webui/icons.js).
-- **What's missing on the device:** sunrise/sunset (the card's timeline has
-  no sun marks), and when an override started if this page didn't see it
-  happen. The card's "since" is then estimated from the override's deadline.
+- **What's missing on the device:** when an override started if this page
+  didn't see it happen. The card's "since" is then estimated from the
+  override's deadline. The timeline's sun marks come from the controller
+  itself (Sunrise Today, Sunset Today), as in Home Assistant.
 
 ### How it gets on the device
 

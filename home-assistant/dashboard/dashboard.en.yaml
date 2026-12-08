@@ -63,7 +63,8 @@ views:
               boostInterval: number.pool_controller_boost_pulse_interval
               boostDuration: number.pool_controller_boost_pulse_duration
               highEvery: number.pool_controller_high_boost_frequency
-              sun: sun.sun
+              sunrise: sensor.pool_controller_sunrise_today   # the timeline's and the 24 h graph's sun marks (1.25.0)
+              sunset: sensor.pool_controller_sunset_today
               timeout: number.pool_controller_manual_override_timeout
               freezeAt: number.pool_controller_freeze_protection_temperature
               endsAt: sensor.pool_controller_manual_override_ends_at
