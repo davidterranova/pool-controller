@@ -223,7 +223,7 @@ Three floats on one rod, in a stilling tube next to the skimmer so waves don't m
 | WP | What | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|
 | P0 | Measure the DevKitC clone and the display's reset inputs | — | — | done: 25.4 mm rows, header order, RGB LED on 48; the display's reset inputs made moot by 4.7 µF | — |
-| P1 | Schematic in KiCad | P0 | feat/s3-panel-carrier-p1-schematic | in progress: on the clone's measured row spacing and header order; part numbers to pick | — |
+| P1 | Schematic in KiCad | P0 | feat/s3-panel-carrier-p1-schematic | in progress: on the clone's measured row spacing and header order; every part has an LCSC number (2026-12-09) | — |
 | P2 | Layout and fab outputs | P1 | feat/s3-panel-carrier-p1-schematic | in progress: routed, ERC/DRC clean, `make carrier-fab` | — |
 | P3 | Firmware without the display's reset pins | — | — | todo | — |
 | P4 | Order, assemble, bring up | P2, P3 | — | todo | — |
