@@ -2,7 +2,7 @@
 
 A 100 × 100 mm, 2-layer board that holds the ESP32-S3 DevKitC on female headers and gives every peripheral its own protected, labelled connector. The relays stay on ready-made relay boards, connected by ribbon cables, so no mains voltage reaches this board. Plan and decisions: [docs/plans/carrier-pcb.md](../../docs/plans/carrier-pcb.md).
 
-Status: **rev 0.1, routed.** ERC and DRC pass with no errors, nothing is left unconnected, and the board matches the schematic. Not ordered yet: the rest of P0 and the supplier part numbers come first.
+Status: **rev 0.1, routed.** ERC and DRC pass with no errors, nothing is left unconnected, and the board matches the schematic. Not ordered yet: the 1:1 paper check comes first.
 
 ## Files
 
@@ -36,6 +36,21 @@ $KICAD/MacOS/kicad-cli pcb drc --schematic-parity --refill-zones --save-board ..
 - Header order: Espressif's DevKitC-1, printed beside every socket pin; the clone matches.
 - The flow switch's GPIO: solder jumper JP1 connects GPIO 38 or 48. The clone's RGB LED is on 48, so **bridge the « 38 » side** (left pad to centre pad).
 - A replacement DevKitC needs the same 25.4 mm rows: Espressif's own board (22.86 mm) won't fit.
+
+## Parts
+
+Every part on the board has its LCSC number in `design.py`, so `carrier-bom.csv` uploads to JLCPCB's assembly service as it is. Two are JLCPCB "basic" parts (no assembly fee): the 4.7 µF capacitors and the LED; the resistors, the 100 nF capacitors and the MOSFET were already. The others are "extended".
+
+Not soldered to the board, so bought on their own (LCSC numbers, checked 2026-12-09):
+
+| What | For | LCSC |
+|---|---|---|
+| 3.81 mm plug, 2 / 3 / 4 pins (KANGNEX 15EDGK) | J5, J10 / J6–J9, J12 / J11 | C8466 / C8413 / C7244 |
+| 5.08 mm plug, 2 pins (KANGNEX 2EDGK) | J1 | C71370 |
+| JST XH housing, 14 / 10 / 6 / 4 pins (XHP-n) | J2 / J3 / J4 / J13, J14 | C157886 / C144408 / C144405 / C144403 |
+| JST XH crimp contacts (SXH-001T-P0.6), or pre-crimped XH leads | the ribbons | — |
+
+To check before ordering: the SRV05-4 clone's datasheet against the standard pinout (Semtech's own is C13612), and the 14-pin JST header's and housing's stock (under 1,000 each on 2026-12-09).
 
 ## Protection against wiring mistakes
 

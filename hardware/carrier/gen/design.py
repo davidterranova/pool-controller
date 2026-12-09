@@ -37,10 +37,23 @@ R0805 = "Resistor_SMD:R_0805_2012Metric"
 C0805 = "Capacitor_SMD:C_0805_2012Metric"
 PITCH_381 = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_{n}-G-3.81_1x{n:02d}_P3.81mm_Horizontal"
 
-# LCSC numbers: JLCPCB basic parts where known; "" = still to pick (P1).
+# LCSC numbers (2026-12-09), JLCPCB "basic" parts where one exists (no
+# assembly fee); the others are "extended". Checked on lcsc.com / jlcpcb.com.
 LCSC = {
     "10k": "C17414", "4.7k": "C17673", "330": "C17630", "100": "C17408",
-    "1k": "C17513", "100n": "C49678", "1u": "C28323", "AO3401A": "C15127",
+    "1k": "C17513", "100n": "C49678", "1u": "C28323", "4.7u": "C1779",
+    "AO3401A": "C15127",
+}
+# Connectors, by reference. The 3.81 mm and 5.08 mm headers are KANGNEX
+# 15EDGRC / 2EDGRC, the usual pin-compatible clones of Phoenix MC / MSTBA.
+CONN_LCSC = {
+    "J1": "C3697",                                          # 5.08 mm, 2 pins
+    "J2": "C158022", "J3": "C144400", "J4": "C144397",      # JST B14B / B10B / B6B-XH-A
+    "J13": "C144395", "J14": "C144395",                     # JST B4B-XH-A
+    "J5": "C8387", "J10": "C8387",                          # 3.81 mm, 2 pins
+    "J6": "C8406", "J7": "C8406", "J8": "C8406", "J9": "C8406", "J12": "C8406",  # 3 pins
+    "J11": "C7245",                                         # 3.81 mm, 4 pins
+    "J15": "C7499337", "J16": "C7499337",                   # 1x22 female, 8.5 mm
 }
 
 PARTS = []
@@ -75,29 +88,31 @@ def C(value, a, b, note=""):
 
 def conn(ref, n, nets, footprint, label):
     part(ref, f"Connector_Generic:Conn_01x{n:02d}", label, footprint,
-         {str(i + 1): net for i, net in enumerate(nets) if net})
+         {str(i + 1): net for i, net in enumerate(nets) if net}, LCSC=CONN_LCSC.get(ref, ""))
 
 
 # --- 5 V input: fuse, reverse-polarity P-MOSFET, clamp, bulk capacitor ------
 group("power")
 conn("J1", 2, ["VIN", "GND"], "Connector_Phoenix_MSTB:PhoenixContact_MSTBA_2,5_2-G-5,08_1x02_P5.08mm_Horizontal", "5V IN")
-part("F1", "Device:Polyfuse", "3A hold", "Fuse:Fuse_1812_4532Metric", {"1": "VIN", "2": "VIN_F"}, LCSC="")
+part("F1", "Device:Polyfuse", "2.6A hold", "Fuse:Fuse_1812_4532Metric", {"1": "VIN", "2": "VIN_F"},
+     LCSC="C16490")  # Littelfuse miniSMDC260F, 16 V; the board draws ~1.3 A at most
 part("Q1", "Transistor_FET:AO3401A", "AO3401A", "Package_TO_SOT_SMD:SOT-23", {"1": "Q1_G", "2": "+5V", "3": "VIN_F"}, LCSC=LCSC["AO3401A"])
 R("1k", "Q1_G", "GND", note="reverse-polarity FET gate")
-part("D1", "Device:D_Zener", "SMBJ5.0A", "Diode_SMD:D_SMB", {"1": "+5V", "2": "GND"}, LCSC="")
-part("C1", "Device:C_Polarized", "470u 10V", "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm", {"1": "+5V", "2": "GND"}, LCSC="")
+part("D1", "Device:D_Zener", "SMBJ5.0A", "Diode_SMD:D_SMB", {"1": "+5V", "2": "GND"}, LCSC="C2758500")
+part("C1", "Device:C_Polarized", "470u 16V", "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm", {"1": "+5V", "2": "GND"},
+     LCSC="C432444")  # Rubycon 16YXJ470M8X11.5, 11.5 mm tall
 _counters["C"] = 1
 C("100n", "+5V", "GND")
 C("100n", "+3V3", "GND")
-part("D2", "Device:LED", "green", "LED_SMD:LED_0805_2012Metric", {"1": "GND", "2": "PWR_LED"}, LCSC="")
+part("D2", "Device:LED", "green", "LED_SMD:LED_0805_2012Metric", {"1": "GND", "2": "PWR_LED"}, LCSC="C2297")
 R("1k", "+5V", "PWR_LED", note="power LED")
 
 # --- The DevKitC, on two female headers -------------------------------------
 group("devkit")
 part("J15", "Connector_Generic:Conn_01x22", "DevKitC left", "Connector_PinSocket_2.54mm:PinSocket_1x22_P2.54mm_Vertical",
-     {str(i + 1): n for i, n in enumerate(DEVKIT_LEFT) if n})
+     {str(i + 1): n for i, n in enumerate(DEVKIT_LEFT) if n}, LCSC=CONN_LCSC["J15"])
 part("J16", "Connector_Generic:Conn_01x22", "DevKitC right", "Connector_PinSocket_2.54mm:PinSocket_1x22_P2.54mm_Vertical",
-     {str(i + 1): n for i, n in enumerate(DEVKIT_RIGHT) if n})
+     {str(i + 1): n for i, n in enumerate(DEVKIT_RIGHT) if n}, LCSC=CONN_LCSC["J16"])
 # Flow switch on GPIO 38 or 48: bridge the side that doesn't drive the RGB LED.
 part("JP1", "Jumper:SolderJumper_3_Open", "FLOW 38|48", "Jumper:SolderJumper-3_P1.3mm_Open_RoundedPad1.0x1.5mm",
      {"1": "IO38", "2": "FLOW", "3": "IO48"})
@@ -145,9 +160,9 @@ def field_input(net):
 # The 3V3 that leaves the box (probes, flow sensor, I²C boards) goes through
 # resettable fuses: a crushed or mis-wired cable shorting it can't brown out
 # the ESP32, and the fuse recovers once the fault is gone.
-part("F2", "Device:Polyfuse", "0.2A hold", "Fuse:Fuse_1206_3216Metric", {"1": "+3V3", "2": "3V3_FIELD"}, LCSC="",
+part("F2", "Device:Polyfuse", "0.2A hold", "Fuse:Fuse_1206_3216Metric", {"1": "+3V3", "2": "3V3_FIELD"}, LCSC="C20984",
      note="probes and flow switch 3V3")
-part("F3", "Device:Polyfuse", "0.5A hold", "Fuse:Fuse_1206_3216Metric", {"1": "+3V3", "2": "3V3_I2C"}, LCSC="",
+part("F3", "Device:Polyfuse", "0.5A hold", "Fuse:Fuse_1206_3216Metric", {"1": "+3V3", "2": "3V3_I2C"}, LCSC="C43379",
      note="I2C ports 3V3")
 
 
@@ -172,10 +187,12 @@ R("100", "OW_EXT", "OW", note="series")
 # ESD arrays (SRV05-4: pins 1, 3, 4, 6 = I/O, 2 = GND, 5 = VCC). U1 sits by the
 # left-hand connectors (button, meter, probes), U2 by the level and flow ones.
 group("esd")
+# TECH PUBLIC SRV05-4 (C558418), the standard pinout above; Semtech's own is C13612.
+SRV05_4 = "C558418"
 part("U1", "Power_Protection:SRV05-4", "SRV05-4", "Package_TO_SOT_SMD:SOT-23-6",
-     {"1": "BTN_EXT", "2": "GND", "3": "METER_EXT", "4": "OW_EXT", "5": "+3V3"}, LCSC="")
+     {"1": "BTN_EXT", "2": "GND", "3": "METER_EXT", "4": "OW_EXT", "5": "+3V3"}, LCSC=SRV05_4)
 part("U2", "Power_Protection:SRV05-4", "SRV05-4", "Package_TO_SOT_SMD:SOT-23-6",
-     {"1": "LVL_LOW_EXT", "2": "GND", "3": "LVL_TARGET_EXT", "4": "LVL_HIGH_EXT", "5": "+3V3", "6": "FLOW_EXT"}, LCSC="")
+     {"1": "LVL_LOW_EXT", "2": "GND", "3": "LVL_TARGET_EXT", "4": "LVL_HIGH_EXT", "5": "+3V3", "6": "FLOW_EXT"}, LCSC=SRV05_4)
 
 # --- I²C expansion, on the touch bus ----------------------------------------
 group("i2c")
