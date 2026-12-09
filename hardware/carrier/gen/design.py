@@ -29,8 +29,9 @@ DEVKIT_RIGHT_GPIO = [
 ]
 
 # Distance between the DevKitC's two pin rows, in mm. Espressif's board: 22.86
-# (0.9 in). P0 measures the clone; make_pcb.py reads it from here.
-DEVKIT_ROW_SPACING = 22.86
+# (0.9 in); the bench clone (P0, breadboard check): 25.4 (1 in). make_pcb.py
+# reads it from here.
+DEVKIT_ROW_SPACING = 25.4
 
 R0805 = "Resistor_SMD:R_0805_2012Metric"
 C0805 = "Capacitor_SMD:C_0805_2012Metric"

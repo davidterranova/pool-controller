@@ -29,7 +29,8 @@ def mm(x, y):
 
 # --- Placement: ref -> (x, y, rotation, side) ---------------------------------
 PLACE = {}
-DEVKIT_PIN22_X, ROW_TOP_Y = 5.2, 18.0  # pin 22 sits by the USB end, on the left edge
+DEVKIT_PIN22_X, DEVKIT_MID_Y = 5.2, 29.43  # pin 22 sits by the USB end, on the left edge
+ROW_TOP_Y = DEVKIT_MID_Y - design.DEVKIT_ROW_SPACING / 2  # the rows sit either side of the mid line
 PIN1_X = DEVKIT_PIN22_X + 21 * 2.54
 PLACE["J15"] = (PIN1_X, ROW_TOP_Y, -90)                       # the board's J1 row (3V3 … GND)
 PLACE["J16"] = (PIN1_X, ROW_TOP_Y + design.DEVKIT_ROW_SPACING, -90)
@@ -112,7 +113,7 @@ SILK = [
     ("RELAYS A", 91.0, 10.6, 1.0), ("RELAYS B", 91.0, 41.6, 1.0),
     ("5V IN (+ top)", 14.2, 58.9, 0.8),
     ("METER", 14.6, 62.6, 1.0),
-    ("FLOW 38|48", 42.0, 44.3, 0.8),
+    ("FLOW 38|48", 42.0, 44.9, 0.8),
     ("ESD U1", 17.0, 75.2, 0.8), ("ESD U2", 72.0, 84.2, 0.8),
 ]
 # Pin labels beside the relay headers and the DevKitC's sockets.
@@ -212,11 +213,11 @@ def main(netlist):
         t.SetLayer(pcbnew.F_SilkS)
         board.Add(t)
 
-    # Where the DevKitC sits (Espressif's board is 62.7 × 25.5 mm; P0 checks the clone).
-    mid_y = PLACE["J15"][1] + design.DEVKIT_ROW_SPACING / 2
+    # Where the DevKitC sits: 62.7 mm long, drawn just clear of its sockets.
+    half = design.DEVKIT_ROW_SPACING / 2 + 1.9
     box = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_RECT)
-    box.SetStart(mm(DEVKIT_PIN22_X - 4.68, mid_y - 13.3))
-    box.SetEnd(mm(PIN1_X + 4.68, mid_y + 13.3))
+    box.SetStart(mm(DEVKIT_PIN22_X - 4.68, DEVKIT_MID_Y - half))
+    box.SetEnd(mm(PIN1_X + 4.68, DEVKIT_MID_Y + half))
     box.SetLayer(pcbnew.F_SilkS)
     box.SetWidth(pcbnew.FromMM(0.15))
     board.Add(box)
