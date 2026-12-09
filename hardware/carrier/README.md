@@ -2,7 +2,7 @@
 
 A 100 × 100 mm, 2-layer board that holds the ESP32-S3 DevKitC on female headers and gives every peripheral its own protected, labelled connector. The relays stay on ready-made relay boards, connected by ribbon cables, so no mains voltage reaches this board. Plan and decisions: [docs/plans/carrier-pcb.md](../../docs/plans/carrier-pcb.md).
 
-Status: **rev 0.1, routed.** ERC and DRC pass with no errors, nothing is left unconnected, and the board matches the schematic. Not ordered yet: the DevKitC measurements (P0) and the supplier part numbers come first.
+Status: **rev 0.1, routed.** ERC and DRC pass with no errors, nothing is left unconnected, and the board matches the schematic. Not ordered yet: the rest of P0 and the supplier part numbers come first.
 
 ## Files
 
@@ -30,10 +30,10 @@ $KICAD/MacOS/kicad-cli pcb drc --schematic-parity --refill-zones --save-board ..
 
 `route.py` needs Java 21 or later and Freerouting's jar (`FREEROUTING_JAR`, default `~/.local/share/freerouting/freerouting-2.6.0.jar`). Regenerating the board overwrites it, routing included. Once the board is routed, edit it in KiCad and stop regenerating it. Then make schematic changes in KiCad too, and bring them across with « Update PCB from Schematic ».
 
-## Assumptions to check before ordering (P0)
+## The DevKitC it fits (P0)
 
-- The DevKitC's row spacing: 22.86 mm, Espressif's (`DEVKIT_ROW_SPACING` in `design.py`).
-- Its header order: Espressif's DevKitC-1, printed beside every socket pin.
+- Row spacing **25.4 mm**, the bench clone's (Espressif's own board is 22.86 mm): `DEVKIT_ROW_SPACING` in `design.py`. Measured with a breadboard: a 25.4 mm module leaves a free hole on one side only.
+- Header order: Espressif's DevKitC-1, printed beside every socket pin; the clone matches.
 - The flow switch's GPIO: solder jumper JP1 connects GPIO 38 or 48. Bridge the side that doesn't drive the RGB LED.
 
 ## Protection against wiring mistakes

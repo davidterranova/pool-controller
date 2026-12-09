@@ -42,10 +42,14 @@ A small carrier board holds the DevKitC and gives every peripheral its own prote
 - **Placement:** seven field plugs at 3.81 mm and the 5.08 mm power plug don't fit along 100 mm, so J1 (5 V) and J10 (meter) sit on the left edge, below the DevKitC's USB. Two mounting holes move above the field plugs, which fill the bottom corners.
 - **A green power LED** (D2) on the 5 V rail.
 
+**2026-12-09: the clone measured (P0, in part)**
+- **The clone's pin rows are 25.4 mm apart** (1 in), not Espressif's 22.86 mm. Calipers read about 24.9 mm (an inside reading runs short); a breadboard settled it: the module leaves a free hole on one side only. The board's sockets moved apart to 25.4 mm, centred on the same line; nothing else moved.
+- **Pin pitch 2.54 mm and header order match Espressif's DevKitC-1**, end to end.
+
 ## Open questions
 
 - **The loads' voltages**: fill valve, light, dosing pumps, electrolyser (230 V AC, 24 V AC, 12/24 V DC). They choose the relay boards' rating and the wall connectors (P5), not the PCB.
-- **The DevKitC clone's measurements** (P0): the distance between its two pin rows, the order of its headers, and which of GPIO 38 and 48 drives its RGB LED. Clones differ from Espressif's board on all three, and S2 checked the labels, not their order.
+- **Which of GPIO 38 and 48 drives the clone's RGB LED** (P0). Its row spacing (25.4 mm) and header order are measured (2026-12-09).
 - **The display's reset inputs**: whether the module pulls LCD_RST and CTP_RST up on its own side, and to which voltage, so the RC reset is sized right (P0).
 
 ## Contract
@@ -117,7 +121,7 @@ The S3 pin map of [s3-panel.md](s3-panel.md) « Hardware », extended. « Today 
 | J11 | Level sensor | 4-pin pluggable 3.81 mm: GND, LOW, TARGET, HIGH | one 4-core cable, one M12 in the wall |
 | J12 | Flow switch | 3-pin pluggable 3.81 mm: 3V3, IN, GND | dry contact or 3.3 V sensor; 3V3 through F2 |
 | J13, J14 | I²C expansion | 4-pin JST-XH: 3V3, SDA, SCL, GND | pull-up footprints, not fitted by default; 3V3 through F3 |
-| — | ESP32-S3 DevKitC | 2 × 1×22 female 2.54 mm | row spacing from P0 |
+| — | ESP32-S3 DevKitC | 2 × 1×22 female 2.54 mm | rows 25.4 mm apart (the clone, P0) |
 
 Every connector's pin names and GPIOs are printed on the board.
 
@@ -217,8 +221,8 @@ Three floats on one rod, in a stilling tube next to the skimmer so waves don't m
 
 | WP | What | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|
-| P0 | Measure the DevKitC clone and the display's reset inputs | — | — | todo | — |
-| P1 | Schematic in KiCad | P0 | feat/s3-panel-carrier-p1-schematic | in progress: done on Espressif's DevKitC measurements, P0 to confirm; part numbers to pick | — |
+| P0 | Measure the DevKitC clone and the display's reset inputs | — | — | in progress: row spacing (25.4 mm), pitch and header order done; RGB LED pin and display reset inputs to do | — |
+| P1 | Schematic in KiCad | P0 | feat/s3-panel-carrier-p1-schematic | in progress: on the clone's measured row spacing and header order; part numbers to pick | — |
 | P2 | Layout and fab outputs | P1 | feat/s3-panel-carrier-p1-schematic | in progress: routed, ERC/DRC clean, `make carrier-fab` | — |
 | P3 | Firmware without the display's reset pins | — | — | todo | — |
 | P4 | Order, assemble, bring up | P2, P3 | — | todo | — |
