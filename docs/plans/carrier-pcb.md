@@ -46,12 +46,12 @@ A small carrier board holds the DevKitC and gives every peripheral its own prote
 - **The clone's pin rows are 25.4 mm apart** (1 in), not Espressif's 22.86 mm. Calipers read about 24.9 mm (an inside reading runs short); a breadboard settled it: the module leaves a free hole on one side only. The board's sockets moved apart to 25.4 mm, centred on the same line; nothing else moved.
 - **Pin pitch 2.54 mm and header order match Espressif's DevKitC-1**, end to end.
 - **GPIO 48 drives the clone's RGB LED** (a continuity beep from the header's 48 to the LED; the silkscreen only says « RGB »). **The flow switch goes on GPIO 38:** bridge JP1's « 38 » side. JP1 stays, for a clone wired the other way.
+- **The reset capacitors are 4.7 µF (were 1 µF), so the display's own pull-ups don't matter.** Measuring them needs a 5 V supply the owner doesn't have; 4.7 µF keeps the reset in the milliseconds with any pull-up the module could carry (a 1 kΩ one leaves about 4 ms; the ST7796 needs 10 µs), and the firmware resets the display in software anyway. Without a pull-up, the reset lasts about 47 ms, still well within the board's boot.
 - **A replacement DevKitC must have the same 25.4 mm rows:** Espressif's own board and many listings under its name are 22.86 mm and won't plug in. Check the listing's width (about 28 mm) or the breadboard test.
 
 ## Open questions
 
 - **The loads' voltages**: fill valve, light, dosing pumps, electrolyser (230 V AC, 24 V AC, 12/24 V DC). They choose the relay boards' rating and the wall connectors (P5), not the PCB.
-- **The display's reset inputs**: whether the module pulls LCD_RST and CTP_RST up on its own side, and to which voltage, so the RC reset is sized right (P0).
 
 ## Contract
 
@@ -132,7 +132,7 @@ Every connector's pin names and GPIOs are printed on the board.
 - **Each external input** (meter, button, level ×3, flow): 10 kΩ pull-up to 3V3, 4.7 kΩ in series, 100 nF to GND, a channel of an SRV05-4 ESD array at the connector.
 - **3V3 to the field:** resettable fuses, F2 (0.2 A) for the probes and the flow switch, F3 (0.5 A) for the I²C ports.
 - **1-Wire:** 4.7 kΩ pull-up from 3V3 to DATA, 100 Ω in series, ESD; a second, unfitted pull-up footprint in parallel (about 2.2 kΩ with both) for long cables. No capacitor.
-- **Display and touch reset:** 10 kΩ to 3V3 and 1 µF to GND on LCD_RST and CTP_RST (sized in P0).
+- **Display and touch reset:** 10 kΩ to 3V3 and 4.7 µF to GND on LCD_RST and CTP_RST: about 47 ms of reset at power-up, still about 4 ms if the display module adds a 1 kΩ pull-up of its own.
 - **Relay outputs:** GPIO straight to the board's IN pin, as on the bench.
 
 Peak current: the S3 and display ≈ 0.6 A at Wi-Fi peaks, plus ≈ 75 mA per closed relay. At most six relays close at once (Run and one speed, fill, light, two dosing pumps), so ≈ 1.2 A: a 5 V 3 A supply.
@@ -222,7 +222,7 @@ Three floats on one rod, in a stilling tube next to the skimmer so waves don't m
 
 | WP | What | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|
-| P0 | Measure the DevKitC clone and the display's reset inputs | — | — | in progress: the clone done (25.4 mm rows, header order, RGB LED on 48); the display's reset inputs to do | — |
+| P0 | Measure the DevKitC clone and the display's reset inputs | — | — | done: 25.4 mm rows, header order, RGB LED on 48; the display's reset inputs made moot by 4.7 µF | — |
 | P1 | Schematic in KiCad | P0 | feat/s3-panel-carrier-p1-schematic | in progress: on the clone's measured row spacing and header order; part numbers to pick | — |
 | P2 | Layout and fab outputs | P1 | feat/s3-panel-carrier-p1-schematic | in progress: routed, ERC/DRC clean, `make carrier-fab` | — |
 | P3 | Firmware without the display's reset pins | — | — | todo | — |
