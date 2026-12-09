@@ -6224,7 +6224,7 @@
 				(font (size 1.27 1.27))
 			)
 		)
-		(property "Value" "1u"
+		(property "Value" "4.7u"
 			(at 142.24 177.8 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -6238,13 +6238,6 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 142.24 175.26 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "LCSC" "C28323"
 			(at 142.24 175.26 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -6452,7 +6445,7 @@
 				(font (size 1.27 1.27))
 			)
 		)
-		(property "Value" "1u"
+		(property "Value" "4.7u"
 			(at 220.98 177.8 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -6466,13 +6459,6 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 220.98 175.26 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "LCSC" "C28323"
 			(at 220.98 175.26 0)
 			(effects
 				(font (size 1.27 1.27))

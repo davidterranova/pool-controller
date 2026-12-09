@@ -114,10 +114,14 @@ conn("J2", 14, ["+5V", "GND", "LCD_CS", "LCD_RST", "LCD_DC", "LCD_MOSI", "LCD_SC
 # SD_CS held high through a resistor rather than tied to 3V3, so nothing on the
 # lid's cable can reach the 3V3 rail directly.
 R("10k", "+3V3", "SD_CS", note="display SD card deselected", ref="R22")
+# 10k and 4.7u hold reset low ~47 ms at power-up. Sized so any pull-up the
+# display module adds (unmeasured) still leaves milliseconds: 1k in parallel
+# gives ~4 ms, far above the ST7796's 10 us minimum. The firmware also resets
+# the display in software, and the touch controller needs no reset line.
 R("10k", "+3V3", "LCD_RST", note="power-up reset")
-C("1u", "LCD_RST", "GND", note="power-up reset")
+C("4.7u", "LCD_RST", "GND", note="power-up reset")
 R("10k", "+3V3", "CTP_RST", note="power-up reset")
-C("1u", "CTP_RST", "GND", note="power-up reset")
+C("4.7u", "CTP_RST", "GND", note="power-up reset")
 
 # --- Relay boards (ribbons) --------------------------------------------------
 group("relays")

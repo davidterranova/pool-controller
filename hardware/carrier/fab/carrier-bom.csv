@@ -1,7 +1,7 @@
 "Comment","Designator","Footprint","LCSC Part #"
 "470u 10V","C1","Capacitor_THT:CP_Radial_D8.0mm_P3.50mm",""
 "100n","C2,C3,C6,C7,C8,C9,C10,C11","Capacitor_SMD:C_0805_2012Metric","C49678"
-"1u","C4,C5","Capacitor_SMD:C_0805_2012Metric","C28323"
+"4.7u","C4,C5","Capacitor_SMD:C_0805_2012Metric",""
 "SMBJ5.0A","D1","Diode_SMD:D_SMB",""
 "green","D2","LED_SMD:LED_0805_2012Metric",""
 "3A hold","F1","Fuse:Fuse_1812_4532Metric",""
