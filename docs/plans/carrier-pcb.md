@@ -45,11 +45,12 @@ A small carrier board holds the DevKitC and gives every peripheral its own prote
 **2026-12-09: the clone measured (P0, in part)**
 - **The clone's pin rows are 25.4 mm apart** (1 in), not Espressif's 22.86 mm. Calipers read about 24.9 mm (an inside reading runs short); a breadboard settled it: the module leaves a free hole on one side only. The board's sockets moved apart to 25.4 mm, centred on the same line; nothing else moved.
 - **Pin pitch 2.54 mm and header order match Espressif's DevKitC-1**, end to end.
+- **GPIO 48 drives the clone's RGB LED** (a continuity beep from the header's 48 to the LED; the silkscreen only says « RGB »). **The flow switch goes on GPIO 38:** bridge JP1's « 38 » side. JP1 stays, for a clone wired the other way.
+- **A replacement DevKitC must have the same 25.4 mm rows:** Espressif's own board and many listings under its name are 22.86 mm and won't plug in. Check the listing's width (about 28 mm) or the breadboard test.
 
 ## Open questions
 
 - **The loads' voltages**: fill valve, light, dosing pumps, electrolyser (230 V AC, 24 V AC, 12/24 V DC). They choose the relay boards' rating and the wall connectors (P5), not the PCB.
-- **Which of GPIO 38 and 48 drives the clone's RGB LED** (P0). Its row spacing (25.4 mm) and header order are measured (2026-12-09).
 - **The display's reset inputs**: whether the module pulls LCD_RST and CTP_RST up on its own side, and to which voltage, so the RC reset is sized right (P0).
 
 ## Contract
@@ -100,7 +101,7 @@ The S3 pin map of [s3-panel.md](s3-panel.md) « Hardware », extended. « Today 
 | Level low | 3 | new |
 | Level target | 8 | new (was LCD_RST) |
 | Level high | 18 | new (was CTP_RST) |
-| Flow switch | 38 or 48 | new: whichever doesn't drive the RGB LED (P0) |
+| Flow switch | 38 | new: 48 drives the clone's RGB LED (P0); JP1 bridged to 38 |
 
 - Every new output floats at reset, like the four pump relays: the relay boards' inputs then float to off, so every relay stays open while the S3 boots, flashes or restarts (as S7 checked for 4–7).
 - GPIO 3 only acts as a boot pin once a one-time fuse is burned (not done): free.
@@ -221,7 +222,7 @@ Three floats on one rod, in a stilling tube next to the skimmer so waves don't m
 
 | WP | What | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|
-| P0 | Measure the DevKitC clone and the display's reset inputs | — | — | in progress: row spacing (25.4 mm), pitch and header order done; RGB LED pin and display reset inputs to do | — |
+| P0 | Measure the DevKitC clone and the display's reset inputs | — | — | in progress: the clone done (25.4 mm rows, header order, RGB LED on 48); the display's reset inputs to do | — |
 | P1 | Schematic in KiCad | P0 | feat/s3-panel-carrier-p1-schematic | in progress: on the clone's measured row spacing and header order; part numbers to pick | — |
 | P2 | Layout and fab outputs | P1 | feat/s3-panel-carrier-p1-schematic | in progress: routed, ERC/DRC clean, `make carrier-fab` | — |
 | P3 | Firmware without the display's reset pins | — | — | todo | — |

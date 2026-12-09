@@ -34,7 +34,8 @@ $KICAD/MacOS/kicad-cli pcb drc --schematic-parity --refill-zones --save-board ..
 
 - Row spacing **25.4 mm**, the bench clone's (Espressif's own board is 22.86 mm): `DEVKIT_ROW_SPACING` in `design.py`. Measured with a breadboard: a 25.4 mm module leaves a free hole on one side only.
 - Header order: Espressif's DevKitC-1, printed beside every socket pin; the clone matches.
-- The flow switch's GPIO: solder jumper JP1 connects GPIO 38 or 48. Bridge the side that doesn't drive the RGB LED.
+- The flow switch's GPIO: solder jumper JP1 connects GPIO 38 or 48. The clone's RGB LED is on 48, so **bridge the « 38 » side** (left pad to centre pad).
+- A replacement DevKitC needs the same 25.4 mm rows: Espressif's own board (22.86 mm) won't fit.
 
 ## Protection against wiring mistakes
 

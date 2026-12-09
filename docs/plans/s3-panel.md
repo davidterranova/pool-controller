@@ -586,7 +586,7 @@ Tick each one only with its evidence (PR, command, or the date of the hardware c
 | S14 | 1 (any time) | Panel Brightness | M1 | `feat/s3-panel-s14-brightness` | done | [#113](https://github.com/davidterranova/pool-controller/pull/113) |
 | S15 | 1 (any time) | Panel PIN: the PIN pad, its lockout, « Access » on the page and the card | M1 | `feat/s3-panel-s15-pin` | done | [#115](https://github.com/davidterranova/pool-controller/pull/115) |
 | S16 | 1 (any time) | The last 24 hours of logs on the S3, in flash, and the page that shows it | M1 | `feat/s3-panel-s16-log-history` | done | [#114](https://github.com/davidterranova/pool-controller/pull/114) |
-| S17 | 3 (before S10) | Carrier PCB: its own plan, [carrier-pcb.md](carrier-pcb.md), WPs P0–P5 | M2 | `feat/s3-panel-carrier-p1-schematic` | in progress (plan merged #122; P1 and P2 drafted and routed on the clone's 25.4 mm rows; rest of P0 next) | — |
+| S17 | 3 (before S10) | Carrier PCB: its own plan, [carrier-pcb.md](carrier-pcb.md), WPs P0–P5 | M2 | `feat/s3-panel-carrier-p1-schematic` | in progress (plan merged #122; P1 and P2 drafted and routed on the clone's 25.4 mm rows; flow on GPIO 38; display reset check next) | — |
 | S13 | release | Documentation pass and final PR | S1–S12, S17 | — | todo | — |
 
 Only S6 waits for the display.
