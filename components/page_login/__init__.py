@@ -13,7 +13,8 @@ only the page shell (/, /0.js, /0.css) and its own endpoints: GET
 
 The login is challenge-response: the page proves it knows the password
 without sending it (HMAC-SHA256 over a single-use nonce). A session ends
-after `idle_timeout` with no request (the /events stream doesn't count), on
+after `idle_timeout` with no request (the /events stream and GET /log/history,
+which the page fetches by itself, don't count), on
 logout, and for every browser at once with logout_all() (a password change,
 Factory Reset, Logout All Devices); the device then closes that session's
 open /events streams. Tokens are kept in NVS, so a reboot logs nobody out.

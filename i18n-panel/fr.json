@@ -1,0 +1,100 @@
+{
+  "panel": {
+    "fmt": {
+      "unknown": "—",
+      "decimal_sep": ",",
+      "quantity": "{value} {unit}",
+      "min": "{m} min",
+      "h": "{h} h",
+      "h_min": "{h} h {m} min",
+      "s": "{s} s"
+    },
+    "unit": {
+      "celsius": "°C",
+      "litre": "L",
+      "dbm": "dBm",
+      "percent": "%"
+    },
+    "home": {
+      "change": "Changer",
+      "auto_until": "Plan : {speed} jusqu'à {time}",
+      "manual_never": "Manuel, sans limite de durée. Prend fin sur Auto ou au redémarrage.",
+      "manual_left": "Manuel · encore {left} · retour en Auto à {time}",
+      "tile": {
+        "water": "Eau",
+        "pad": "Local technique",
+        "outdoor": "Extérieur",
+        "fill_today": "Remplissage aujourd'hui",
+        "fill_month": "Remplissage ce mois-ci"
+      },
+      "badge": {
+        "freeze": "Hors-gel",
+        "fill_alarm": "Remplissage trop long",
+        "no_wifi": "Pas de Wi-Fi"
+      },
+      "title": "Contrôleur de piscine",
+      "pump": "Pompe",
+      "auto_now": "Plan : {speed}"
+    },
+    "sheet": {
+      "hint": {
+        "off_never": "La filtration reste arrêtée jusqu'à ce que vous la changiez ou que le contrôleur redémarre. Le hors-gel démarre quand même la pompe.",
+        "never": "Sans limite de durée. Un redémarrage revient en Auto.",
+        "until": "{speed} jusqu'à {time}, puis retour en Auto",
+        "for": "{speed} pendant {duration}, puis retour en Auto",
+        "auto": "Le plan et le hors-gel décident de la vitesse.",
+        "off_until": "Arrêt jusqu'à {time}. Le hors-gel démarre quand même la pompe.",
+        "off_for": "Arrêt pendant {duration}. Le hors-gel démarre quand même la pompe."
+      },
+      "title": "Mode de la pompe",
+      "for": "Pendant"
+    },
+    "pin": {
+      "title": "Saisir le code",
+      "prompt": "Saisissez le code pour changer le mode de la pompe.",
+      "wrong": "Code incorrect. Réessayez.",
+      "locked": "Trop de codes incorrects. Réessayez dans {left}.",
+      "delete": "Effacer"
+    },
+    "status": {
+      "title": "État",
+      "back": "Retour",
+      "network": "Réseau Wi-Fi",
+      "not_connected": "Non connecté",
+      "signal": "Force du signal",
+      "ip": "Adresse IP",
+      "scan": "Scannez pour ouvrir la page du contrôleur",
+      "brightness": "Luminosité",
+      "update": {
+        "label": "Mise à jour",
+        "installing": "Installation en cours",
+        "checking": "Recherche d'une nouvelle version",
+        "available": "Mise à jour disponible",
+        "up_to_date": "À jour",
+        "unchecked": "Pas encore vérifié",
+        "pending": {
+          "override": "Attend la fin de la vitesse forcée",
+          "fill": "Attend la fin du remplissage"
+        },
+        "error": {
+          "check": "La vérification a échoué",
+          "install": "L'installation a échoué"
+        }
+      },
+      "setup": {
+        "label": "Configuration",
+        "configured": "Terminée",
+        "missing": "Reste à faire : {items}",
+        "item": {
+          "page_password": "mot de passe",
+          "wifi": "Wi-Fi",
+          "position": "position",
+          "probes": "sonde piscine",
+          "api_key": "Home Assistant"
+        }
+      },
+      "version": "Version",
+      "uptime": "En marche depuis"
+    }
+  }
+}

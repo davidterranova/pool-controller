@@ -106,6 +106,14 @@
       "resume": "Reanudar",
       "clear": "Borrar",
       "none": "Aún no hay ninguna línea. El controlador solo envía los mensajes emitidos mientras la página está abierta (nivel INFO y superiores).",
+      "none_shown": "Ninguna línea que mostrar aquí.",
+      "earlier": "Antes arriba, en directo abajo",
+      "history_note": "El controlador guarda las últimas 24 horas de mensajes, incluidos los reinicios.",
+      "restart": "Controlador reiniciado",
+      "restart_n": {
+        "one": "Controlador reiniciado",
+        "other": "Controlador reiniciado {count} veces"
+      },
       "count": {
         "one": "{count} línea",
         "other": "{count} líneas"

@@ -1,0 +1,100 @@
+{
+  "panel": {
+    "fmt": {
+      "unknown": "—",
+      "decimal_sep": ",",
+      "quantity": "{value} {unit}",
+      "min": "{m} min",
+      "h": "{h} h",
+      "h_min": "{h} h {m} min",
+      "s": "{s} s"
+    },
+    "unit": {
+      "celsius": "°C",
+      "litre": "L",
+      "dbm": "dBm",
+      "percent": "%"
+    },
+    "home": {
+      "change": "Cambiar",
+      "auto_until": "Plan: {speed} hasta las {time}",
+      "manual_never": "Manual, sin límite de tiempo. Termina con Auto o al reiniciar.",
+      "manual_left": "Manual · quedan {left} · vuelve a Auto a las {time}",
+      "tile": {
+        "water": "Agua",
+        "pad": "Cuarto técnico",
+        "outdoor": "Exterior",
+        "fill_today": "Llenado hoy",
+        "fill_month": "Llenado este mes"
+      },
+      "badge": {
+        "freeze": "Antiheladas",
+        "fill_alarm": "Llenado demasiado largo",
+        "no_wifi": "Sin Wi-Fi"
+      },
+      "title": "Controlador de piscina",
+      "pump": "Bomba",
+      "auto_now": "Plan: {speed}"
+    },
+    "sheet": {
+      "hint": {
+        "off_never": "La filtración sigue apagada hasta que la cambie o el controlador se reinicie. El antiheladas sigue arrancando la bomba.",
+        "never": "Sin límite de tiempo. Un reinicio vuelve a Auto.",
+        "until": "{speed} hasta las {time}, después vuelve a Auto",
+        "for": "{speed} durante {duration}, después vuelve a Auto",
+        "auto": "El plan y el antiheladas deciden la velocidad.",
+        "off_until": "Apagada hasta las {time}. El antiheladas sigue arrancando la bomba.",
+        "off_for": "Apagada durante {duration}. El antiheladas sigue arrancando la bomba."
+      },
+      "title": "Modo de la bomba",
+      "for": "Durante"
+    },
+    "pin": {
+      "title": "Introducir el PIN",
+      "prompt": "Introduzca el PIN para cambiar el modo de la bomba.",
+      "wrong": "PIN incorrecto. Inténtelo de nuevo.",
+      "locked": "Demasiados PIN incorrectos. Vuelva a intentarlo en {left}.",
+      "delete": "Borrar"
+    },
+    "status": {
+      "title": "Estado",
+      "back": "Volver",
+      "network": "Red Wi-Fi",
+      "not_connected": "No conectado",
+      "signal": "Señal",
+      "ip": "Dirección IP",
+      "scan": "Escanee para abrir la página del controlador",
+      "brightness": "Brillo",
+      "update": {
+        "label": "Actualización",
+        "installing": "Instalando",
+        "checking": "Buscando una nueva versión",
+        "available": "Actualización disponible",
+        "up_to_date": "Al día",
+        "unchecked": "Aún sin comprobar",
+        "pending": {
+          "override": "Espera el fin de la velocidad forzada",
+          "fill": "Espera el fin del llenado"
+        },
+        "error": {
+          "check": "La comprobación no tuvo éxito",
+          "install": "La instalación no tuvo éxito"
+        }
+      },
+      "setup": {
+        "label": "Configuración",
+        "configured": "Completa",
+        "missing": "Falta: {items}",
+        "item": {
+          "page_password": "contraseña",
+          "wifi": "Wi-Fi",
+          "position": "ubicación",
+          "probes": "sonda piscina",
+          "api_key": "Home Assistant"
+        }
+      },
+      "version": "Versión",
+      "uptime": "Tiempo en marcha"
+    }
+  }
+}

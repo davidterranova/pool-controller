@@ -1,0 +1,23 @@
+# The S3 build's partition table (pool-controller-s3.yaml, esp32: partitions:),
+# for the 16 MB flash. ESPHome's own table has two 7.75 MB app slots; the
+# firmware is under 2 MB, so each slot gives up 1.75 MB to the log history
+# (components/log_history, docs/plans/s3-panel.md S16).
+#
+# Same as ESPHome's table, deliberately: otadata, phy_init at their offsets,
+# app0 at 0x10000, and nvs at 0xf90000, 0x70000 long, where the settings
+# (Wi-Fi, passwords, schedule, probes, the API key) already live on a board
+# flashed with it: re-flashing this table over USB keeps them.
+# Changed: the app slots are 6 MB each (app1 at 0x610000), and loghist, 3.5 MB
+# of flash for the log, sits between app1 and nvs.
+#
+# The table is written only by a USB flash (make flash-s3): an OTA updates an app
+# slot, never the table. A board with ESPHome's table that is updated over the
+# air keeps it, and has no loghist: the history stays off there (404).
+#
+# Name,     Type, SubType, Offset,   Size,     Flags
+otadata,    data, ota,     0x9000,   0x2000,
+phy_init,   data, phy,     0xb000,   0x1000,
+app0,       app,  ota_0,   0x10000,  0x600000,
+app1,       app,  ota_1,   0x610000, 0x600000,
+loghist,    data, 0x40,    0xc10000, 0x380000,
+nvs,        data, nvs,     0xf90000, 0x70000,

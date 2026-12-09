@@ -22,10 +22,26 @@ Usage (from the repo root; `make mock-ui` wraps this):
     python3 tools/webui-mock/mock_server.py --check pool-controller.yaml
     python3 tools/webui-mock/mock_server.py --extra my-package.yaml [--hotspot] pool-controller.yaml
     python3 tools/webui-mock/mock_server.py --fresh [--idle 60] pool-controller.yaml
+    python3 tools/webui-mock/mock_server.py --panel pool-controller.yaml
+    python3 tools/webui-mock/mock_server.py --log-history pool-controller.yaml
+    python3 tools/webui-mock/mock_server.py --check pool-controller-s3.yaml
 
 The config's own `packages:` (`name: !include file.yaml`) are loaded like ESPHome
-does, for their entities and sorting groups. --extra loads one more package the
-same way, for designing against entities the firmware doesn't have yet.
+does, for their entities and sorting groups, and theirs in turn: the S3 build's
+pool-controller-s3.yaml includes pool-controller.yaml, which includes wifi-setup.yaml
+and the others. --extra loads one more package the same way, for designing against
+entities the firmware doesn't have yet.
+--panel adds the S3 build's touch panel (docs/plans/s3-panel.md): Panel Language,
+Panel Theme, Panel Brightness, Panel Sleep After, Panel Ignored Touches and the screen PIN (Panel PIN, write-only: it takes four
+digits or nothing, and its state stays empty; Panel PIN Set says whether one is set), from local-panel.yaml beside
+the config.
+The page shows its « Screen » section (« Écran ») only with them.
+GET /log/history[?after=N] is the S3 build's last 24 h of logs (components/log_history, docs/plans/s3-panel.md S16):
+served when the config has a `log_history:` block (pool-controller-s3.yaml), or with --log-history on any config; it
+holds two boots to start with (one that ran for an hour and a half, then the one that is running, a minute and a half
+old), then every line the mock logs, for 24 h; a reboot starts a new boot (the boot counter and seq go on, as they
+do from the device's flash). Without it, as on the WROOM (pool-controller.yaml), the route is a 404 and the page
+shows the live log only.
 --hotspot starts the simulated device on its fallback hotspot, with no clock.
 --no-release has no firmware published yet, so every update check fails (the
 manifest on GitHub Pages is a 404), as before a project's first release.
@@ -172,27 +188,78 @@ class Layout:
     js_include: str | None
     packages: list  # the package files merged in, watched like the config
     web: dict  # the web_server block, for the index page it builds
+    log_history: bool = False  # the config has a `log_history:` block (the S3 build)
+
+
+def _package_files(config: dict, base: str) -> list[str]:
+    """The files a config's `packages:` include: `name: !include file.yaml` (loaded as the plain file name, see
+    _Loader) or `name: !include {file: file.yaml, vars: …}`."""
+    files = []
+    for v in (config.get("packages") or {}).values():
+        if isinstance(v, dict):
+            v = v.get("file")
+        if isinstance(v, str):
+            files.append(os.path.join(base, v))
+    return files
+
+
+def _merge_package(config: dict, package: dict):
+    """A package's entities, sorting groups and the esphome/web_server keys the config doesn't set, merged like
+    ESPHome's packages: the config's own keys win, entity lists are appended."""
+    for domain in SUPPORTED_DOMAINS + UNSUPPORTED_DOMAINS:
+        if package.get(domain):
+            config[domain] = list(config.get(domain) or []) + list(package[domain])
+    for key in ("esphome", "web_server"):
+        theirs = package.get(key)
+        if isinstance(theirs, dict):
+            mine = config.get(key) or {}
+            merged = {**theirs, **mine}
+            if key == "web_server":
+                merged["sorting_groups"] = list(mine.get("sorting_groups") or []) + list(theirs.get("sorting_groups") or [])
+            config[key] = merged
+
+
+def _extended(items: list) -> list:
+    """A domain's entries with ESPHome's `id: !extend <id>` applied: an entry with no platform whose id is another
+    entry's (the tag loads as the plain id, see _Loader) is merged into that one, its keys winning, wherever it
+    stands (a config's own entries come before its packages'), as pool-controller-s3.yaml puts the panel's
+    entities in « Screen »."""
+    items = [dict(i) for i in items if isinstance(i, dict)]
+    by_id = {i["id"]: i for i in items if "platform" in i and i.get("id")}
+    out = []
+    for item in items:
+        target = by_id.get(item.get("id")) if "platform" not in item else None
+        if target is not None:
+            target.update({k: v for k, v in item.items() if k != "id"})
+        else:
+            out.append(item)
+    return out
 
 
 def load_layout(path: str, extras: list[str] | None = None) -> Layout:
     with open(path, encoding="utf-8") as f:
         config = yaml.load(f, Loader=_Loader) or {}
-    # `name: !include file.yaml` loads as the plain file name (see _Loader).
-    included = [os.path.join(os.path.dirname(os.path.abspath(path)), v)
-                for v in (config.get("packages") or {}).values() if isinstance(v, str)]
-    packages = included + [e for e in extras or [] if os.path.abspath(e) not in included]
-    for extra in packages:
-        # A package's entities and sorting groups, appended like ESPHome's packages: merge would.
-        with open(extra, encoding="utf-8") as f:
+    root = os.path.abspath(path)
+    packages: list[str] = []
+
+    def include(file: str):
+        """A package and, depth first, the packages it includes itself; each file once."""
+        file = os.path.abspath(file)
+        if file == root or file in packages:
+            return
+        if not os.path.exists(file):
+            # ESPHome would refuse the config; the mock shows the rest, e.g. an S3 config before its panel exists.
+            print(f"[mock] {os.path.relpath(file)}: no such package, skipped", file=sys.stderr, flush=True)
+            return
+        packages.append(file)
+        with open(file, encoding="utf-8") as f:
             package = yaml.load(f, Loader=_Loader) or {}
-        for domain in SUPPORTED_DOMAINS + UNSUPPORTED_DOMAINS:
-            if package.get(domain):
-                config[domain] = list(config.get(domain) or []) + list(package[domain])
-        groups = (package.get("web_server") or {}).get("sorting_groups")
-        if groups:
-            web = config.setdefault("web_server", {}) or {}
-            web["sorting_groups"] = list(web.get("sorting_groups") or []) + list(groups)
-            config["web_server"] = web
+        _merge_package(config, package)
+        for sub in _package_files(package, os.path.dirname(file)):
+            include(sub)
+
+    for file in _package_files(config, os.path.dirname(root)) + list(extras or []):
+        include(file)
 
     core = config.get("esphome", {})
     web = config.get("web_server") or {}
@@ -209,7 +276,7 @@ def load_layout(path: str, extras: list[str] | None = None) -> Layout:
 
     entities = []
     for domain in SUPPORTED_DOMAINS:
-        for item in config.get(domain) or []:
+        for item in _extended(config.get(domain) or []):
             platform = item.get("platform", "")
             if item.get("name") and not item.get("internal"):
                 entities.append(make(domain, platform, item))
@@ -237,6 +304,7 @@ def load_layout(path: str, extras: list[str] | None = None) -> Layout:
         js_include=os.path.join(base, web["js_include"]) if web.get("js_include") else None,
         packages=packages,
         web=web,
+        log_history="log_history" in config,
     )
 
 
@@ -372,7 +440,21 @@ F = {
     "ack": "Acknowledge Fill Alarm",
     "acked": "Fill Alarm Acknowledged",
 }
-SIMULATED = set(N.values()) | set(W.values()) | set(S.values()) | set(U.values()) | set(F.values())
+# The S3 build's touch panel (local-panel.yaml, with --panel): settings the page writes, and
+# the touches the panel ignored while asleep, seeded with a few as after a damp night.
+P = {
+    "lang": "Panel Language",
+    "sleep": "Panel Sleep After",
+    "brightness": "Panel Brightness",
+    "theme": "Panel Theme",
+    "ignored": "Panel Ignored Touches",
+    "pin": "Panel PIN",
+    "pin_set": "Panel PIN Set",
+}
+# No PIN by default; Panel PIN is write-only, so its state is "" whatever is set.
+PANEL_DEFAULTS = {P["lang"]: "en", P["theme"]: "dark", P["sleep"]: 60.0, P["brightness"]: 100.0, P["ignored"]: 3.0, P["pin"]: "", P["pin_set"]: False}
+SIMULATED = (set(N.values()) | set(W.values()) | set(S.values()) | set(U.values()) | set(F.values())
+             | set(P.values()))
 
 # The simulated probe bus: made-up addresses, as ESPHome writes them (family
 # code 28 last), and what each probe measures. A fourth one hangs loose on the
@@ -1120,10 +1202,13 @@ class PoolSim:
             if e.name in SIMULATED and e.name in S.values():
                 continue  # SettingsSim holds them
             if e.domain == "number" and e.name not in self.numbers:
-                self.numbers[e.name] = float(e.get("initial_value", e.get("min_value", 0)))
+                # A setting restored from a global has no initial_value: its default is the firmware's.
+                self.numbers[e.name] = float(e.get("initial_value", PANEL_DEFAULTS.get(e.name, e.get("min_value", 0))))
             elif e.domain == "select" and e.name not in self.selects:
                 options = e.get("options", [])
-                self.selects[e.name] = e.get("initial_option", options[0] if options else "")
+                self.selects[e.name] = e.get("initial_option", PANEL_DEFAULTS.get(e.name, options[0] if options else ""))
+            elif e.name in (P["ignored"], P["pin"], P["pin_set"]):
+                self.static.setdefault(e.name, PANEL_DEFAULTS[e.name])
             elif e.name not in SIMULATED and e.name not in self.static:
                 self.static[e.name] = {"sensor": 0.0, "binary_sensor": False, "fan": False,
                                        "switch": False, "text_sensor": "--"}.get(e.domain)
@@ -1428,6 +1513,9 @@ class PoolSim:
         elif name == S["factory_reset"]:
             self.log("Factory reset: forgetting the page and OTA passwords, the API key and the saved Wi-Fi")
             self.settings.factory_reset()
+            if self.static.get(P["pin_set"]):
+                self.static[P["pin_set"]] = False
+                self.log("Factory reset: forgetting the Panel PIN")
             self.wifi.forget()
             self.started = time.time()  # the reboot
             self.log("Rebooted into setup mode, on the hotspot")
@@ -1719,6 +1807,48 @@ def entity_json(e: Entity, value, detail_all: bool, options: list | None = None)
     return out
 
 
+# components/log_history: the last 24 h (the device keeps them in a flash partition, which is not simulated), served as
+# JSON lines.
+HISTORY_MAX_AGE_S = 24 * 3600
+MOCK_UP_AT_START_S = 90  # the simulated controller booted this long before the mock started, so it has lines to show
+ANSI_LEVEL = {"E": ("1;31", 1), "W": ("0;33", 2), "I": ("0;32", 3)}  # colour, the logger's level number
+
+# What the controller logged in its first moments, for the history: (seconds after boot, level, tag, message).
+# The clock is set at 40 s: the lines before it have no UTC time, as on the device.
+HISTORY_SEED = [
+    (31.2, "I", "app:29", "Running through setup()..."),
+    (31.6, "I", "wifi:318", "WiFi Connecting to 'Maison'..."),
+    (34.9, "W", "wifi:633", "WiFi Connected! SSID='Maison'"),
+    (35.0, "I", "wifi:644", "  IP Address: 192.168.1.50"),
+    (36.4, "I", "onewire:41", "Found 3 probes on the bus"),
+    (37.8, "E", "ds18b20:87", "'Equipment Pad Temperature': CRC error, retrying"),
+    (38.5, "I", "ds18b20:92", "'Equipment Pad Temperature': read ok on the second try"),
+    (40.1, "I", "time:104", "Synchronized time with 'pool.ntp.org'"),
+    (41.0, "I", "api:151", "Home Assistant connected"),
+    (43.0, "I", "schedule:20", "Plan computed: 2 blocks, 8.5 h"),
+    (46.0, "I", "pump:57", "Pump Planned Speed is Medium"),
+    (50.3, "W", "wifi:402", "RSSI -78 dBm: weak signal"),
+] + [(52.0 + 6 * i, "I", "sensor:93", f"'Pool Temperature': Sending state {25.4 + 0.1 * (i % 3):.5f} °C with 1 decimals of accuracy")
+     for i in range(7)]
+
+# The boot before it: it started two hours before the mock did, ran an hour and a half, and ended with a power cut (no
+# shutdown line). (seconds after that boot, level, tag, message); its first lines, before its clock was set, have no UTC.
+PREVIOUS_BOOT_AGE_S = 2 * 3600
+PREVIOUS_BOOT_SEED = [
+    (30.8, "I", "app:29", "Running through setup()..."),
+    (33.9, "I", "wifi:644", "  IP Address: 192.168.1.50"),
+    (39.5, "I", "time:104", "Synchronized time with 'pool.ntp.org'"),
+    (41.7, "I", "api:151", "Home Assistant connected"),
+    (600.0, "I", "pump:57", "Pump Planned Speed is Low"),
+    (1810.0, "W", "wifi:402", "RSSI -81 dBm: weak signal"),
+    (2400.0, "I", "pump:57", "Pump Planned Speed is Medium"),
+    (3333.0, "E", "ds18b20:87", "'Pool Return Temperature': CRC error, retrying"),
+    (3333.9, "I", "ds18b20:92", "'Pool Return Temperature': read ok on the second try"),
+    (4800.0, "I", "pump:57", "Pump Planned Speed is Low"),
+    (5400.0, "I", "api:151", "Home Assistant disconnected"),
+]
+
+
 def sse(event: str, data: str, event_id: int | None = None, retry: int | None = None) -> bytes:
     lines = []
     if retry is not None:
@@ -1775,7 +1905,7 @@ class MockServer:
     def __init__(self, config_path: str, index_path: str | None, extras: list[str] | None = None,
                  hotspot: bool = False, fresh: bool = False, released: bool = True,
                  fill_off: bool = False, long_fill: bool = False, idle_s: float = 6 * 3600,
-                 install_fail: bool = False):
+                 install_fail: bool = False, log_history: bool = False):
         self.config_path = config_path
         self.index_path = index_path
         self.extras = extras or []
@@ -1783,9 +1913,17 @@ class MockServer:
         self.clients: list[Client] = []
         self.reload_clients: list[Client] = []
         self.event_id = 0
+        self.history: list[dict] = []  # components/log_history: {seq, up, utc, lvl, line}, oldest first
+        self.history_seq = 0
+        self.history_boot = 1  # the running boot's number, as the device recovers it from its flash
+        self.up_base_ms = MOCK_UP_AT_START_S * 1000  # the simulated controller's uptime when the mock started
+        self.history_on = log_history
         self.slow_states = 0.0  # --slow-states, in s
         self.sim = PoolSim(self.log, hotspot, fresh, released, fill_off, long_fill, idle_s, install_fail)
         self.layout = load_layout(config_path, self.extras)
+        self.history_on = log_history or self.layout.log_history
+        if self.history_on:
+            self.start_history()
         self.sim.adopt(self.layout.entities)
         self.sim.tick()
         self.sent = self.sim.snapshot()
@@ -1810,9 +1948,62 @@ class MockServer:
         for q in list(self.reload_clients if reload else self.clients):
             q.put(payload)
 
+    def uptime_ms(self) -> int:
+        sim = getattr(self, "sim", None)  # PoolSim logs while it is being built
+        return int((time.time() - (sim.started if sim else time.time())) * 1000) + self.up_base_ms
+
     def log(self, message: str):
+        """A line of the controller's log: the live stream gets it, with the controller's uptime in ms as its event
+        id as on the device (web_server sends millis()), and the history keeps it."""
         print(f"[sim] {message}", flush=True)
-        self.broadcast(sse("log", f"\033[0;32m[I][mock]: {message}\033[0m", self.next_id()))
+        up = self.uptime_ms()
+        line = f"\033[0;32m[I][mock]: {message}\033[0m"
+        self.remember(up, "I", line, time.time())
+        self.broadcast(sse("log", line, up))
+
+    # -- the log history (components/log_history, the S3 build)
+
+    def start_history(self):
+        """The history the controller already holds at the mock's start: the boot before (it ran for an hour and a half,
+        two hours ago), then the running one, 90 s old, which logged what the device logs in its first moments."""
+        self.history = []
+        self.history_seq = 0
+        now = time.time()
+        self.history_boot = 1
+        boot1_start = now - PREVIOUS_BOOT_AGE_S
+        for at, level, tag, message in PREVIOUS_BOOT_SEED:
+            colour = ANSI_LEVEL[level][0]
+            self.remember(int(at * 1000), level, f"\033[{colour}m[{level}][{tag}]: {message}\033[0m",
+                          boot1_start + at if at >= 40 else None)
+        self.history_boot = 2
+        boot_ms = self.up_base_ms
+        for at, level, tag, message in HISTORY_SEED:
+            up = int(at * 1000)
+            if up > boot_ms:
+                continue
+            colour = ANSI_LEVEL[level][0]
+            self.remember(up, level, f"\033[{colour}m[{level}][{tag}]: {message}\033[0m",
+                          now - (boot_ms - up) / 1000 if at >= 40 else None)
+
+    def remember(self, up: int, level: str, line: str, utc: float | None):
+        if not self.history_on:
+            return
+        with self.lock:
+            self.history_seq += 1
+            self.history.append({"seq": self.history_seq, "boot": self.history_boot, "up": up & 0xFFFFFFFF,
+                                 "utc": None if utc is None else int(utc), "lvl": ANSI_LEVEL[level][1], "line": line})
+            old = time.time() - HISTORY_MAX_AGE_S
+            while self.history and self.history[0]["utc"] is not None and self.history[0]["utc"] < old:
+                self.history.pop(0)
+
+    def history_body(self, after: int) -> bytes:
+        """GET /log/history?after=N: the lines newer than N as JSON lines, oldest first. An N above the newest seq is
+        not one this history issued: everything."""
+        with self.lock:
+            if after > self.history_seq:
+                after = 0
+            return "".join(json.dumps(h, ensure_ascii=False, separators=(",", ":")) + "\n"
+                           for h in self.history if h["seq"] > after).encode()
 
     def close_ended_streams(self):
         """The device closes the event streams of a session that ended, and those opened without one once the
@@ -1858,7 +2049,7 @@ class MockServer:
     def initial_events(self) -> list[bytes]:
         with self.lock:
             config = {"title": self.layout.title, "comment": "local mock", "ota": False,
-                      "log": self.layout.log, "lang": "en", "uptime": int(time.time() - self.sim.started)}
+                      "log": self.layout.log, "lang": "en", "uptime": self.uptime_ms() // 1000}
             events = [sse("ping", json.dumps(config), self.next_id(), retry=30000)]
             events += [sse("sorting_group", json.dumps({"name": n, "sorting_weight": w})) for n, w in self.layout.groups]
             snapshot = self.sim.snapshot()
@@ -1940,6 +2131,13 @@ class MockServer:
                         settings.timezone_name = value
                     else:
                         self.log(f"Timezone name refused: {value!r}")
+                elif name == P["pin"]:
+                    # local-panel.yaml: four digits, or "" to turn the PIN off; its state stays empty
+                    if value == "" or re.fullmatch(r"[0-9]{4}", value):
+                        self.sim.static[P["pin_set"]] = value != ""
+                        self.log(f"'{name}' {'set' if value else 'turned off'}")  # never echo it
+                    else:
+                        self.log(f"'{name}' refused: a PIN is four digits, or empty to turn it off")
                 elif name == W["join_password"]:
                     self.log(f"'{name}' set")  # never echo it
                     self.sim.wifi.join_password = value
@@ -1976,6 +2174,10 @@ class MockServer:
         """/__mock/reboot: the ticker drops every stream within a second, as the device's restart does."""
         with self.lock:
             self.sim.reboot(version)
+            self.up_base_ms = 0  # a new boot: the uptime starts over, the history and its seq go on
+            if self.history_on:
+                self.history_boot += 1
+                self.remember(self.uptime_ms(), "I", f"\033[0;32m[I][mock]: Booted on {self.sim.updates.installed}\033[0m", time.time())
 
     # -- background loops
 
@@ -1995,7 +2197,7 @@ class MockServer:
             self.publish_changes()
             if time.time() - last_ping >= 10:
                 last_ping = time.time()
-                uptime = json.dumps({"uptime": int(time.time() - self.sim.started)})
+                uptime = json.dumps({"uptime": self.uptime_ms() // 1000})
                 self.broadcast(sse("ping", uptime, self.next_id(), retry=30000))
 
     def watcher(self):
@@ -2085,8 +2287,9 @@ def make_handler(mock: MockServer):
             if self.command == "GET" and (path in PAGE_PATHS or mock.asset(path)):
                 return True
             with mock.lock:
-                # The event stream isn't activity: an open tab streams forever.
-                if mock.sim.settings.login.check(self.session(), refresh=path != "/events"):
+                # The event stream isn't activity: an open tab streams forever. Nor is the log history, which the page
+                # fetches by itself when a stream opens.
+                if mock.sim.settings.login.check(self.session(), refresh=path not in ("/events", "/log/history")):
                     return True
             self.send_body(401, b"Login required")
             return False
@@ -2149,6 +2352,10 @@ def make_handler(mock: MockServer):
                 return self.send_body(200, mock.index_html().encode(), "text/html; charset=utf-8")
             if path == "/events":
                 return self.stream(mock.clients, mock.initial_events(), self.session())
+            if path == "/log/history" and mock.history_on:
+                after = (parse_qs(url.query).get("after") or [""])[0]
+                body = mock.history_body(int(after) if after.isdigit() and len(after) <= 10 else 0)
+                return self.send_body(200, body, "application/x-ndjson")
             if path == "/__mock/reload":
                 return self.stream(mock.reload_clients, [])
             for route, attr, ctype in (("/0.css", "css_include", "text/css"), ("/0.js", "js_include", "text/javascript")):
@@ -2213,6 +2420,11 @@ def check(config_path: str, extras: list[str] | None = None) -> int:
     return 0
 
 
+def panel_package(config_path: str) -> str:
+    """The touch panel's package for --panel: local-panel.yaml beside the config."""
+    return os.path.join(os.path.dirname(os.path.abspath(config_path)), "local-panel.yaml")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("config", help="path to the ESPHome YAML (pool-controller.yaml)")
@@ -2231,6 +2443,11 @@ def main() -> int:
                         help="start with the fill meter turned off (Fill Meter)")
     parser.add_argument("--long-fill", action="store_true",
                         help="start with a fill running past Fill Alarm After: its alarm is on")
+    parser.add_argument("--panel", action="store_true",
+                        help="add the S3 build's touch panel entities (local-panel.yaml)")
+    parser.add_argument("--log-history", action="store_true",
+                        help="serve GET /log/history (the S3 build's last hour of logs) on any config; "
+                             "a config with a log_history: block has it already")
     parser.add_argument("--fresh", action="store_true",
                         help="start as a controller not set up yet (on its hotspot, nothing set)")
     parser.add_argument("--idle", type=float, default=6 * 3600, metavar="SECONDS",
@@ -2238,6 +2455,8 @@ def main() -> int:
     parser.add_argument("--slow-states", type=float, default=0, metavar="MS",
                         help="send a new page's first states MS apart, as the device does (it takes a few seconds)")
     args = parser.parse_args()
+    if args.panel:
+        args.extra.append(panel_package(args.config))
 
     if args.check:
         return check(args.config, args.extra)
@@ -2246,7 +2465,7 @@ def main() -> int:
     # otherwise wait out its timeout and SIGKILL.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     mock = MockServer(args.config, args.index, args.extra, args.hotspot, args.fresh, not args.no_release,
-                      args.fill_off, args.long_fill, args.idle, args.install_fail)
+                      args.fill_off, args.long_fill, args.idle, args.install_fail, args.log_history)
     mock.slow_states = args.slow_states / 1000
     threading.Thread(target=mock.ticker, daemon=True).start()
     threading.Thread(target=mock.watcher, daemon=True).start()

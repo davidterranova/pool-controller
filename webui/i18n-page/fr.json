@@ -106,6 +106,14 @@
       "resume": "Reprendre",
       "clear": "Vider",
       "none": "Aucune ligne pour l'instant. Le contrôleur n'envoie que les messages émis pendant que la page est ouverte (niveau INFO et au-dessus).",
+      "none_shown": "Aucune ligne à afficher ici.",
+      "earlier": "Avant au-dessus, en direct en dessous",
+      "history_note": "Le contrôleur garde les dernières 24 heures de messages, redémarrages compris.",
+      "restart": "Contrôleur redémarré",
+      "restart_n": {
+        "one": "Contrôleur redémarré",
+        "other": "Contrôleur redémarré {count} fois"
+      },
       "count": {
         "one": "{count} ligne",
         "other": "{count} lignes"

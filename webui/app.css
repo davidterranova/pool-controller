@@ -161,6 +161,8 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px 16px 40px; }
 .btn:disabled { opacity: .45; cursor: not-allowed; background: transparent; }
 .btn.fill:disabled { background: var(--raised); color: var(--secondary-text-color); }
 .btn.busy { opacity: .6; pointer-events: none; }
+/* « Log out of this browser », slotted under the card's Accès: as wide as its buttons (piscine-card's #accRows .btn) */
+piscine-card > .erow > .btn { min-width: 96px; }
 
 .banner { display: flex; gap: 10px; align-items: center; border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 500;
   background: var(--amber-soft); color: var(--amber); margin: 4px 0 8px; }
@@ -323,6 +325,10 @@ body.locked > .top, body.locked > .tabs, body.locked > main, body.locked > .wiza
 .log .config { color: var(--cool); }
 .log .debug, .log .verbose { color: var(--secondary-text-color); }
 .log .none { color: var(--secondary-text-color); font-style: italic; }
+.log .divider { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--secondary-text-color); font-size: 11px; font-style: italic; white-space: normal; }
+.log .divider::before, .log .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.log .divider.restart { color: var(--amber); font-style: normal; font-weight: 600; }
+.card .hint.lognote { margin: -8px 16px 14px; }
 
 /* ---------- piscine-card host */
 .panel-host { padding: 14px 16px 12px; }

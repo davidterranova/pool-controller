@@ -163,6 +163,18 @@ export const SCENARIOS = [
   // Calibrated probes (1.18.0): a slider under each reading, its line says what the probe itself reads.
   { id: "probe-offsets", name: "Sondes étalonnées", note: "Curseurs de décalage : +0,5 °C sur le bassin, −1,2 °C dehors, 0 au local technique", tab: "settings",
     states: { poolOffset: num("poolOffset", 0.5), outdoorOffset: num("outdoorOffset", -1.2) } },
+  // The ESP32-S3 build's touch panel (local-panel.yaml): Général › Écran, absent on a WROOM (every other scenario).
+  { id: "touch-panel", name: "Écran tactile (S3)", note: "Langue, thème, mise en veille et touchers ignorés de l'écran du contrôleur", tab: "controller",
+    states: { panelLang: { s: "fr", a: { options: ["en", "fr", "es"] } }, panelTheme: { s: "dark", a: { options: ["dark", "light"] } },
+      panelBrightness: { s: 70, a: { min: 10, max: 100, step: 5, mode: "slider", unit_of_measurement: "%", icon: "mdi:brightness-6" } },
+      panelSleep: { s: 120, a: { min: 15, max: 600, step: 15, mode: "slider", unit_of_measurement: "s", icon: "mdi:sleep" } },
+      panelIgnored: { s: "3", a: { state_class: "total_increasing" } },
+      // the screen PIN: write-only (no state), set; and no PIN on the next one
+      panelPin: "unknown", panelPinSet: "on" } },
+  { id: "touch-panel-no-pin", name: "Écran tactile (S3), sans code", note: "Code de l'écran désactivé : « Définir » ; la réinitialisation le liste", tab: "controller",
+    states: { panelLang: { s: "es", a: { options: ["en", "fr", "es"] } }, panelTheme: { s: "light", a: { options: ["dark", "light"] } },
+      panelSleep: { s: 60, a: { min: 15, max: 600, step: 15, mode: "slider", unit_of_measurement: "s", icon: "mdi:sleep" } },
+      panelIgnored: { s: "0", a: { state_class: "total_increasing" } }, panelPin: "unknown", panelPinSet: "off" } },
   { id: "no-stats", name: "Pas encore de statistiques", note: "Le recorder n'a rien compilé : graphiques vides", recorder: "empty" },
   { id: "no-meter", name: "Sans compteur d'eau", note: "Pas d'entité de volume : pas de section remplissage",
     states: { flow: null, volume: null, fillEnabled: null, fillAlarmAfter: null, fillRunning: null, fillTooLong: null, fillAck: null, fillAcked: null } },

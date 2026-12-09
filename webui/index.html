@@ -116,7 +116,7 @@
         <a role="tab" href="#reglages-controleur/securite" data-sub="securite" data-icon="shield-key-outline"><span data-i18n="page.ctl.tab.security">Security</span></a>
         <a role="tab" href="#reglages-controleur/systeme" data-sub="systeme" data-icon="console"><span data-i18n="page.ctl.tab.system">System</span></a>
       </nav>
-      <!-- Général: the firmware, then the Position (on its right from 1000px, below it on a phone) -->
+      <!-- Général: the firmware, then the Position and the touch panel's Écran (on its right from 1000px, below it on a phone) -->
       <div class="cols controller" id="sub-general" data-subpanel="general" role="tabpanel" hidden>
         <div class="stack col">
         <!-- Firmware: the version it runs, ESPHome's, its updates (updates.yaml), its uptime and chip temperature.
@@ -131,6 +131,11 @@
         <div class="stack" id="posStack" hidden>
           <h2 class="heading" data-icon="map-marker-outline"><span data-i18n="card.sec.position">Position</span></h2>
           <div id="posHost"></div>
+        </div>
+        <!-- Écran: the touch panel of the S3 build (local-panel.yaml); hidden on a controller without one -->
+        <div class="stack" id="screenStack" hidden>
+          <h2 class="heading" data-icon="monitor"><span data-i18n="card.sec.screen">Screen</span></h2>
+          <div id="screenHost"></div>
         </div>
         </div>
       </div>
@@ -217,6 +222,7 @@
               <button class="btn" id="logClear" data-i18n-title="page.log.clear" data-i18n-aria-label="page.log.clear" data-icon="delete-outline"></button>
             </div>
             <div class="log" id="log" role="log" aria-live="off"></div>
+            <p class="hint lognote" id="logNote" hidden data-i18n="page.log.history_note">The controller keeps the last 24 hours of messages, restarts included.</p>
           </div>
         </div>
         <!-- Redémarrer, then Réinitialiser: each confirmed first (device-settings.yaml) -->

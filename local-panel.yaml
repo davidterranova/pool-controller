@@ -1,0 +1,1534 @@
+# The touch panel (ESP32-S3 build; docs/plans/s3-panel.md): run the pool from the box, without a phone.
+# pool-controller-s3.yaml includes it as a package, and so does the preview (tools/panel-preview/), so it names its
+# hardware only by id: panel_display (the ST7796), panel_touch (the FT6336U), panel_backlight and auto_button come
+# from the S3's hardware block, or from the preview's stand-ins. So do panel_wifi_ssid, panel_wifi_ip and
+# panel_wifi_rssi (the Wi-Fi as the panel shows it: the host build has no Wi-Fi component). Everything else it reads
+# is the controller's own, by its id in pool-controller.yaml and its packages: manual_override,
+# manual_override_timeout_minutes, override_since_ms, last_commanded, sched_next_change, the probes
+# (pool_return_temp, pad_ambient_temp, outdoor_temp), freeze_protection_c, fill_meter_enabled, fill_today_sensor,
+# fill_months, fill_months_key, fill_too_long_sensor, uptime_sensor, firmware_version_text, update_status,
+# setup_state, local_time.
+#
+# Screens (480×320, landscape), laid out as the design note's mock (pool-local-panel.html, « The touch panel »):
+#   Home     the status bar (the panel's name, badges for freeze protection, a fill running too long and no Wi-Fi,
+#            the time, the Wi-Fi symbol; a tap opens Status); on the left the mode card, full height (« Pump », the
+#            mode in large type, then Auto: « Plan: Medium until 16:00 »; manual: « Manual · 1 h 12 min left · back
+#            to Auto at 15:32 » or « Manual, no time limit… », with an amber edge) with Change; on the right five
+#            tiles: Water, Equipment pad / Outdoor, Fill today / Fill this month across (without Fill Meter, the
+#            three probes across, one per row; a tile with no reading shows « — »).
+#   Sheet    the pump mode: Auto · Off · Low · Medium · High, then « For » 30 min · 1 h · 2 h · Never (disabled
+#            for Auto), a hint in amber (panel_ui.h's Sheet), Cancel · Apply. It opens on the current mode and the current
+#            Manual Override Timeout. Apply writes what the dashboard writes: Manual Override Timeout first, then
+#            Manual Override (Auto: Manual Override only), and logs both, in order.
+#   Status   Wi-Fi network, signal, IP address with a QR code of the page's address, firmware version, uptime,
+#            Update Status and Setup State (their codes, translated); Panel Brightness with − / + (steps of 10, at
+#            once, no PIN). Back returns home.
+#   PIN pad  « Change » while a Panel PIN is set and the panel is locked: four dots, a message (the prompt, « Wrong PIN »,
+#            or the lock with its time left), the keys 1–9, 0 and Delete, Cancel. The fourth digit submits. A right PIN
+#            opens the sheet and the panel stays unlocked until it sleeps; a wrong one empties the dots and shakes them.
+#            Five wrong PINs in a row lock the pad for 30 s, each further one doubles that up to 15 min (panel_ui.h's
+#            PinGuard; the count is RAM only). The PIN locks changes only: the readings, Status and the Auto button never
+#            ask for it. No PIN (the default): « Change » opens the sheet, as before.
+#
+# Behaviour:
+#   - After Panel Sleep After with no touch: the sheet is discarded, Home is shown, the backlight goes off and LVGL
+#     pauses (on_idle).
+#   - A touch on a sleeping screen only wakes it: LVGL hands no widget a touch while paused, and resumes on its
+#     release (resume_on_input). It is counted (Panel Ignored Touches); a burst logs a warning (panel_ui.h's
+#     TouchGuard: condensation shows as touches nobody made).
+#   - The Auto button: the S3's hardware block sets Auto (it works whatever the panel does); here it also discards
+#     the sheet, shows Home and wakes the screen.
+#   - Sleep also discards a half-typed PIN and locks the panel again (the PIN is asked again at the next « Change »).
+#   - The Auto button also closes the PIN pad (it never asks for the PIN).
+#   - Panel Language relabels every widget at once; Panel Theme recolours them at once (panel_apply_theme).
+#   - The backlight lights at Panel Brightness at boot and on every wake; a change shows at once while lit, and a
+#     sleeping screen stays dark (panel_backlight_on).
+#   - Every text is redrawn every 5 s (the readings, the time left), on a language change, and after Apply.
+#   - Log tag `panel`: wake, sleep, Panel Brightness, every Apply with what it wrote, the Auto button, ignored touches
+#     and bursts, and the PIN: the pad opening, each wrong PIN (never its digits), each lock, each unlock, Panel PIN
+#     set, changed or turned off.
+#
+# Texts: every one through panel_ui.h's T() / tr_prefix() from panel_i18n.h, never a literal
+# (.claude/rules/translations.md). panel_i18n.h is generated from i18n-panel/{en,fr,es}.json: make panel-i18n.
+#
+# Entities (names are English and never renamed once published):
+#   Panel Language          select, config: en, fr, es (codes; the page shows the languages' names)
+#   Panel Sleep After       number, config: 15–600 s, step 15, default 60
+#   Panel Brightness        number, config: 10–100 %, step 5, default 100: the backlight while lit
+#   Panel Theme             select, config: dark, light (codes; the page shows « Dark » / « Light »), default dark
+#   Panel Ignored Touches   sensor, diagnostic: touches that only woke the screen, since boot
+#   Panel PIN               text (password mode), config, write-only like Page Password: four digits, or "" to turn the PIN
+#                           off; anything else is refused with a warning. Its state stays empty and it is never logged.
+#   Panel PIN Set           binary sensor, diagnostic: on while a Panel PIN is set
+# Stable globals, never renamed (an NVS key is the md5 of its global's id):
+#   panel_lang     uint8_t (panel_i18n::Lang), default en
+#   panel_sleep_s  uint16_t, seconds, default 60
+#   panel_theme    uint8_t (panel_ui::Theme), default dark
+#   panel_brightness  uint8_t, %, default 100
+#   panel_pin      std::string, "" (off, the default) or four digits
+# Factory Reset forgets panel_pin: this file extends device-settings.yaml's factory_reset_extras script, which the button
+# runs before its reboot (an action appended to the button's own on_press would run after it).
+
+esphome:
+  # A list: pool-controller.yaml has its own. panel_ui.h includes panel_i18n.h, so both are copied.
+  includes:
+    - panel_i18n.h
+    - panel_ui.h
+  on_boot:
+    # After the globals are restored, before the first draw.
+    - priority: -100
+      then:
+        - lambda: |-
+            panel_ui::set_lang((panel_i18n::Lang) id(panel_lang));
+            panel_ui::set_theme((panel_ui::Theme) id(panel_theme));
+            panel_ui::on_missing = [](const char *key) { ESP_LOGW("panel", "no text for %s", key); };
+            id(panel_language).publish_state(panel_ui::lang_code(panel_ui::current_lang));
+            id(panel_sleep_after).publish_state(id(panel_sleep_s));
+            id(panel_theme_select).publish_state(panel_ui::theme_code(panel_ui::current_theme));
+            id(panel_ignored_touches).publish_state(0);
+            id(panel_brightness_number).publish_state(id(panel_brightness));
+            if (!id(panel_pin).empty() && !panel_ui::valid_pin(id(panel_pin))) {
+              ESP_LOGW("panel", "The stored Panel PIN isn't four digits: the PIN is off");
+              id(panel_pin).clear();
+            }
+            id(panel_pin_set).publish_state(!id(panel_pin).empty());
+        # The backlight came on at 100 % (restore_mode ALWAYS_ON): Panel Brightness's level from the first frame.
+        - script.execute: panel_backlight_on
+        - script.execute: panel_apply_theme
+        - script.execute: panel_refresh
+
+globals:
+  - id: panel_lang
+    type: uint8_t
+    restore_value: true
+    initial_value: '0'
+  - id: panel_sleep_s
+    type: uint16_t
+    restore_value: true
+    initial_value: '60'
+  - id: panel_theme
+    type: uint8_t
+    restore_value: true
+    initial_value: '0'
+  - id: panel_brightness
+    type: uint8_t
+    restore_value: true
+    initial_value: '100'
+  # The screen PIN: "" (off, the default) or four digits (panel_ui.h's valid_pin). 4 characters + the length byte.
+  - id: panel_pin
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 5
+    initial_value: '""'
+
+select:
+  # The panel's language, as a code (en, fr, es): the page shows the languages' names (S5), and the setup wizard
+  # sets it to the page's language. A change relabels the panel at once.
+  - platform: template
+    name: "Panel Language"
+    id: panel_language
+    icon: mdi:translate
+    entity_category: config
+    options: ["en", "fr", "es"]
+    set_action:
+      - lambda: |-
+          panel_ui::set_lang(panel_ui::lang_from_code(x.c_str()));
+          id(panel_lang) = panel_ui::current_lang;
+          id(panel_language).publish_state(x);
+          ESP_LOGI("panel", "Panel Language: %s", x.c_str());
+      - script.execute: panel_refresh
+      - script.execute: panel_settings_save
+  # The panel's colours, as a code (dark, light): dark is the design note's, light reads better in daylight. A change
+  # recolours the panel at once.
+  - platform: template
+    name: "Panel Theme"
+    id: panel_theme_select
+    icon: mdi:theme-light-dark
+    entity_category: config
+    options: ["dark", "light"]
+    set_action:
+      - lambda: |-
+          panel_ui::set_theme(panel_ui::theme_from_code(x.c_str()));
+          id(panel_theme) = panel_ui::current_theme;
+          id(panel_theme_select).publish_state(x);
+          ESP_LOGI("panel", "Panel Theme: %s", x.c_str());
+      - script.execute: panel_apply_theme
+      - script.execute: panel_refresh
+      - script.execute: panel_settings_save
+  # The pump mode, whoever changes it (the sheet, the page, Home Assistant, the expiry, the Auto button): the
+  # panel follows at once, not at its next 5 s refresh.
+  - id: !extend manual_override
+    on_value:
+      - script.execute: panel_refresh
+
+text:
+  # The screen PIN, write-only like Page Password: its state stays empty, and it is never logged. Four digits, or ""
+  # to turn it off; anything else is refused with a warning. « Change » asks for it (the pad), once per wake.
+  - platform: template
+    name: "Panel PIN"
+    id: panel_pin_text
+    icon: mdi:dialpad
+    entity_category: config
+    mode: password
+    min_length: 0
+    max_length: 4
+    set_action:
+      - lambda: |-
+          if (!x.empty() && !panel_ui::valid_pin(x)) {
+            ESP_LOGW("panel", "Panel PIN refused: a PIN is four digits, or empty to turn it off");
+            return;
+          }
+          bool was_set = !id(panel_pin).empty();
+          id(panel_pin) = x;
+          panel_ui::pin_guard.relock();
+          id(panel_pin_set).publish_state(!x.empty());
+          ESP_LOGI("panel", "%s", x.empty() ? "Panel PIN turned off" : (was_set ? "Panel PIN changed" : "Panel PIN set"));
+      # A pad that was open asks for a PIN that no longer is: back to Home.
+      - if:
+          condition:
+            lambda: 'return panel_ui::pin_pad.is_open();'
+          then:
+            - lambda: 'panel_ui::pin_pad.close();'
+            - lvgl.page.show: panel_home
+      - script.execute: panel_settings_save
+
+number:
+  # How long the screen stays lit with no touch. A touch on a sleeping screen only wakes it.
+  - platform: template
+    name: "Panel Sleep After"
+    id: panel_sleep_after
+    icon: mdi:sleep
+    entity_category: config
+    unit_of_measurement: s
+    device_class: duration
+    mode: box
+    min_value: 15
+    max_value: 600
+    step: 15
+    lambda: 'return (float) id(panel_sleep_s);'
+    set_action:
+      - lambda: |-
+          id(panel_sleep_s) = (uint16_t) lroundf(x);
+          id(panel_sleep_after).publish_state(id(panel_sleep_s));
+          ESP_LOGI("panel", "Panel Sleep After: %u s", (unsigned) id(panel_sleep_s));
+      - script.execute: panel_settings_save
+  # The backlight's level while lit. 10 % is the floor: a lit screen never looks dead. A change shows at once while
+  # lit; asleep, the screen stays dark and wakes at the new level.
+  - platform: template
+    name: "Panel Brightness"
+    id: panel_brightness_number
+    icon: mdi:brightness-6
+    entity_category: config
+    unit_of_measurement: "%"
+    mode: slider
+    min_value: 10
+    max_value: 100
+    step: 5
+    lambda: 'return (float) id(panel_brightness);'
+    set_action:
+      - lambda: |-
+          id(panel_brightness) = (uint8_t) std::clamp<long>(lroundf(x), 10, 100);
+          id(panel_brightness_number).publish_state(id(panel_brightness));
+          ESP_LOGI("panel", "Panel Brightness: %u %%", (unsigned) id(panel_brightness));
+      - script.execute: panel_refresh
+      - if:
+          condition:
+            not:
+              - lvgl.is_paused
+          then:
+            - script.execute: panel_backlight_on
+      - script.execute: panel_settings_save
+
+sensor:
+  # Touches that only woke a sleeping screen, since boot. Condensation shows here first: touches nobody made.
+  - platform: template
+    name: "Panel Ignored Touches"
+    id: panel_ignored_touches
+    icon: mdi:gesture-tap
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: never
+
+# The Auto button (the S3's hardware block sets Auto on its press): it also discards the sheet and wakes the screen.
+binary_sensor:
+  - id: !extend auto_button
+    on_press:
+      - script.execute: panel_auto_button
+  # Whether a Panel PIN is set: the PIN itself is write-only.
+  - platform: template
+    name: "Panel PIN Set"
+    id: panel_pin_set
+    icon: mdi:lock-outline
+    entity_category: diagnostic
+
+touchscreen:
+  - id: !extend panel_touch
+    on_touch:
+      - if:
+          condition: lvgl.is_paused
+          then:
+            - lambda: |-
+                auto &g = panel_ui::touch_guard;
+                bool burst = g.ignored(millis());
+                ESP_LOGI("panel", "Touch while asleep: it only wakes the screen (%u since boot)", (unsigned) g.count());
+                if (burst)
+                  ESP_LOGW("panel", "%u touches within %u min while asleep: condensation on the glass?",
+                           (unsigned) panel_ui::TouchGuard::BURST_COUNT,
+                           (unsigned) (panel_ui::TouchGuard::BURST_WINDOW_MS / 60000));
+                id(panel_ignored_touches).publish_state(g.count());
+
+# Montserrat (LVGL's own face) with GF_Latin_Core, which holds every accent of the three languages, ° and …; plus
+# ³ for m³. tools/i18n/panel-header.mjs reads these glyph sets: make panel-i18n fails when a text needs a character
+# a font lacks. The sizes follow the design note's mock (pool-local-panel.html, « The touch panel »), drawn at
+# 480 px: 14 (the bar, a tile's name, units, badges), 16 (the mode's line, the hint, the status rows), 16 semibold
+# (buttons), 20 semibold (titles), 28 semibold (readings), 32 bold (the mode).
+font:
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 500
+    id: panel_font_xs
+    size: 14
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+    glyphs: "³"
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 400
+    id: panel_font_s
+    size: 16
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+    glyphs: "³"
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 600
+    id: panel_font_b
+    size: 16
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+    glyphs: "³"
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 600
+    id: panel_font_m
+    size: 20
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+    glyphs: "³"
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 600
+    id: panel_font_l
+    size: 28
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+    glyphs: "³"
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 700
+    id: panel_font_xl
+    size: 32
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+    glyphs: "³"
+
+# The colours below are the dark theme's (the design note's mock), so the first frame is right: panel_apply_theme
+# sets Panel Theme's on every style and widget that has one, from panel_ui.h's PALETTES. A new colour goes there.
+lvgl:
+  displays: [panel_display]
+  touchscreens: [panel_touch]
+  default_font: panel_font_s
+  bg_color: 0x12181B
+  text_color: 0xEEF4F5
+  # Dims to nothing: the backlight off, LVGL paused. A touch only resumes it (resume_on_input, on by default).
+  on_idle:
+    - timeout: !lambda 'return (uint32_t) id(panel_sleep_s) * 1000u;'
+      then:
+        - script.execute: panel_sleep
+  on_resume:
+    - script.execute: panel_backlight_on
+    - logger.log: {level: INFO, tag: panel, format: "Wake: backlight on"}
+  style_definitions:
+    # LVGL's theme gives every container a dark text colour, which its labels inherit: the panel's containers set
+    # the light one.
+    - id: panel_box
+      text_color: 0xEEF4F5
+      bg_opa: TRANSP
+      border_width: 0
+      radius: 0
+      pad_all: 0
+    - id: panel_bar_style
+      bg_color: 0x0B1012
+      bg_opa: COVER
+      border_width: 0
+      radius: 0
+      pad_all: 0
+    - id: panel_bar_text
+      text_font: panel_font_xs
+      text_color: 0x8DA2A6
+    - id: panel_card
+      text_color: 0xEEF4F5
+      bg_color: 0x1E272B
+      bg_opa: COVER
+      radius: 10
+      border_width: 0
+      border_color: 0xFFB23E
+      shadow_width: 0
+      pad_left: 12
+      pad_right: 12
+      pad_top: 10
+      pad_bottom: 10
+    - id: panel_key
+      text_font: panel_font_xs
+      text_color: 0x8DA2A6
+    - id: panel_unit
+      text_font: panel_font_xs
+      text_color: 0x8DA2A6
+      pad_bottom: 5
+    - id: panel_badge
+      radius: 8
+      bg_opa: COVER
+      pad_left: 7
+      pad_right: 7
+      pad_top: 1
+      pad_bottom: 1
+      text_color: 0xFFFFFF
+      text_font: panel_font_xs
+    - id: panel_primary
+      bg_color: 0x4FC3D0
+      text_color: 0x04191C
+  theme:
+    button:
+      bg_color: 0x1E272B
+      bg_opa: COVER
+      border_width: 0
+      radius: 8
+      shadow_width: 0
+      text_color: 0xEEF4F5
+      pad_all: 2
+      pressed:
+        bg_color: 0x2B373C
+      checked:
+        bg_color: 0x4FC3D0
+        text_color: 0x04191C
+      disabled:
+        opa: 30%
+  pages:
+    # ------------------------------------------------------------------------------------------------------ home
+    - id: panel_home
+      scrollbar_mode: "OFF"
+      widgets:
+        # The status bar: the panel's name (hidden while a badge shows), the badges, the time and Wi-Fi. A tap
+        # opens Status.
+        - obj:
+            id: panel_bar
+            x: 0
+            y: 0
+            width: 480
+            height: 34
+            styles: panel_bar_style
+            clickable: true
+            scrollbar_mode: "OFF"
+            on_click:
+              - script.execute: panel_show_status
+            widgets:
+              - label: {id: panel_title, x: 14, align: left_mid, styles: panel_bar_text, text: ""}
+              - obj:
+                  x: 14
+                  y: 0
+                  width: 452
+                  height: 34
+                  styles: panel_box
+                  # A tap goes to the bar.
+                  clickable: false
+                  scrollbar_mode: "OFF"
+                  layout:
+                    type: flex
+                    flex_flow: row
+                    flex_align_main: end
+                    flex_align_cross: center
+                    flex_align_track: center
+                    pad_column: 8
+                  widgets:
+                    - label: {id: panel_badge_freeze, styles: panel_badge, bg_color: 0x1E88E5, hidden: true, text: ""}
+                    - label: {id: panel_badge_fill, styles: panel_badge, bg_color: 0xD9480F, hidden: true, text: ""}
+                    - label: {id: panel_badge_wifi, styles: panel_badge, bg_color: 0x6B7785, hidden: true, text: ""}
+                    - label: {id: panel_clock, styles: panel_bar_text, text: ""}
+                    # LVGL's symbol font: its Wi-Fi sign (LV_SYMBOL_WIFI, U+F1EB), written as an escape so no editor drops it.
+                    - label: {id: panel_wifi_icon, text_font: montserrat_14, text: "\uF1EB"}
+        # The mode card: what the pump does, and Change. Its edge turns amber while a speed is forced.
+        - obj:
+            id: panel_mode_card
+            x: 14
+            y: 46
+            width: 176
+            height: 260
+            styles: panel_card
+            scrollbar_mode: "OFF"
+            widgets:
+              - label: {id: panel_mode_name, x: 0, y: 0, width: 100%, long_mode: dot, styles: panel_key, text: ""}
+              - label: {id: panel_mode_value, x: 0, y: 18, width: 100%, height: 40, long_mode: dot, text_font: panel_font_xl, text: ""}
+              - label: {id: panel_mode_line, x: 0, y: 60, width: 100%, long_mode: wrap, text_font: panel_font_s, text_color: 0x8DA2A6, text: ""}
+              - button:
+                  id: panel_change
+                  align: bottom_left
+                  width: 124
+                  height: 48
+                  styles: panel_primary
+                  on_click:
+                    - script.execute: panel_change_pressed
+                  widgets:
+                    - label: {id: panel_change_label, align: center, text_font: panel_font_b, text: ""}
+        # The tiles. With Fill Meter on: Water, Equipment pad / Outdoor, Fill today / Fill this month across. With
+        # it off, panel_refresh hides the fill tiles and stretches the three probes' tiles across, one per row.
+        - obj:
+            id: panel_water_tile
+            x: 198
+            y: 46
+            width: 130
+            height: 81
+            styles: panel_card
+            pad_top: 8
+            pad_bottom: 3
+            scrollbar_mode: "OFF"
+            widgets:
+              - label: {id: panel_water_name, x: 0, y: 0, width: 100%, long_mode: wrap, styles: panel_key, text_line_space: -2, text: ""}
+              - obj:
+                  align: bottom_left
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  clickable: false
+                  layout: {type: flex, flex_flow: row, flex_align_cross: end, pad_column: 4}
+                  widgets:
+                    - label: {id: panel_water_value, text_font: panel_font_l, text: ""}
+                    - label: {id: panel_water_unit, styles: panel_unit, text: ""}
+        - obj:
+            id: panel_pad_tile
+            x: 336
+            y: 46
+            width: 130
+            height: 81
+            styles: panel_card
+            pad_top: 8
+            pad_bottom: 3
+            scrollbar_mode: "OFF"
+            widgets:
+              - label: {id: panel_pad_name, x: 0, y: 0, width: 100%, long_mode: wrap, styles: panel_key, text_line_space: -2, text: ""}
+              - obj:
+                  align: bottom_left
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  clickable: false
+                  layout: {type: flex, flex_flow: row, flex_align_cross: end, pad_column: 4}
+                  widgets:
+                    - label: {id: panel_pad_value, text_font: panel_font_l, text: ""}
+                    - label: {id: panel_pad_unit, styles: panel_unit, text: ""}
+        - obj:
+            id: panel_outdoor_tile
+            x: 198
+            y: 135
+            width: 130
+            height: 81
+            styles: panel_card
+            pad_top: 8
+            pad_bottom: 3
+            scrollbar_mode: "OFF"
+            widgets:
+              - label: {id: panel_outdoor_name, x: 0, y: 0, width: 100%, long_mode: wrap, styles: panel_key, text_line_space: -2, text: ""}
+              - obj:
+                  align: bottom_left
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  clickable: false
+                  layout: {type: flex, flex_flow: row, flex_align_cross: end, pad_column: 4}
+                  widgets:
+                    - label: {id: panel_outdoor_value, text_font: panel_font_l, text: ""}
+                    - label: {id: panel_outdoor_unit, styles: panel_unit, text: ""}
+        - obj:
+            id: panel_fill_today_tile
+            x: 336
+            y: 135
+            width: 130
+            height: 81
+            styles: panel_card
+            pad_top: 8
+            pad_bottom: 3
+            scrollbar_mode: "OFF"
+            widgets:
+              - label: {id: panel_fill_today_name, x: 0, y: 0, width: 100%, long_mode: wrap, styles: panel_key, text_line_space: -2, text: ""}
+              - obj:
+                  align: bottom_left
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  clickable: false
+                  layout: {type: flex, flex_flow: row, flex_align_cross: end, pad_column: 4}
+                  widgets:
+                    - label: {id: panel_fill_today_value, text_font: panel_font_l, text: ""}
+                    - label: {id: panel_fill_today_unit, styles: panel_unit, text: ""}
+        - obj:
+            id: panel_fill_month_tile
+            x: 198
+            y: 224
+            width: 268
+            height: 82
+            styles: panel_card
+            pad_top: 8
+            pad_bottom: 3
+            scrollbar_mode: "OFF"
+            widgets:
+              - label: {id: panel_fill_month_name, x: 0, y: 0, width: 100%, long_mode: wrap, styles: panel_key, text_line_space: -2, text: ""}
+              - obj:
+                  align: bottom_left
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  clickable: false
+                  layout: {type: flex, flex_flow: row, flex_align_cross: end, pad_column: 4}
+                  widgets:
+                    - label: {id: panel_fill_month_value, text_font: panel_font_l, text: ""}
+                    - label: {id: panel_fill_month_unit, styles: panel_unit, text: ""}
+
+    # ----------------------------------------------------------------------------------------- pump-mode sheet
+    - id: panel_sheet_page
+      scrollbar_mode: "OFF"
+      widgets:
+        - obj:
+            x: 0
+            y: 0
+            width: 480
+            height: 34
+            styles: panel_bar_style
+            widgets:
+              - label: {id: panel_sheet_title, x: 14, align: left_mid, styles: panel_bar_text, text: ""}
+              - label: {id: panel_sheet_clock, x: -14, align: right_mid, styles: panel_bar_text, text: ""}
+        - button:
+            id: panel_sheet_auto
+            x: 14
+            y: 46
+            width: 86
+            height: 50
+            checkable: true
+            on_click:
+              - lambda: 'panel_ui::sheet.choose_mode(panel_ui::AUTO);'
+              - script.execute: panel_sheet_draw
+            widgets:
+              - label: {id: panel_sheet_auto_label, align: center, text_font: panel_font_b, text: ""}
+        - button:
+            id: panel_sheet_off
+            x: 105
+            y: 46
+            width: 86
+            height: 50
+            checkable: true
+            on_click:
+              - lambda: 'panel_ui::sheet.choose_mode(panel_ui::OFF);'
+              - script.execute: panel_sheet_draw
+            widgets:
+              - label: {id: panel_sheet_off_label, align: center, text_font: panel_font_b, text: ""}
+        - button:
+            id: panel_sheet_low
+            x: 196
+            y: 46
+            width: 86
+            height: 50
+            checkable: true
+            on_click:
+              - lambda: 'panel_ui::sheet.choose_mode(panel_ui::LOW);'
+              - script.execute: panel_sheet_draw
+            widgets:
+              - label: {id: panel_sheet_low_label, align: center, text_font: panel_font_b, text: ""}
+        - button:
+            id: panel_sheet_medium
+            x: 287
+            y: 46
+            width: 86
+            height: 50
+            checkable: true
+            on_click:
+              - lambda: 'panel_ui::sheet.choose_mode(panel_ui::MEDIUM);'
+              - script.execute: panel_sheet_draw
+            widgets:
+              - label: {id: panel_sheet_medium_label, align: center, text_font: panel_font_b, text: ""}
+        - button:
+            id: panel_sheet_high
+            x: 378
+            y: 46
+            width: 86
+            height: 50
+            checkable: true
+            on_click:
+              - lambda: 'panel_ui::sheet.choose_mode(panel_ui::HIGH);'
+              - script.execute: panel_sheet_draw
+            widgets:
+              - label: {id: panel_sheet_high_label, align: center, text_font: panel_font_b, text: ""}
+        - label: {id: panel_sheet_for, x: 14, y: 106, styles: panel_key, text: ""}
+        - button:
+            id: panel_sheet_30
+            x: 14
+            y: 130
+            width: 109
+            height: 50
+            checkable: true
+            on_click:
+              - lambda: 'panel_ui::sheet.choose_minutes(panel_ui::DURATIONS[0]);'
+              - script.execute: panel_sheet_draw
+            widgets:
+              - label: {id: panel_sheet_30_label, align: center, text_font: panel_font_b, text: ""}
+        - button:
+            id: panel_sheet_60
+            x: 128
+            y: 130
+            width: 109
+            height: 50
+            checkable: true
+            on_click:
+              - lambda: 'panel_ui::sheet.choose_minutes(panel_ui::DURATIONS[1]);'
+              - script.execute: panel_sheet_draw
+            widgets:
+              - label: {id: panel_sheet_60_label, align: center, text_font: panel_font_b, text: ""}
+        - button:
+            id: panel_sheet_120
+            x: 242
+            y: 130
+            width: 109
+            height: 50
+            checkable: true
+            on_click:
+              - lambda: 'panel_ui::sheet.choose_minutes(panel_ui::DURATIONS[2]);'
+              - script.execute: panel_sheet_draw
+            widgets:
+              - label: {id: panel_sheet_120_label, align: center, text_font: panel_font_b, text: ""}
+        - button:
+            id: panel_sheet_never
+            x: 356
+            y: 130
+            width: 109
+            height: 50
+            checkable: true
+            on_click:
+              - lambda: 'panel_ui::sheet.choose_minutes(panel_ui::DURATIONS[3]);'
+              - script.execute: panel_sheet_draw
+            widgets:
+              - label: {id: panel_sheet_never_label, align: center, text_font: panel_font_b, text: ""}
+        - label: {id: panel_sheet_hint, x: 14, y: 190, width: 452, long_mode: wrap, text_font: panel_font_s, text_color: 0xFFB23E, text: ""}
+        - button:
+            id: panel_sheet_cancel
+            x: 216
+            y: 258
+            width: 120
+            height: 48
+            bg_color: 0x2B373C
+            on_click:
+              - lambda: 'ESP_LOGI("panel", "Sheet cancelled: nothing written");'
+              - script.execute: panel_close_sheet
+            widgets:
+              - label: {id: panel_sheet_cancel_label, align: center, text_font: panel_font_b, text: ""}
+        - button:
+            id: panel_sheet_apply
+            x: 346
+            y: 258
+            width: 120
+            height: 48
+            styles: panel_primary
+            on_click:
+              - script.execute: panel_apply
+            widgets:
+              - label: {id: panel_sheet_apply_label, align: center, text_font: panel_font_b, text: ""}
+
+    # --------------------------------------------------------------------------------------------- PIN pad
+    # « Change » while a Panel PIN is set and the panel is locked (panel_ui.h's PinGuard). Four dots, the message
+    # (the prompt, a wrong PIN, a lock with its time left), Cancel; the keys on the right, 1–9, 0 and Delete. The
+    # fourth digit submits.
+    - id: panel_pin_page
+      scrollbar_mode: "OFF"
+      widgets:
+        - obj:
+            x: 0
+            y: 0
+            width: 480
+            height: 34
+            styles: panel_bar_style
+            widgets:
+              - label: {id: panel_pin_title, x: 14, align: left_mid, styles: panel_bar_text, text: ""}
+              - label: {id: panel_pin_clock, x: -14, align: right_mid, styles: panel_bar_text, text: ""}
+        # The dots shake on a wrong PIN (panel_pin_shake): their container moves, not each dot.
+        - obj:
+            id: panel_pin_dots
+            x: 14
+            y: 62
+            width: 196
+            height: 26
+            styles: panel_box
+            clickable: false
+            scrollbar_mode: "OFF"
+            widgets:
+              - obj: {id: panel_pin_dot0, x: 30, y: 2, width: 22, height: 22, radius: 11, pad_all: 0, shadow_width: 0, border_width: 2, border_color: 0x8DA2A6, bg_color: 0x4FC3D0, bg_opa: TRANSP, clickable: false, scrollbar_mode: "OFF"}
+              - obj: {id: panel_pin_dot1, x: 68, y: 2, width: 22, height: 22, radius: 11, pad_all: 0, shadow_width: 0, border_width: 2, border_color: 0x8DA2A6, bg_color: 0x4FC3D0, bg_opa: TRANSP, clickable: false, scrollbar_mode: "OFF"}
+              - obj: {id: panel_pin_dot2, x: 106, y: 2, width: 22, height: 22, radius: 11, pad_all: 0, shadow_width: 0, border_width: 2, border_color: 0x8DA2A6, bg_color: 0x4FC3D0, bg_opa: TRANSP, clickable: false, scrollbar_mode: "OFF"}
+              - obj: {id: panel_pin_dot3, x: 144, y: 2, width: 22, height: 22, radius: 11, pad_all: 0, shadow_width: 0, border_width: 2, border_color: 0x8DA2A6, bg_color: 0x4FC3D0, bg_opa: TRANSP, clickable: false, scrollbar_mode: "OFF"}
+        - label: {id: panel_pin_message, x: 14, y: 106, width: 196, long_mode: wrap, text_font: panel_font_s, text_color: 0x8DA2A6, text: ""}
+        - button:
+            id: panel_pin_cancel_button
+            x: 14
+            y: 258
+            width: 120
+            height: 48
+            bg_color: 0x2B373C
+            on_click:
+              - script.execute: panel_pin_cancel
+            widgets:
+              - label: {id: panel_pin_cancel_label, align: center, text_font: panel_font_b, text: ""}
+        - button:
+            id: panel_pin_k1
+            x: 228
+            y: 46
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 1}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "1"}
+        - button:
+            id: panel_pin_k2
+            x: 310
+            y: 46
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 2}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "2"}
+        - button:
+            id: panel_pin_k3
+            x: 392
+            y: 46
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 3}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "3"}
+        - button:
+            id: panel_pin_k4
+            x: 228
+            y: 110
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 4}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "4"}
+        - button:
+            id: panel_pin_k5
+            x: 310
+            y: 110
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 5}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "5"}
+        - button:
+            id: panel_pin_k6
+            x: 392
+            y: 110
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 6}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "6"}
+        - button:
+            id: panel_pin_k7
+            x: 228
+            y: 174
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 7}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "7"}
+        - button:
+            id: panel_pin_k8
+            x: 310
+            y: 174
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 8}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "8"}
+        - button:
+            id: panel_pin_k9
+            x: 392
+            y: 174
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 9}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "9"}
+        - button:
+            id: panel_pin_k0
+            x: 310
+            y: 238
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: {id: panel_pin_key, digit: 0}
+            widgets:
+              - label: {align: center, text_font: panel_font_l, text: "0"}
+        - button:
+            id: panel_pin_k_del
+            x: 392
+            y: 238
+            width: 74
+            height: 58
+            on_click:
+              - script.execute: panel_pin_delete
+            widgets:
+              - label: {id: panel_pin_delete_label, align: center, text_font: panel_font_s, text: ""}
+
+
+    # ----------------------------------------------------------------------------------------------- status
+    - id: panel_status_page
+      scrollbar_mode: "OFF"
+      widgets:
+        - obj:
+            x: 0
+            y: 0
+            width: 480
+            height: 34
+            styles: panel_bar_style
+            widgets:
+              - label: {id: panel_status_title, x: 14, align: left_mid, styles: panel_bar_text, text: ""}
+              - label: {id: panel_status_clock, x: -14, align: right_mid, styles: panel_bar_text, text: ""}
+        - obj:
+            x: 14
+            y: 46
+            width: 320
+            height: 206
+            styles: panel_box
+            # Long states (setup incomplete, an update message) can outgrow it: it scrolls, its bar showing then.
+            scrollbar_mode: AUTO
+            layout:
+              type: flex
+              flex_flow: column
+              pad_row: 4
+            widgets:
+              - obj:
+                  width: 320
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  scrollbar_mode: "OFF"
+                  widgets:
+                    - label: {id: panel_st_network_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_network, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
+              - obj:
+                  width: 320
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  scrollbar_mode: "OFF"
+                  widgets:
+                    - label: {id: panel_st_signal_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_signal, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
+              - obj:
+                  width: 320
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  scrollbar_mode: "OFF"
+                  widgets:
+                    - label: {id: panel_st_ip_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_ip, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
+              - obj:
+                  width: 320
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  scrollbar_mode: "OFF"
+                  widgets:
+                    - label: {id: panel_st_version_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_version, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
+              - obj:
+                  width: 320
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  scrollbar_mode: "OFF"
+                  widgets:
+                    - label: {id: panel_st_uptime_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_uptime, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
+              - obj:
+                  width: 320
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  scrollbar_mode: "OFF"
+                  widgets:
+                    - label: {id: panel_st_update_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_update, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
+              - obj:
+                  width: 320
+                  height: SIZE_CONTENT
+                  styles: panel_box
+                  scrollbar_mode: "OFF"
+                  widgets:
+                    - label: {id: panel_st_setup_name, x: 0, y: 1, width: 126, long_mode: wrap, styles: panel_key, text: ""}
+                    - label: {id: panel_st_setup, x: 132, y: 0, width: 188, long_mode: wrap, text_font: panel_font_s, text: ""}
+        # The page's address, to open it from a phone: dark on a light frame, as a camera expects.
+        - obj:
+            id: panel_st_qr_frame
+            x: 352
+            y: 46
+            width: 114
+            height: 114
+            bg_color: 0xFFFFFF
+            bg_opa: COVER
+            border_width: 0
+            radius: 6
+            pad_all: 4
+            scrollbar_mode: "OFF"
+            widgets:
+              - qrcode:
+                  id: panel_st_qr
+                  align: center
+                  size: 106
+                  text: " "
+        - label: {id: panel_st_scan, x: 348, y: 166, width: 122, long_mode: wrap, text_align: center, styles: panel_key, text: ""}
+        # Panel Brightness, at the box where it gets adjusted: − / + in steps of 10, at once, no PIN (comfort, not
+        # control). It writes the number itself, so the page and Home Assistant follow.
+        - label: {id: panel_st_bright_name, x: 14, y: 270, width: 120, long_mode: wrap, styles: panel_key, text: ""}
+        - button:
+            id: panel_st_bright_down
+            x: 136
+            y: 258
+            width: 56
+            height: 48
+            bg_color: 0x2B373C
+            on_click:
+              - script.execute: {id: panel_brightness_step, steps: -1}
+            widgets:
+              - label: {align: center, text_font: panel_font_b, text: "−"}  # i18n-ignore: a sign
+        - label: {id: panel_st_bright, x: 194, y: 270, width: 78, text_align: center, text_font: panel_font_b, text: ""}
+        - button:
+            id: panel_st_bright_up
+            x: 274
+            y: 258
+            width: 56
+            height: 48
+            bg_color: 0x2B373C
+            on_click:
+              - script.execute: {id: panel_brightness_step, steps: 1}
+            widgets:
+              - label: {align: center, text_font: panel_font_b, text: "+"}  # i18n-ignore: a sign
+        - button:
+            id: panel_status_back
+            x: 346
+            y: 258
+            width: 120
+            height: 48
+            bg_color: 0x2B373C
+            on_click:
+              - lvgl.page.show: panel_home
+            widgets:
+              - label: {id: panel_status_back_label, align: center, text_font: panel_font_b, text: ""}
+
+script:
+  # Factory Reset forgets the screen PIN with the passwords: it is access. device-settings.yaml's button runs this script
+  # before its reboot (the WROOM has the script too, and nothing more to forget).
+  - id: !extend factory_reset_extras
+    then:
+      - lambda: |-
+          ESP_LOGW("panel", "Factory reset: forgetting the Panel PIN");
+          id(panel_pin).clear();
+          id(panel_pin_set).publish_state(false);
+          panel_ui::pin_guard.relock();
+
+  # Every text of every screen, in the panel's language: on boot, on a Panel Language change, every 5 s, and
+  # after Apply. A label is only touched when its text changes, so LVGL redraws what changed.
+  - id: panel_refresh
+    mode: queued
+    max_runs: 2
+    then:
+      - lambda: |-
+          using namespace panel_ui;
+          const Lang L = current_lang;
+          auto set = [](lv_obj_t *o, const std::string &s) {
+            if (std::strcmp(lv_label_get_text(o), s.c_str()) != 0)
+              lv_label_set_text(o, s.c_str());
+          };
+          auto show = [](lv_obj_t *o, bool on) {
+            lv_obj_set_hidden(o, !on);
+          };
+
+          // The clock now, if any.
+          int now_minute = -1, now_second = 0;
+          uint32_t this_month = 0;
+          auto now = id(local_time).now();
+          if (now.is_valid()) {
+            now_minute = now.hour * 60 + now.minute;
+            now_second = now.second;
+            this_month = now.year * 100u + now.month;
+          }
+
+          // ---- the bars (home, sheet, status): the time on each
+          std::string time_now = clock(now_minute, L);
+          set(id(panel_clock), time_now);
+          set(id(panel_sheet_clock), time_now);
+          set(id(panel_status_clock), time_now);
+          set(id(panel_pin_clock), time_now);
+          bool wifi = !id(panel_wifi_ip).state.empty();
+          set(id(panel_title), T("panel.home.title"));
+          set(id(panel_badge_freeze), T("panel.home.badge.freeze"));
+          set(id(panel_badge_fill), T("panel.home.badge.fill_alarm"));
+          set(id(panel_badge_wifi), T("panel.home.badge.no_wifi"));
+          bool freeze = freeze_active(id(pool_return_temp).state, id(freeze_protection_c).state);
+          bool fill_alarm = id(fill_meter_enabled) && id(fill_too_long_sensor).state;
+          show(id(panel_badge_freeze), freeze);
+          show(id(panel_badge_fill), fill_alarm);
+          show(id(panel_badge_wifi), !wifi);
+          // The badges take the bar's width: the panel's name gives way to them.
+          show(id(panel_title), !freeze && !fill_alarm && wifi);
+          lv_obj_set_style_text_color(id(panel_wifi_icon), lv_color_hex(wifi ? panel_ui::palette().accent : panel_ui::palette().off), 0);
+
+          // ---- the mode card
+          Mode mode;
+          mode_from_option(id(manual_override).current_option().c_str(), mode);
+          int next_minute = -1;
+          if (id(sched_next_change) != 0) {
+            auto at = ESPTime::from_epoch_local(id(sched_next_change));
+            next_minute = at.hour * 60 + at.minute;
+          }
+          OverrideTime t = override_time(id(override_since_ms), millis(), id(manual_override_timeout_minutes).state);
+          set(id(panel_mode_name), T("panel.home.pump"));
+          // The mode in the largest size its card holds: « Moyenne » is wider than the card at 32 px.
+          std::string mode_text = mode_label(mode, L);
+          int32_t mode_width = lv_obj_get_content_width(id(panel_mode_card));
+          const lv_font_t *mode_font = id(panel_font_m)->get_lv_font();
+          for (const lv_font_t *f : {id(panel_font_xl)->get_lv_font(), id(panel_font_l)->get_lv_font()}) {
+            lv_point_t size;
+            lv_text_get_size(&size, mode_text.c_str(), f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if (size.x <= mode_width) {
+              mode_font = f;
+              break;
+            }
+          }
+          lv_obj_set_style_text_font(id(panel_mode_value), mode_font, LV_PART_MAIN);
+          set(id(panel_mode_value), mode_text);
+          set(id(panel_mode_line), mode_line(mode, id(last_commanded), next_minute, t, now_minute, now_second, L));
+          set(id(panel_change_label), T("panel.home.change"));
+          lv_obj_set_style_border_width(id(panel_mode_card), mode == AUTO ? 0 : 3, 0);
+
+          // ---- the tiles: the number large, its unit small beside it (none for « — »)
+          const char *celsius = T("panel.unit.celsius"), *litre = T("panel.unit.litre");
+          auto reading = [&](lv_obj_t *value, lv_obj_t *unit, float v, int decimals, const char *u) {
+            set(value, panel_ui::number(v, decimals, L));
+            set(unit, std::isfinite(v) ? u : "");
+          };
+          set(id(panel_water_name), T("panel.home.tile.water"));
+          set(id(panel_pad_name), T("panel.home.tile.pad"));
+          set(id(panel_outdoor_name), T("panel.home.tile.outdoor"));
+          set(id(panel_fill_today_name), T("panel.home.tile.fill_today"));
+          set(id(panel_fill_month_name), T("panel.home.tile.fill_month"));
+          reading(id(panel_water_value), id(panel_water_unit), id(pool_return_temp).state, 1, celsius);
+          reading(id(panel_pad_value), id(panel_pad_unit), id(pad_ambient_temp).state, 1, celsius);
+          reading(id(panel_outdoor_value), id(panel_outdoor_unit), id(outdoor_temp).state, 1, celsius);
+          bool fill_on = id(fill_meter_enabled);
+          show(id(panel_fill_today_tile), fill_on);
+          show(id(panel_fill_month_tile), fill_on);
+          float today_l = id(fill_today_sensor).state;
+          reading(id(panel_fill_today_value), id(panel_fill_today_unit), today_l, 0, litre);
+          reading(id(panel_fill_month_value), id(panel_fill_month_unit),
+                  fill_month(id(fill_months_key), id(fill_months)[0], today_l, this_month), 0, litre);
+          // The grid (the pages' widgets): with the fill tiles, Water and Equipment pad side by side, then Outdoor
+          // and Fill today; without them, the three probes across, one per row.
+          static int laid_out = -1;
+          if (laid_out != (int) fill_on) {
+            laid_out = fill_on;
+            const int x2 = 198, x3 = 336, w = 130, wide = 268, y1 = 46, y2 = 135, y3 = 224, h = 81;
+            lv_obj_set_pos(id(panel_water_tile), x2, y1);
+            lv_obj_set_size(id(panel_water_tile), fill_on ? w : wide, h);
+            lv_obj_set_pos(id(panel_pad_tile), fill_on ? x3 : x2, fill_on ? y1 : y2);
+            lv_obj_set_size(id(panel_pad_tile), fill_on ? w : wide, h);
+            lv_obj_set_pos(id(panel_outdoor_tile), x2, fill_on ? y2 : y3);
+            lv_obj_set_size(id(panel_outdoor_tile), fill_on ? w : wide, fill_on ? h : h + 1);
+          }
+
+          // ---- the sheet's fixed texts (panel_sheet_draw sets what it stages)
+          set(id(panel_sheet_title), T("panel.sheet.title"));
+          set(id(panel_sheet_auto_label), mode_label(AUTO, L));
+          set(id(panel_sheet_off_label), mode_label(OFF, L));
+          set(id(panel_sheet_low_label), mode_label(LOW, L));
+          set(id(panel_sheet_medium_label), mode_label(MEDIUM, L));
+          set(id(panel_sheet_high_label), mode_label(HIGH, L));
+          set(id(panel_sheet_for), T("panel.sheet.for"));
+          lv_obj_set_style_text_color(id(panel_sheet_for),
+                                      lv_color_hex(panel_ui::sheet.minutes_enabled() ? panel_ui::palette().dim : panel_ui::palette().off), 0);
+          set(id(panel_sheet_30_label), duration(DURATIONS[0] * 60u, L));
+          set(id(panel_sheet_60_label), duration(DURATIONS[1] * 60u, L));
+          set(id(panel_sheet_120_label), duration(DURATIONS[2] * 60u, L));
+          set(id(panel_sheet_never_label), T("common.never"));
+          set(id(panel_sheet_cancel_label), T("common.cancel"));
+          set(id(panel_sheet_apply_label), T("common.apply"));
+          if (panel_ui::sheet.is_open())
+            set(id(panel_sheet_hint), panel_ui::sheet.hint_text(now_minute, now_second, L));
+
+          // ---- the PIN pad's fixed texts (panel_pin_draw sets its message)
+          set(id(panel_pin_title), T("panel.pin.title"));
+          set(id(panel_pin_delete_label), T("panel.pin.delete"));
+          set(id(panel_pin_cancel_label), T("common.cancel"));
+
+          // ---- status
+          set(id(panel_status_title), T("panel.status.title"));
+          set(id(panel_status_back_label), T("panel.status.back"));
+          set(id(panel_st_network_name), T("panel.status.network"));
+          set(id(panel_st_signal_name), T("panel.status.signal"));
+          set(id(panel_st_ip_name), T("panel.status.ip"));
+          set(id(panel_st_version_name), T("panel.status.version"));
+          set(id(panel_st_uptime_name), T("panel.status.uptime"));
+          set(id(panel_st_update_name), T("panel.status.update.label"));
+          set(id(panel_st_setup_name), T("panel.status.setup.label"));
+          set(id(panel_st_scan), T("panel.status.scan"));
+          set(id(panel_st_bright_name), T("panel.status.brightness"));
+          set(id(panel_st_bright), quantity((float) id(panel_brightness), 0, T("panel.unit.percent"), L));
+          lv_obj_set_state(id(panel_st_bright_down), LV_STATE_DISABLED, id(panel_brightness) <= 10);
+          lv_obj_set_state(id(panel_st_bright_up), LV_STATE_DISABLED, id(panel_brightness) >= 100);
+          set(id(panel_st_network), wifi ? id(panel_wifi_ssid).state : std::string(T("panel.status.not_connected")));
+          set(id(panel_st_signal), quantity(wifi ? id(panel_wifi_rssi).state : NAN, 0, T("panel.unit.dbm"), L));
+          set(id(panel_st_ip), wifi ? id(panel_wifi_ip).state : unknown(L));
+          set(id(panel_st_version), id(firmware_version_text).has_state() ? id(firmware_version_text).state : unknown(L));
+          set(id(panel_st_uptime), uptime_text(id(uptime_sensor).state, L));
+          set(id(panel_st_update), update_text(id(update_status).state, L));
+          set(id(panel_st_setup), setup_text(id(setup_state).state, L));
+          static std::string qr_text;
+          std::string url = wifi ? "http://" + id(panel_wifi_ip).state + "/" : "";
+          if (url != qr_text) {
+            qr_text = url;
+            if (!url.empty())
+              lv_qrcode_update(id(panel_st_qr), url.c_str(), url.size());
+          }
+          show(id(panel_st_qr_frame), wifi);
+          show(id(panel_st_scan), wifi);
+      # The pad's message follows the language.
+      - script.execute: panel_pin_draw
+
+  # The sheet's buttons and hint, from what it stages.
+  - id: panel_sheet_draw
+    then:
+      - lambda: |-
+          using namespace panel_ui;
+          const Sheet &s = panel_ui::sheet;
+          lv_obj_t *modes[MODE_COUNT] = {id(panel_sheet_auto), id(panel_sheet_off), id(panel_sheet_low),
+                                         id(panel_sheet_medium), id(panel_sheet_high)};
+          for (int i = 0; i < MODE_COUNT; i++)
+            lv_obj_set_state(modes[i], LV_STATE_CHECKED, s.mode() == i);
+          lv_obj_t *durations[DURATION_COUNT] = {id(panel_sheet_30), id(panel_sheet_60), id(panel_sheet_120),
+                                                 id(panel_sheet_never)};
+          int choice = s.minutes_choice();
+          for (int i = 0; i < DURATION_COUNT; i++) {
+            lv_obj_set_state(durations[i], LV_STATE_CHECKED, choice == i);
+            lv_obj_set_state(durations[i], LV_STATE_DISABLED, !s.minutes_enabled());
+          }
+          int now_minute = -1, now_second = 0;
+          auto now = id(local_time).now();
+          if (now.is_valid()) {
+            now_minute = now.hour * 60 + now.minute;
+            now_second = now.second;
+          }
+          lv_label_set_text(id(panel_sheet_hint), s.hint_text(now_minute, now_second, current_lang).c_str());
+          lv_obj_set_style_text_color(id(panel_sheet_for), lv_color_hex(s.minutes_enabled() ? panel_ui::palette().dim : panel_ui::palette().off), 0);
+
+  # Change: the sheet opens on the current mode and the current Manual Override Timeout.
+  - id: panel_open_sheet
+    then:
+      - lambda: |-
+          panel_ui::Mode mode;
+          panel_ui::mode_from_option(id(manual_override).current_option().c_str(), mode);
+          panel_ui::sheet.open(mode, id(manual_override_timeout_minutes).state);
+          ESP_LOGI("panel", "Sheet open on %s, %.0f min", panel_ui::mode_option(mode),
+                   id(manual_override_timeout_minutes).state);
+      - script.execute: panel_sheet_draw
+      - lvgl.page.show: panel_sheet_page
+
+  # Cancel (and Apply, once written): nothing staged survives.
+  - id: panel_close_sheet
+    then:
+      - lambda: 'panel_ui::sheet.discard();'
+      - lvgl.page.show: panel_home
+
+  # Apply: Manual Override Timeout first (not for Auto), then Manual Override, as the dashboard writes them. The
+  # firmware does the rest: its expiry, « Manual Override Ends At », the alert, freeze protection's priority.
+  - id: panel_apply
+    then:
+      - lambda: |-
+          if (!panel_ui::sheet.is_open()) return;
+          panel_ui::Writes w = panel_ui::sheet.apply();
+          if (w.set_timeout) {
+            ESP_LOGI("panel", "Apply: Manual Override Timeout %u min", (unsigned) w.timeout_min);
+            auto call = id(manual_override_timeout_minutes).make_call();
+            call.set_value(w.timeout_min);
+            call.perform();
+          }
+          ESP_LOGI("panel", "Apply: Manual Override %s", w.override_option);
+          auto call = id(manual_override).make_call();
+          call.set_option(w.override_option);
+          call.perform();
+      - lvgl.page.show: panel_home
+      - script.execute: panel_refresh
+
+  # Change: the sheet, or the PIN pad first while a Panel PIN is set and the panel is locked (until it sleeps).
+  - id: panel_change_pressed
+    then:
+      - if:
+          condition:
+            lambda: 'return panel_ui::pin_guard.needs_pin(id(panel_pin));'
+          then:
+            - script.execute: panel_open_pin
+          else:
+            - script.execute: panel_open_sheet
+
+  - id: panel_open_pin
+    then:
+      - lambda: |-
+          panel_ui::pin_pad.open();
+          uint32_t left = panel_ui::pin_guard.left_s(millis());
+          if (left > 0)
+            ESP_LOGI("panel", "Change: asks for the PIN, locked for %u s more", (unsigned) left);
+          else
+            ESP_LOGI("panel", "Change: asks for the PIN");
+      - script.execute: panel_pin_draw
+      - lvgl.page.show: panel_pin_page
+
+  # The pad's keys. `digit` is 0–9; the fourth one submits.
+  - id: panel_pin_key
+    parameters:
+      digit: int
+    then:
+      - lambda: |-
+          panel_ui::pin_pad.push((char) ('0' + digit));
+      - script.execute: panel_pin_draw
+      - if:
+          condition:
+            lambda: 'return panel_ui::pin_pad.full();'
+          then:
+            - script.execute: panel_pin_submit
+
+  - id: panel_pin_delete
+    then:
+      - lambda: 'panel_ui::pin_pad.pop();'
+      - script.execute: panel_pin_draw
+
+  # Cancel: back to Home, nothing typed survives. Still locked.
+  - id: panel_pin_cancel
+    then:
+      - lambda: |-
+          panel_ui::pin_pad.close();
+          ESP_LOGI("panel", "PIN pad cancelled");
+      - lvgl.page.show: panel_home
+
+  # Four digits typed: the guard decides. Never logs the digits.
+  - id: panel_pin_submit
+    then:
+      - lambda: |-
+          using namespace panel_ui;
+          switch (pin_guard.submit(pin_pad.digits(), id(panel_pin), millis())) {
+            case PinGuard::Result::OPENED:
+              pin_pad.close();
+              ESP_LOGI("panel", "PIN accepted: unlocked until the screen sleeps");
+              break;
+            case PinGuard::Result::WRONG:
+              pin_pad.reject(PinMessage::WRONG);
+              ESP_LOGW("panel", "Wrong PIN (%u in a row)", (unsigned) pin_guard.wrong_in_a_row());
+              break;
+            case PinGuard::Result::LOCKED:
+              pin_pad.reject(PinMessage::LOCKED);
+              ESP_LOGW("panel", "Wrong PIN (%u in a row): the pad is locked for %u s", (unsigned) pin_guard.wrong_in_a_row(),
+                       (unsigned) pin_guard.left_s(millis()));
+              break;
+            case PinGuard::Result::REFUSED:
+              pin_pad.reject(PinMessage::LOCKED);
+              ESP_LOGW("panel", "PIN typed during a lock: refused");
+              break;
+          }
+      - if:
+          condition:
+            lambda: 'return panel_ui::pin_guard.unlocked();'
+          then:
+            - script.execute: panel_open_sheet
+          else:
+            - script.execute: panel_pin_draw
+            - script.execute: panel_pin_shake
+
+  # The dots swing sideways and settle (panel_ui.h's shake_offset).
+  - id: panel_pin_shake
+    then:
+      - lambda: |-
+          lv_anim_t a;
+          lv_anim_init(&a);
+          lv_anim_set_var(&a, id(panel_pin_dots));
+          lv_anim_set_exec_cb(&a, [](void *obj, int32_t permille) {
+            lv_obj_set_style_translate_x((lv_obj_t *) obj, panel_ui::shake_offset(permille), 0);
+          });
+          lv_anim_set_values(&a, 0, 1000);
+          lv_anim_set_duration(&a, 400);
+          lv_anim_start(&a);
+
+  # Each second: a lock that has run out is logged and its message goes; the pad shows the time left.
+  - id: panel_pin_tick
+    then:
+      - lambda: |-
+          using namespace panel_ui;
+          if (pin_guard.lock_ended(millis())) {
+            ESP_LOGI("panel", "PIN lock over: the pad takes a PIN again");
+            if (pin_pad.message() == PinMessage::LOCKED)
+              pin_pad.clear();
+          }
+      - script.execute: panel_pin_draw
+
+  # The pad: the dots, the message and, during a lock, the keys disabled.
+  - id: panel_pin_draw
+    then:
+      - lambda: |-
+          using namespace panel_ui;
+          const PinPad &pad = pin_pad;
+          if (!pad.is_open())
+            return;
+          const Palette &p = palette();
+          uint32_t left = pin_guard.left_s(millis());
+          PinMessage message = left > 0 ? PinMessage::LOCKED : pad.message();
+          lv_obj_t *dots[PinPad::LENGTH] = {id(panel_pin_dot0), id(panel_pin_dot1), id(panel_pin_dot2), id(panel_pin_dot3)};
+          for (size_t i = 0; i < PinPad::LENGTH; i++) {
+            bool typed = i < pad.count();
+            lv_obj_set_style_bg_opa(dots[i], typed ? LV_OPA_COVER : LV_OPA_TRANSP, LV_PART_MAIN);
+            lv_obj_set_style_bg_color(dots[i], lv_color_hex(p.accent), LV_PART_MAIN);
+            lv_obj_set_style_border_color(dots[i], lv_color_hex(typed ? p.accent : p.dim), LV_PART_MAIN);
+          }
+          lv_obj_t *keys[11] = {id(panel_pin_k0), id(panel_pin_k1), id(panel_pin_k2), id(panel_pin_k3),
+                                id(panel_pin_k4), id(panel_pin_k5), id(panel_pin_k6), id(panel_pin_k7),
+                                id(panel_pin_k8), id(panel_pin_k9), id(panel_pin_k_del)};
+          for (lv_obj_t *key : keys)
+            lv_obj_set_state(key, LV_STATE_DISABLED, left > 0);
+          std::string text = pin_message(message, left, current_lang);
+          if (std::strcmp(lv_label_get_text(id(panel_pin_message)), text.c_str()) != 0)
+            lv_label_set_text(id(panel_pin_message), text.c_str());
+          lv_obj_set_style_text_color(id(panel_pin_message), lv_color_hex(message == PinMessage::PROMPT ? p.dim : p.amber), LV_PART_MAIN);
+
+  - id: panel_show_status
+    then:
+      - script.execute: panel_refresh
+      - lvgl.page.show: panel_status_page
+
+  # Status' − / +: Panel Brightness by 10, within 10–100 %, through the number (which logs, lights and saves).
+  - id: panel_brightness_step
+    parameters:
+      steps: int
+    then:
+      - number.set:
+          id: panel_brightness_number
+          value: !lambda 'return (float) std::clamp<int>(id(panel_brightness) + steps * 10, 10, 100);'
+      - script.execute: panel_refresh
+
+  # The backlight at Panel Brightness: at boot, on wake, and on a change while lit.
+  - id: panel_backlight_on
+    then:
+      - light.turn_on:
+          id: panel_backlight
+          brightness: !lambda 'return id(panel_brightness) / 100.0f;'
+
+  # After Panel Sleep After with no touch.
+  - id: panel_sleep
+    then:
+      - lambda: |-
+          bool staged = panel_ui::sheet.is_open();
+          panel_ui::sheet.discard();
+          ESP_LOGI("panel", "Sleep after %u s with no touch%s", (unsigned) id(panel_sleep_s),
+                   staged ? ": the sheet is discarded" : "");
+          if (panel_ui::pin_pad.is_open())
+            ESP_LOGI("panel", "PIN pad discarded: nothing typed survives");
+          panel_ui::pin_pad.close();
+          if (panel_ui::pin_guard.unlocked())
+            ESP_LOGI("panel", "PIN: the panel asks again");
+          panel_ui::pin_guard.relock();
+      - lvgl.page.show: panel_home
+      - light.turn_off: panel_backlight
+      - lvgl.pause:
+
+  # The Auto button's press: the hardware block has set Auto already.
+  - id: panel_auto_button
+    then:
+      - lambda: |-
+          if (panel_ui::sheet.is_open())
+            ESP_LOGI("panel", "Auto button: the sheet is discarded");
+          panel_ui::sheet.discard();
+          if (panel_ui::pin_pad.is_open())
+            ESP_LOGI("panel", "Auto button: the PIN pad is discarded");
+          panel_ui::pin_pad.close();
+          // Restarts on_idle's count: without it, a screen woken by the button would never sleep again.
+          lv_display_trigger_activity(nullptr);
+      - lvgl.page.show: panel_home
+      - if:
+          condition: lvgl.is_paused
+          then:
+            - logger.log: {level: INFO, tag: panel, format: "Auto button: wakes the screen"}
+            - lvgl.resume:
+      - script.execute: panel_refresh
+
+  # A setting saved now, not at the next flash write (5 min).
+  # Panel Theme's colours on every style and widget that has one (panel_ui.h's PALETTES): at boot and on a change.
+  # The button theme's styles are ESPHome's (lvgl: theme: button), by the names it generates them under.
+  - id: panel_apply_theme
+    then:
+      - lambda: |-
+          const auto &p = panel_ui::palette();
+          auto c = [](uint32_t hex) { return lv_color_hex(hex); };
+          lv_style_set_text_color(id(panel_box), c(p.text));
+          lv_style_set_bg_color(id(panel_bar_style), c(p.bar));
+          lv_style_set_text_color(id(panel_bar_text), c(p.dim));
+          lv_style_set_text_color(id(panel_card), c(p.text));
+          lv_style_set_bg_color(id(panel_card), c(p.card));
+          lv_style_set_border_color(id(panel_card), c(p.amber));
+          lv_style_set_text_color(id(panel_key), c(p.dim));
+          lv_style_set_text_color(id(panel_unit), c(p.dim));
+          lv_style_set_bg_color(id(panel_primary), c(p.accent));
+          lv_style_set_text_color(id(panel_primary), c(p.on_accent));
+          lv_style_set_bg_color(_lv_theme_style_button_main_default, c(p.card));
+          lv_style_set_text_color(_lv_theme_style_button_main_default, c(p.text));
+          lv_style_set_bg_color(_lv_theme_style_button_main_pressed, c(p.button));
+          lv_style_set_bg_color(_lv_theme_style_button_main_checked, c(p.accent));
+          lv_style_set_text_color(_lv_theme_style_button_main_checked, c(p.on_accent));
+          for (auto *page : {id(panel_home), id(panel_sheet_page), id(panel_pin_page), id(panel_status_page)}) {
+            lv_obj_set_style_bg_color(page->obj, c(p.bg), LV_PART_MAIN);
+            lv_obj_set_style_text_color(page->obj, c(p.text), LV_PART_MAIN);
+          }
+          lv_obj_set_style_text_color(id(panel_mode_line), c(p.dim), LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(panel_sheet_hint), c(p.amber), LV_PART_MAIN);
+          lv_obj_set_style_bg_color(id(panel_sheet_cancel), c(p.button), LV_PART_MAIN);
+          lv_obj_set_style_bg_color(id(panel_pin_cancel_button), c(p.button), LV_PART_MAIN);
+          lv_obj_set_style_bg_color(id(panel_status_back), c(p.button), LV_PART_MAIN);
+          lv_obj_set_style_bg_color(id(panel_st_bright_down), c(p.button), LV_PART_MAIN);
+          lv_obj_set_style_bg_color(id(panel_st_bright_up), c(p.button), LV_PART_MAIN);
+          lv_obj_report_style_change(nullptr);
+          ESP_LOGI("panel", "Theme applied: %s", panel_ui::theme_code(panel_ui::current_theme));
+      - script.execute: panel_pin_draw
+  - id: panel_settings_save
+    mode: restart
+    then:
+      - delay: 2s
+      - lambda: 'global_preferences->sync();'
+
+interval:
+  - interval: 5s
+    then:
+      - script.execute: panel_refresh
+  # The PIN's lock runs in seconds: the pad counts them down, and a lock that ran out is logged.
+  - interval: 1s
+    then:
+      - script.execute: panel_pin_tick

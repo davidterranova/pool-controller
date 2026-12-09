@@ -236,7 +236,7 @@ page or in the pool card (or the **Factory Reset** button), after a confirmation
 what is kept. A selective erase, not ESPHome's:
 
 - **erased**: the page and OTA passwords, the saved Wi-Fi, the API key
-  (Home Assistant loses the link);
+  (Home Assistant loses the link), and on the ESP32-S3 build the [screen PIN](#screen-pin);
 - **kept**: the probe roles and offsets, the position and timezone (so the filtration
   plan and freeze protection go on), the filtration, freeze, fill meter and
   update settings, the history kept on the controller, and the firmware.
@@ -925,6 +925,31 @@ confirmed live read — if a row shows "Entity not available," check Developer
 Tools → States (filter `pool_controller`) and fix that line, or delete and
 re-add it through the visual entity picker instead.
 
+## Local touch panel
+
+The ESP32-S3 build ([docs/plans/s3-panel.md](docs/plans/s3-panel.md)) has a touch screen on the box: the pump's mode and the
+readings, Status (the network, the firmware, Update Status and Setup State) and the pump-mode sheet behind « Change ». The
+Auto button next to it works whatever the screen does. Its language, theme and sleep delay are set from the controller's page
+(« Screen ») or Home Assistant's device page.
+
+### Screen PIN
+
+An optional four-digit code that **locks changes only**: « Change » asks for it before the pump-mode sheet opens. The readings,
+Status and the Auto button never ask (Auto is always safe, and the button stays independent of the screen). With no PIN, the
+default, the screen behaves as it always did.
+
+- **Set, change and turn off** under « Controller settings » › « Security » › « Access » (« Réglages contrôleur » › « Sécurité »
+  › « Accès ») on the controller's page or in the pool card: « Screen PIN » (« Code de l'écran ») with whether one is set, « Set » /
+  « Change » (a form that takes the four digits twice) and « Turn off » (after a confirmation). Home Assistant's own
+  entities are **Panel PIN** (`text`, write-only: it takes four digits, or empty to turn the PIN off, anything else is refused with a
+  warning in the log, and its state stays empty, like the page password) and **Panel PIN Set** (a diagnostic sensor: on while one is set).
+- **On the screen:** a right PIN opens the sheet and the screen stays unlocked until it goes to sleep (Panel Sleep After); a half-typed
+  PIN is discarded when it sleeps. The PIN is never logged: the log (tag `panel`) says each wrong PIN, each lock and each unlock.
+- **Wrong PINs:** five in a row lock the pad for 30 s (it says how long is left); each further wrong PIN doubles the lock, up to
+  15 min. A right PIN resets the count. The count lives in RAM, so a restart resets it: whoever can cut the power at the box can reach the
+  wiring, so the PIN keeps out a passer-by, not an attacker.
+- **Factory Reset** forgets it, with the passwords: it is access.
+
 ## Local web UI
 
 The controller serves its own page at `http://pool-controller.local/` (or
@@ -973,7 +998,7 @@ card's own:
 |---|---|
 | **Control** (« Contrôle », `#controle`) | The pool card's panel (pump state, today's plan timeline, the pool's temperature over the last 7 days, Auto/Manual (« Auto » / « Manuel »), forced speed and duration, and the long-fill alarm's banner with « Acknowledge » (« Acquitter »)), and « Filling » (« Remplissage »): the fill water from the device's own record (Fill Water Today, Days, Months): today, this month, the flow, litres by day over 30 days or by month over 12 (the pool card's water variant). With Fill Meter off, no « Filling » (« Remplissage »): Filtration takes the width |
 | **Settings** (« Réglages », `#reglages`) | Today's plan in detail, the device's sensors, « Filtration and freeze protection » (« Filtration et hors gel »): the filtration settings with their Apply gate, boost pulses and freeze-protection threshold (the pool card's settings variant, as in Home Assistant), the last 7 days (Daily History) |
-| **Controller settings** (« Réglages contrôleur », `#reglages-controleur`) | Four sub-tabs (`#reglages-controleur/general`, `/sondes`, `/securite`, `/systeme`), two columns on a wide screen; one whose sections the firmware doesn't have is not shown. Firmware, Position, the probes, the water meter, the passwords, « Restart » (« Redémarrer ») and « Reset » (« Réinitialiser ») are the pool card's own sections (its `controller` variant), the same rows and controls as in Home Assistant's card. « General » (« Général »): Firmware (the version it runs, ESPHome's, its updates: « Check » (« Vérifier »), « Install » (« Installer »), Auto Update, the check interval, Update Status, « Cancel the request » (« Annuler la demande »), an install step by step; see [Updates](#updates); then « Running for » (« En marche depuis ») with the last restart, and the « Microcontroller temperature » (« Température du microcontrôleur »)) beside Position (latitude and longitude typed, the time zone from a list or as a POSIX string, today's sunrise and sunset as a check, « Save » (« Enregistrer »)). « Probes » (« Sondes »): each probe, its role and its offset (a slider with − / +), beside « Water meter » (« Compteur d'eau ») (Fill Meter on or off; while on, the pulse test « Test » (« Tester ») with Fill Meter Status, the last pulse, « Alarm after » (« Alarme après ») in minutes, 0 = never; see [Fill meter](#fill-meter)). « Security » (« Sécurité »): Home Assistant (the encryption key, this page's own: paste one, or forget it, also while connected as « Reset the key » (« Réinitialiser la clé »)) beside « Access » (« Accès ») (the page and OTA passwords, each typed twice, « Log out every device » (« Déconnecter tous les appareils ») and « Log out of this browser » (« Se déconnecter de ce navigateur »)). « System » (« Système »): Wi-Fi (the connection and its statistics, joining another network; see "Wi-Fi and the fallback hotspot" below) beside its live log (« Log » (« Journal »)), « Restart » (« Redémarrer ») and « Reset » (« Réinitialiser ») (see [Controller settings](#controller-settings)). |
+| **Controller settings** (« Réglages contrôleur », `#reglages-controleur`) | Four sub-tabs (`#reglages-controleur/general`, `/sondes`, `/securite`, `/systeme`), two columns on a wide screen; one whose sections the firmware doesn't have is not shown. Firmware, Position, the probes, the water meter, the passwords, « Restart » (« Redémarrer ») and « Reset » (« Réinitialiser ») are the pool card's own sections (its `controller` variant), the same rows and controls as in Home Assistant's card. « General » (« Général »): Firmware (the version it runs, ESPHome's, its updates: « Check » (« Vérifier »), « Install » (« Installer »), Auto Update, the check interval, Update Status, « Cancel the request » (« Annuler la demande »), an install step by step; see [Updates](#updates); then « Running for » (« En marche depuis ») with the last restart, and the « Microcontroller temperature » (« Température du microcontrôleur »)) beside Position (latitude and longitude typed, the time zone from a list or as a POSIX string, today's sunrise and sunset as a check, « Save » (« Enregistrer »)), and under it « Screen » (« Écran »), only on a controller with the touch panel (the ESP32-S3 build, [docs/plans/s3-panel.md](docs/plans/s3-panel.md)): « Screen language » (« Langue de l'écran », Panel Language, each language by its own name: English, Français, Español), « Screen theme » (« Thème de l'écran », Panel Theme: « Dark » | « Light » (« Sombre » | « Clair »)), « Screen brightness » (« Luminosité de l'écran », Panel Brightness, 10 to 100 % while lit), « Screen off after » (« Mise en veille après », Panel Sleep After, 15 s to 10 min) and « Touches ignored while asleep » (« Touchers ignorés en veille », Panel Ignored Touches: a count that keeps rising points to condensation). Finishing the setup wizard sets Panel Language to the page's language. « Probes » (« Sondes »): each probe, its role and its offset (a slider with − / +), beside « Water meter » (« Compteur d'eau ») (Fill Meter on or off; while on, the pulse test « Test » (« Tester ») with Fill Meter Status, the last pulse, « Alarm after » (« Alarme après ») in minutes, 0 = never; see [Fill meter](#fill-meter)). « Security » (« Sécurité »): Home Assistant (the encryption key, this page's own: paste one, or forget it, also while connected as « Reset the key » (« Réinitialiser la clé »)) beside « Access » (« Accès ») (the page and OTA passwords, each typed twice; on a controller with the touch panel, « Screen PIN » (« Code de l'écran »): set or off, « Set » / « Change » with four digits typed twice, « Turn off » after a confirmation, see [Screen PIN](#screen-pin); « Log out every device » (« Déconnecter tous les appareils ») and « Log out of this browser » (« Se déconnecter de ce navigateur »)). « System » (« Système »): Wi-Fi (the connection and its statistics, joining another network; see "Wi-Fi and the fallback hotspot" below) beside its log (« Log » (« Journal »): the live messages, and on the S3 build the last 24 hours before them, see [The log's last 24 hours](#the-logs-last-hour)), « Restart » (« Redémarrer ») and « Reset » (« Réinitialiser ») (see [Controller settings](#controller-settings)). |
 
 The tabs' old addresses still land: `#avance` on Settings (Réglages), `#controleur` on Controller settings
 (Réglages contrôleur), `#wifi` on Controller settings › System (Réglages contrôleur › Système), `#remplissage` on Control
@@ -996,6 +1021,32 @@ What to know:
 - **Live values only, no history.** The device has no recorder, so the
   plan-vs-actual graph stays an HA thing; the page shows the current state
   and updates it live.
+- <a id="the-logs-last-hour"></a>**The log's last 24 hours (the ESP32-S3 build only).**
+  - The page's log (« Controller settings » › « System » › « Log »; « Réglages contrôleur » › « Système » › « Journal ») shows
+    what the controller logs while the page is open. On the S3 build, the controller also keeps the last 24
+    hours of its messages (the logger's level, INFO) in a flash partition, `loghist` (3.5 MB, about 28,000
+    lines), and the page shows them in front of the live ones, each with its time, behind a divider (« Earlier
+    above, live below » (« Avant au-dessus, en direct en dessous »)).
+  - **They survive a restart, a crash, an OTA reboot and a power cut.** A divider « Controller restarted »
+    (« Contrôleur redémarré ») marks every restart: in the history, while the page is open (as soon as it
+    reconnects, before the controller logs anything), and under « Warnings » and « Errors » too, with how many
+    when several fell between two lines shown. A build without the history (the WROOM) marks a restart seen
+    while the page is open the same way. The oldest lines go at 24 hours or when the partition is full.
+  - **A power cut loses at most the last ~10 s of lines:** lines are staged in RAM and written to flash every
+    10 s, when 4 KB are staged, when a page asks for the history, and at a safe shutdown.
+  - It costs almost no flash life: a flush adds to a page without erasing, and a sector is erased once per
+    pass over the ring. At 10 lines a minute that is 172 passes a year, 580 years against the flash's ~100,000
+    cycles ([components/log_history](components/log_history), `log_history_core.h` has the arithmetic).
+  - « Clear » (« Vider ») clears the view only. A page that reconnects fetches only what it missed.
+  - `GET /log/history[?after=N]` answers it as JSON lines (`seq`, `boot`, `up`, `utc`, `lvl`, `line`), oldest
+    first, streamed in chunks, behind the same login as `/events` (open in setup mode, 401 without a session
+    once a Page Password is set). It does not keep a session alive. Lines logged in the first moments of the
+    boot, before Wi-Fi starts, are not kept.
+  - **The partition table is the S3's own** (`partitions-s3.csv`): app slots of 6 MB, `loghist`, and the settings
+    partition where it always was. It goes in over USB only (`make flash-s3`), which keeps the settings; a board
+    updated over the air with ESPHome's table has no `loghist` and keeps the live log only.
+  - The WROOM build has no spare flash for it: the route is a 404 and the page shows the live log only, as
+    before.
 - **Works offline.** The page is built into the firmware (`make webui`,
   about 35 KB) and fetches nothing from the internet, so it works on the
   fallback hotspot too.
