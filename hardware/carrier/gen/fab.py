@@ -26,6 +26,11 @@ PCB = os.path.join(BOARD_DIR, "carrier.kicad_pcb")
 OUT = os.path.join(BOARD_DIR, "fab")
 CLI = os.environ.get("KICAD_CLI", shutil.which("kicad-cli") or "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli")
 LAYERS = "F.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts"
+# JLCPCB's part models sit turned from KiCad's footprints for some packages;
+# these offsets (degrees, counter-clockwise) were checked in JLCPCB's placement
+# preview on 2026-12-09: the SOT-23 needs half a turn, the SOT-23-6 a quarter
+# turn clockwise.
+JLC_ROTATION = {"SOT-23": 180, "SOT-23-6": 270}
 
 
 def kicad(*args):
@@ -73,8 +78,9 @@ def cpl(tmp):
         w = csv.writer(o)
         w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
         for r in csv.DictReader(f):
+            rot = (float(r["Rot"]) + JLC_ROTATION.get(r["Package"], 0)) % 360
             w.writerow([r["Ref"], r["PosX"] + "mm", r["PosY"] + "mm",
-                        "Top" if r["Side"] == "top" else "Bottom", r["Rot"]])
+                        "Top" if r["Side"] == "top" else "Bottom", f"{rot:.6f}"])
     print("wrote", os.path.relpath(path))
 
 

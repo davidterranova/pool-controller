@@ -77,7 +77,7 @@ Field names as on jlcpcb.com; leave every field not named here at its default.
    | Q1 (SOT-23) | one pin alone on one side | the footprint's single pad |
    | U1, U2 (SOT-23-6) | the pin-1 dot | the footprint's pin-1 corner |
 
-   A part the wrong way round: select it and rotate it by 90° steps in the preview. « Confirm Parts Placement » catches what you miss, but only if it's ticked.
+   `fab.py` already turns Q1 (SOT-23) by 180° and U1/U2 (SOT-23-6) by 270° to match JLCPCB's part models; the preview should show them right. A part the wrong way round: select it and rotate it by 90° steps in the preview. « Confirm Parts Placement » catches what you miss, but only if it's ticked.
 9. « Next », then « Save to cart ». The price shows there: roughly $50–80 for five boards with two assembled, shipping included, most of it the assembly setup and the extended-part fees. The total doesn't grow much with more boards.
 
 ## LCSC: through-hole parts and cable parts
