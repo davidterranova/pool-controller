@@ -2,7 +2,7 @@
 
 A 100 × 100 mm, 2-layer board that holds the ESP32-S3 DevKitC on female headers and gives every peripheral its own protected, labelled connector. The relays stay on ready-made relay boards, connected by ribbon cables, so no mains voltage reaches this board. Plan and decisions: [docs/plans/carrier-pcb.md](../../docs/plans/carrier-pcb.md).
 
-Status: **rev 0.1, routed.** ERC and DRC pass with no errors, nothing is left unconnected, and the board matches the schematic. Not ordered yet: the 1:1 paper check comes first.
+Status: **rev 0.1, routed.** ERC and DRC pass with no errors, nothing is left unconnected, and the board matches the schematic. Not ordered yet: the 1:1 paper check comes first. How to order it, and the parts and cables that go with it: [ORDERING.md](ORDERING.md).
 
 ## Files
 
@@ -40,6 +40,8 @@ $KICAD/MacOS/kicad-cli pcb drc --schematic-parity --refill-zones --save-board ..
 ## Parts
 
 Every part on the board has its LCSC number in `design.py`, so `carrier-bom.csv` uploads to JLCPCB's assembly service as it is. Two are JLCPCB "basic" parts (no assembly fee): the 4.7 µF capacitors and the LED; the resistors, the 100 nF capacitors and the MOSFET were already. The others are "extended".
+
+JLCPCB solders the surface-mount parts. The through-hole ones (C1, J1–J16) and the parts below are bought from LCSC and fitted by hand: quantities in [ORDERING.md](ORDERING.md).
 
 Not soldered to the board, so bought on their own (LCSC numbers, checked 2026-12-09):
 
