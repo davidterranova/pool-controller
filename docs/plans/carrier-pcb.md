@@ -226,7 +226,7 @@ Three floats on one rod, in a stilling tube next to the skimmer so waves don't m
 | P1 | Schematic in KiCad | P0 | feat/s3-panel-carrier-p1-schematic | in progress: on the clone's measured row spacing and header order; every part has an LCSC number (2026-12-09) | — |
 | P2 | Layout and fab outputs | P1 | feat/s3-panel-carrier-p1-schematic | in progress: routed, ERC/DRC clean, `make carrier-fab` | — |
 | P3 | Firmware without the display's reset pins | — | — | todo | — |
-| P4 | Order, assemble, bring up | P2, P3 | — | todo: JLCPCB solders the surface-mount parts, the through-hole ones by hand ([ORDERING.md](../../hardware/carrier/ORDERING.md), 2026-12-09) | — |
+| P4 | Order, assemble, bring up | P2, P3 | — | in progress: rev 0.1 ordered from JLCPCB 2026-12-09 (5 boards, 2 with the surface-mount parts soldered); the through-hole parts come from LCSC and are soldered by hand ([ORDERING.md](../../hardware/carrier/ORDERING.md)) | — |
 | P5 | In the box, wiring guide (within S10) | P4 | — | todo | — |
 
 Branches: `feat/s3-panel-carrier-p<n>-<topic>` from `feat/s3-panel`, PRs into `feat/s3-panel`, under its rules.

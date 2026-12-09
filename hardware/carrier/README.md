@@ -2,7 +2,7 @@
 
 A 100 × 100 mm, 2-layer board that holds the ESP32-S3 DevKitC on female headers and gives every peripheral its own protected, labelled connector. The relays stay on ready-made relay boards, connected by ribbon cables, so no mains voltage reaches this board. Plan and decisions: [docs/plans/carrier-pcb.md](../../docs/plans/carrier-pcb.md).
 
-Status: **rev 0.1, routed.** ERC and DRC pass with no errors, nothing is left unconnected, and the board matches the schematic. Not ordered yet: the 1:1 paper check comes first. How to order it, and the parts and cables that go with it: [ORDERING.md](ORDERING.md).
+Status: **rev 0.1, routed.** ERC and DRC pass with no errors, nothing is left unconnected, and the board matches the schematic. Ordered from JLCPCB on 2026-12-09 (5 boards, 2 assembled). How to order it, and the parts and cables that go with it: [ORDERING.md](ORDERING.md).
 
 ## Files
 
