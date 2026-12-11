@@ -469,6 +469,18 @@ Re-evaluated every 30 seconds, highest priority wins:
      edits. A same-day reboot (Wi-Fi watchdog, OTA, power blip) resumes the
      already-computed plan rather than recomputing it from whatever the
      temperature happens to be at that moment.
+   - A recompute **during the day** only changes the rest of the day: the
+     hours already gone keep the plan that ran (`plan_blocks.h`), so
+     **Schedule Block 1/2** and « Today's plan » (« Plan du jour ») show what
+     the pump really did, and **Planned Filtration Hours** (the blocks' sum)
+     never counts time that didn't run. A block running at the time goes on
+     with the same start (its boost pulses keep their rhythm) to the new
+     plan's end. Example: block 2 started at 12:57; at 13:20 the Warmest
+     Part of Day Offset goes from 1.75 to 1.5 h and you press Apply: block 2
+     still starts at 12:57 and ends where the new plan ends it. Since the day
+     has two blocks, time the new plan wants in a third one goes onto a block
+     still running, else the next block starts that much earlier; once both
+     blocks are over, a longer day waits until tomorrow's plan.
    - **Pump Planned Speed** always reflects what this schedule alone would
      be doing right now, even while overridden or freeze-protected — compare
      it against **Pump Commanded Speed** (the real, applied value) to see
@@ -726,7 +738,8 @@ reason.
    - **Select**: Manual Override
    - **Button**: Apply Filtration Config — copies the four staged numbers
      above into the schedule engine's active values and forces an immediate
-     recompute; the only way those four numbers take effect. Recompute
+     recompute of the rest of the day (the hours already gone stay as they
+     ran); the only way those four numbers take effect. Recompute
      Schedule Now — forces an immediate re-run of the daily schedule calc
      using the current temperature reading and the currently-*applied*
      tunables (not any pending, unapplied number edits), instead of waiting

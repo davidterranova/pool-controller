@@ -1049,7 +1049,7 @@ class PoolSim:
         self.volume = 18342.0
         self.active: dict[str, float] = {}
         self.blocks = (0, 0, 0, 0)
-        self.sunset = 0
+        self.sunrise = self.sunset = 0
         self.computed_day = None
         self.seeded = False  # Filtration Hours Today started where the first plan would have it
         self.last_recompute = 0.0
@@ -1192,8 +1192,12 @@ class PoolSim:
             b1e = b1s + total
             b2s = b2e = b1e
         end = midnight + 86400
-        self.blocks = (b1s, min(b1e, end), min(b2s, end), min(b2e, end))
-        self.sunset = sunset
+        blocks = (b1s, min(b1e, end), min(b2s, end), min(b2e, end))
+        if self.last_recompute >= midnight and any(self.blocks):
+            # as evaluate_speed: a recompute during the day keeps the hours already gone (plan_blocks.h)
+            blocks = keep_past(self.blocks, blocks, int(now), sunrise)
+        self.blocks = blocks
+        self.sunrise, self.sunset = sunrise, sunset
         self.computed_day = datetime.fromtimestamp(now).date()
         self.last_recompute = now
         self.plan_temp, self.plan_temp_source = round(temp, 1), source
@@ -1247,7 +1251,7 @@ class PoolSim:
         if self.override != "Auto":
             return self.override
         speed = self.plan_at(now)
-        if (speed == "Off" and self.sunset and (now < self.blocks[0] or now >= self.sunset)
+        if (speed == "Off" and self.sunset and (now < self.sunrise or now >= self.sunset)
                 and temp is not None and temp > 28.0):
             return "Low"
         return speed
@@ -1501,8 +1505,8 @@ class PoolSim:
             N["pad_history"]: ", ".join(f"{d.isoformat()}: {lo:.1f}/{hi:.1f} °C" for d, lo, hi in self.pad_history
                                         if lo is not None and hi is not None) or "--",
             N["b1s"]: _hhmm(b1s), N["b1e"]: _hhmm(b1e), N["b2s"]: _hhmm(b2s), N["b2e"]: _hhmm(b2e),
-            # as the firmware: "--:--" unless the clock is set and the plan is today's (block 1 starts at sunrise)
-            N["sunrise"]: _hhmm(b1s) if self.plan_is_today(now) else "--:--",
+            # as the firmware: "--:--" unless the clock is set and the plan is today's
+            N["sunrise"]: _hhmm(self.sunrise) if self.plan_is_today(now) else "--:--",
             N["sunset"]: _hhmm(self.sunset) if self.plan_is_today(now) else "--:--",
             N["next_change"]: _hhmm(nxt),
             N["next_speed"]: nxt_speed if nxt else "--",
@@ -1633,6 +1637,36 @@ def _history_day(day, sec, lo, hi) -> str:
     """One day of Daily History, as the device's lambda prints it."""
     out = f"{day.isoformat()}: {int(sec // 3600)}.{int(sec % 3600 // 60 * 100 // 60):02d} h"
     return out if lo is None or hi is None else f"{out} {lo:.1f}/{hi:.1f} °C"
+
+
+def keep_past(before: tuple, fresh: tuple, now: int, sunrise: int) -> tuple:
+    """plan_blocks.h's keep_past(): today's plan up to now, the recompute's from now on. Over two pieces, the first one
+    from now on gives its time to a block still running, else to the next block's start, else is dropped."""
+    pieces = [(s, min(e, now)) for s, e in (before[:2], before[2:]) if min(e, now) > s]
+    pieces += [(max(s, now), e) for s, e in (fresh[:2], fresh[2:]) if e > max(s, now)]
+
+    def joined(ps):
+        out = []
+        for s, e in sorted(ps):
+            if out and s <= out[-1][1]:
+                out[-1] = (out[-1][0], max(out[-1][1], e))
+            else:
+                out.append((s, e))
+        return out
+
+    pieces = joined(pieces)
+    while len(pieces) > 2:
+        i = next(i for i, (s, _) in enumerate(pieces) if s >= now)
+        s, e = pieces.pop(i)
+        if i > 0 and pieces[i - 1][1] >= now:
+            pieces[i - 1] = (pieces[i - 1][0], pieces[i - 1][1] + e - s)
+        elif i < len(pieces):
+            pieces[i] = (pieces[i][0] - (e - s), pieces[i][1])
+        pieces = joined(pieces)
+    if not pieces:
+        return (sunrise, sunrise, sunrise, sunrise)
+    b2 = pieces[1] if len(pieces) > 1 else (pieces[0][1], pieces[0][1])
+    return (*pieces[0], *b2)
 
 
 def _plan_day(day, sec) -> str:

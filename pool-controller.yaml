@@ -6,6 +6,8 @@ esphome:
     - fill_import.h
     # Which water temperature sizes the day's plan (evaluate_speed's Part 1).
     - plan_temperature.h
+    # A recompute during the day keeps the hours already gone (Part 1).
+    - plan_blocks.h
   # What Home Assistant and the update check see: firmware_version is the
   # release's tag (v1.4.0) in a CI release, see substitutions: below.
   project:
@@ -573,8 +575,9 @@ text_sensor:
       return ESPTime::from_epoch_local(id(sched_block2_end)).strftime("%H:%M");
   # Today's sunrise and sunset, the ones today's plan was computed from, for
   # the day plan's timeline and the temperature graph (solar noon is their
-  # midpoint, as Part 1 of evaluate_speed computes it). Block 1 starts at
-  # sunrise, so sched_block1_start is today's sunrise (Part 1). Stricter
+  # midpoint, as Part 1 of evaluate_speed computes it), cached by Part 1 in
+  # sched_sunrise / sched_sunset. Before a firmware that cached sunrise had
+  # recomputed, block 1's start (sunrise in the plans before). Stricter
   # than the blocks above: "--:--" unless the clock is set and the plan is
   # today's, so a reboot with no clock never shows yesterday's sun.
   - platform: template
@@ -585,9 +588,10 @@ text_sensor:
     update_interval: 60s
     lambda: |-
       auto now = id(local_time).now();
-      if (!now.is_valid() || id(sched_computed_day) != now.day_of_year || id(sched_block1_start) == 0)
+      time_t rise = id(sched_sunrise) != 0 ? id(sched_sunrise) : id(sched_block1_start);
+      if (!now.is_valid() || id(sched_computed_day) != now.day_of_year || rise == 0)
         return std::string("--:--");
-      return ESPTime::from_epoch_local(id(sched_block1_start)).strftime("%H:%M");
+      return ESPTime::from_epoch_local(rise).strftime("%H:%M");
   - platform: template
     name: "Sunset Today"
     web_server: {sorting_group_id: grp_plan, sorting_weight: 64}
@@ -1141,7 +1145,8 @@ button:
   # plan stale and recomputes immediately -- the one and only way those four
   # numbers take effect. Runs even if nothing changed (e.g. pressed by
   # habit): harmless, just re-copies the same values and re-derives the same
-  # plan.
+  # plan. During the day only the rest of the day changes: the hours already
+  # gone keep the plan that ran (plan_blocks.h, Part 1 of evaluate_speed).
   - platform: template
     name: "Apply Filtration Config"
     web_server: {sorting_group_id: grp_config, sorting_weight: 60}
@@ -1164,7 +1169,8 @@ button:
     # currently-*active* schedule tunables -- NOT the staged number
     # values, which need Apply Filtration Config above instead. Useful to
     # refresh the plan against a just-updated temperature reading without
-    # touching any pending, not-yet-applied config edits.
+    # touching any pending, not-yet-applied config edits. As Apply, it only
+    # changes the rest of the day: the hours already gone stay as they ran.
     on_press:
       - lambda: 'id(sched_computed_day) = -1;'
       - script.execute: evaluate_speed
@@ -1456,13 +1462,18 @@ globals:
     type: time_t
     restore_value: true
     initial_value: '0'
-  # Today's sunset -- cached alongside the blocks above (same recompute,
-  # same restore_value: true reasoning) purely so Part 3's hot-night
+  # Today's sunrise and sunset -- cached alongside the blocks above (same
+  # recompute, same restore_value: true reasoning) so Part 3's hot-night
   # keep-alive can tell overnight apart from daytime without re-querying the
-  # sun component every tick. sched_block1_start doubles as today's sunrise
-  # for that same check (see Part 1). Both also feed Sunrise Today / Sunset
-  # Today (text_sensor: above). 0 means "not computed yet" -- gates
-  # the keep-alive off until the first successful recompute.
+  # sun component every tick. Both also feed Sunrise Today / Sunset Today
+  # (text_sensor: above). 0 means "not computed yet" -- gates the keep-alive
+  # off until the first successful recompute. Sunrise has its own global
+  # since a recompute during the day keeps the hours already gone, so block
+  # 1 no longer always starts at sunrise (see Part 1).
+  - id: sched_sunrise
+    type: time_t
+    restore_value: true
+    initial_value: '0'
   - id: sched_sunset
     type: time_t
     restore_value: true
@@ -2012,17 +2023,37 @@ script:
                   if (b2_start > midnight_end) b2_start = midnight_end;
                   if (b2_end > midnight_end) b2_end = midnight_end;
 
+                  // Recomputed during the day (Apply Filtration Config,
+                  // Recompute Schedule Now, a new position): what has passed
+                  // keeps the plan that ran, only the rest of the day takes
+                  // this one (plan_blocks.h). Otherwise « Plan du jour » would
+                  // show blocks the pump never ran and Planned Filtration
+                  // Hours count them. A plan is today's when it was computed
+                  // since midnight; the midnight recompute starts afresh.
+                  if (id(sched_last_recompute) >= midnight_today.timestamp &&
+                      (id(sched_block1_start) != 0 || id(sched_block2_start) != 0)) {
+                    plan_blocks::Plan kept = plan_blocks::keep_past(
+                        {{id(sched_block1_start), id(sched_block1_end)},
+                         {id(sched_block2_start), id(sched_block2_end)}},
+                        {{b1_start, b1_end}, {b2_start, b2_end}},
+                        id(local_time).now().timestamp, sunrise->timestamp);
+                    b1_start = kept.b1.start;
+                    b1_end = kept.b1.end;
+                    b2_start = kept.b2.start;
+                    b2_end = kept.b2.end;
+                  }
+
                   id(sched_block1_start) = b1_start;
                   id(sched_block1_end) = b1_end;
                   id(sched_block2_start) = b2_start;
                   id(sched_block2_end) = b2_end;
-                  // Today's real sunset, cached alongside the blocks above
-                  // purely so Part 3's hot-night keep-alive can tell
+                  // Today's real sunrise and sunset, cached alongside the
+                  // blocks above so Part 3's hot-night keep-alive can tell
                   // overnight apart from daytime without re-querying the
-                  // sun component every tick. b1_start doubles as today's
-                  // sunrise for that same check -- it's never altered after
-                  // being set to sunrise->timestamp above, merge/midnight
-                  // clamping only ever touches the *end* boundaries.
+                  // sun component every tick, and for Sunrise/Sunset Today.
+                  // Not b1_start: a recompute during the day can leave block
+                  // 1 starting elsewhere (keep_past above).
+                  id(sched_sunrise) = sunrise->timestamp;
                   id(sched_sunset) = sunset->timestamp;
                   id(sched_computed_day) = today;
                   // Stamped on every successful recompute (day-rollover or
@@ -2036,8 +2067,9 @@ script:
                   id(sched_temp_c) = temp;
                   id(sched_temp_source) = choice.source;
                   id(sched_temp_date) = choice.date;
-                  ESP_LOGI("schedule", "Plan sized from %.1f °C (%s): %.2f h",
-                           temp, plan_temperature::code(choice.source, choice.date).c_str(), hours);
+                  ESP_LOGI("schedule", "Plan sized from %.1f °C (%s): %.2f h, %.2f h kept for today",
+                           temp, plan_temperature::code(choice.source, choice.date).c_str(), hours,
+                           (b1_end - b1_start + b2_end - b2_start) / 3600.0f);
                   id(plan_water_temperature).update();
                   id(plan_temperature_source).update();
                 }
@@ -2223,15 +2255,18 @@ script:
             // of this tier is a steady, bump-free overnight trickle, not a
             // scaled-down daytime block. Gated on sched_sunset != 0 so it
             // can't misfire before the very first daily recompute has ever
-            // run (both sched_sunset and sched_block1_start default to 0
-            // until then, which would otherwise look like "always night").
+            // run (sched_sunset and sched_sunrise default to 0 until then,
+            // which would otherwise look like "always night"). sched_sunrise
+            // is 0 until the first recompute of a firmware that has it:
+            // block 1 started at sunrise in the plans before.
             // Deliberately keyed off the live temperature reading, not a
             // cached daily value like the blocks above -- unlike filtration
             // hours, this has to track the water actually cooling below 28
             // and stop the same tick it does, not hold a stale "still hot"
             // verdict from this morning's recompute for the rest of the day.
             if (desired == "Off" && id(sched_sunset) != 0) {
-              bool is_overnight = now_ts < id(sched_block1_start) || now_ts >= id(sched_sunset);
+              time_t sunrise_ts = id(sched_sunrise) != 0 ? id(sched_sunrise) : id(sched_block1_start);
+              bool is_overnight = now_ts < sunrise_ts || now_ts >= id(sched_sunset);
               if (is_overnight && id(pool_return_temp).state > 28.0) {
                 desired = "Low";
               }
