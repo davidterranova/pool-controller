@@ -173,7 +173,7 @@ const DICTS = { en, fr, es };
  */
 let T = makeT(DICTS, "en"), F = makeFmt("en");
 
-const VERSION = "1.25.1";
+const VERSION = "1.26.0";
 
 const DEFAULT_ENTITIES = {
   override: "select.pool_controller_manual_override",
@@ -458,6 +458,8 @@ const fmtD = (min) => {
   const m = Math.max(0, Math.round(min)), h = Math.floor(m / 60), r = m % 60;
   return h ? (r ? `${h} h ${pad(r)}` : `${h} h`) : `${r} min`;
 };
+/** The settings the controller takes in hours (a number without a unit), shown as durations by _numTxt. */
+const HOUR_SETTINGS = new Set(["min", "max", "offset", "warm"]);
 /** How long the controller has run, from seconds: « 3 j 4 h », « 4 h 05 », « 12 min ». */
 const upTxt = (sec) => (sec >= 86400 ? T("card.fw.uptime_d", { d: Math.floor(sec / 86400), h: Math.floor((sec % 86400) / 3600) }) : fmtD(Math.floor(sec / 60)));
 /** Minutes ago -> « à l'instant », « il y a 3 min », « il y a 2 h », « il y a 4 j ». */
@@ -2587,12 +2589,19 @@ class PiscineCard extends HTMLElement {
     if (this._config.icons) { const p = this._config.icons[name]; return p ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>` : ""; }
     return name ? `<ha-icon icon="mdi:${esc(name)}"></ha-icon>` : "";
   }
-  /** A setting's value with its unit; « — » while unknown (the controller offline: unavailable). */
+  /**
+   * A setting's value with its unit; « — » while unknown (the controller offline: unavailable). The settings in hours
+   * (HOUR_SETTINGS) read as a duration, « 2 h 30 », « 15 min », not « 2.50 »: the controller's numbers have no unit.
+   */
   _numTxt(key, v) {
     if (!isSet(v) || !Number.isFinite(+v)) return "—";
+    const signed = key === "offset" || key === "warm" || key.endsWith("Offset"); // both ways: +1 h, −1 h; +0.5 °C, −0.5 °C
+    if (HOUR_SETTINGS.has(key)) {
+      const m = Math.round(+v * 60);
+      return m ? `${m < 0 ? "−" : signed ? "+" : ""}${fmtD(Math.abs(m))}` : "0 h";
+    }
     const step = String(this._attr(key, "step") ?? 1), dec = step.includes(".") ? step.split(".")[1].length : 0;
-    const sign = (key === "offset" || key.endsWith("Offset")) && +v > 0 ? "+" : ""; // both ways: +1 h, −1 h; +0.5 °C, −0.5 °C
-    return `${sign}${fmtN(+v, dec)} ${this._attr(key, "unit_of_measurement") || ""}`.trim();
+    return `${signed && +v > 0 ? "+" : ""}${fmtN(+v, dec)} ${this._attr(key, "unit_of_measurement") || ""}`.trim();
   }
   _wireSettings() {
     if (!customElements.get("ha-card")) this._$("setCard").classList.add("plain"); // the device's page: no HA around

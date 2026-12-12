@@ -431,9 +431,11 @@ Re-evaluated every 30 seconds, highest priority wins:
      tweaks rather than something that reshapes the whole day's plan.
    - **Split into two blocks**: 1/3 of those hours starting at sunrise, the
      remaining 2/3 centered on `solar noon + Warmest Part of Day Offset`
-     (HA-editable, default 2.5h — the real lag between solar noon and the
-     day's actual warmest period is climate/location-dependent, hence
-     tunable rather than fixed). If the two blocks would touch or overlap,
+     (HA-editable, −2 h to +4 h, default 2.5h — the real lag between solar
+     noon and the day's actual warmest period is climate/location-dependent,
+     hence tunable rather than fixed; a negative offset centres block 2
+     before solar noon). A value saved above +4 h by a firmware before 1.26.0
+     (the range was 0 to 6 h) comes back at +4 h at boot. If the two blocks would touch or overlap,
      they're merged into one continuous block instead, so you still get
      exactly the computed number of hours rather than double-counting the
      overlap.

@@ -286,7 +286,7 @@
       },
       "warm": {
         "label": "Desfase del pico de calor",
-        "sub": "Centro del segundo bloque con respecto al mediodía solar"
+        "sub": "Centro del segundo bloque con respecto al mediodía solar (de −2 h a +4 h)"
       },
       "boostDuration": {
         "label": "Duración del pulso"

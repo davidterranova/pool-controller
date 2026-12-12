@@ -286,7 +286,7 @@
       },
       "warm": {
         "label": "Warmest-hour offset",
-        "sub": "Centre of the 2nd block relative to solar noon"
+        "sub": "Centre of the 2nd block relative to solar noon (−2 h to +4 h)"
       },
       "boostDuration": {
         "label": "Pulse duration"
