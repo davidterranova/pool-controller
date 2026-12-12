@@ -2595,7 +2595,7 @@ class PiscineCard extends HTMLElement {
    */
   _numTxt(key, v) {
     if (!isSet(v) || !Number.isFinite(+v)) return "—";
-    const signed = key === "offset" || key.endsWith("Offset"); // both ways: +1 h, −1 h; +0.5 °C, −0.5 °C
+    const signed = key === "offset" || key === "warm" || key.endsWith("Offset"); // both ways: +1 h, −1 h; +0.5 °C, −0.5 °C
     if (HOUR_SETTINGS.has(key)) {
       const m = Math.round(+v * 60);
       return m ? `${m < 0 ? "−" : signed ? "+" : ""}${fmtD(Math.abs(m))}` : "0 h";
