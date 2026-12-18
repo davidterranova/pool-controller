@@ -2,7 +2,7 @@
 
 A 100 × 100 mm, 2-layer board that holds the ESP32-S3 DevKitC on female headers and gives every peripheral its own protected, labelled connector. The relays stay on ready-made relay boards, connected by ribbon cables, so no mains voltage reaches this board. Plan and decisions: [docs/plans/carrier-pcb.md](../../docs/plans/carrier-pcb.md).
 
-Status: **rev 0.1, routed.** ERC and DRC pass with no errors, nothing is left unconnected, and the board matches the schematic. Ordered from JLCPCB on 2026-12-09 (5 boards, 2 assembled). How to order it, and the parts and cables that go with it: [ORDERING.md](ORDERING.md).
+Status: **rev 0.2 in these files, not ordered.** ERC and DRC pass with no errors, nothing is left unconnected, and the board matches the schematic. **Rev 0.1** is the board in hand: ordered from JLCPCB on 2026-12-09 (5 boards, 2 assembled), its files at commit `cbe9dcb`. Rev 0.2 differs by one thing: JP1 comes bridged to GPIO 38. How to order it, and the parts and cables that go with it: [ORDERING.md](ORDERING.md).
 
 ## Files
 
@@ -34,7 +34,10 @@ $KICAD/MacOS/kicad-cli pcb drc --schematic-parity --refill-zones --save-board ..
 
 - Row spacing **25.4 mm**, the bench clone's (Espressif's own board is 22.86 mm): `DEVKIT_ROW_SPACING` in `design.py`. Measured with a breadboard: a 25.4 mm module leaves a free hole on one side only.
 - Header order: Espressif's DevKitC-1, printed beside every socket pin; the clone matches.
-- The flow switch's GPIO: solder jumper JP1 connects GPIO 38 or 48. The clone's RGB LED is on 48, so **bridge the « 38 » side** (left pad to centre pad).
+- The flow switch's GPIO: solder jumper JP1 (« FLOW 38|48 », just below the lower socket) connects GPIO 38 or 48. The clone's RGB LED is on 48, so the flow switch goes on **38**.
+  - Rev 0.2 comes bridged to 38: a copper strip joins the left pad to the centre pad.
+  - On rev 0.1 the jumper is open: **bridge the « 38 » side** with solder (left pad to centre pad).
+  - A DevKitC with its LED on 38: cut the strip between the left and centre pads (rev 0.2), then solder the centre pad to the right one.
 - A replacement DevKitC needs the same 25.4 mm rows: Espressif's own board (22.86 mm) won't fit.
 
 ## Parts

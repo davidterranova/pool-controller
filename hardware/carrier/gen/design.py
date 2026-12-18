@@ -113,8 +113,10 @@ part("J15", "Connector_Generic:Conn_01x22", "DevKitC left", "Connector_PinSocket
      {str(i + 1): n for i, n in enumerate(DEVKIT_LEFT) if n}, LCSC=CONN_LCSC["J15"])
 part("J16", "Connector_Generic:Conn_01x22", "DevKitC right", "Connector_PinSocket_2.54mm:PinSocket_1x22_P2.54mm_Vertical",
      {str(i + 1): n for i, n in enumerate(DEVKIT_RIGHT) if n}, LCSC=CONN_LCSC["J16"])
-# Flow switch on GPIO 38 or 48: bridge the side that doesn't drive the RGB LED.
-part("JP1", "Jumper:SolderJumper_3_Open", "FLOW 38|48", "Jumper:SolderJumper-3_P1.3mm_Open_RoundedPad1.0x1.5mm",
+# Flow switch on GPIO 38 or 48, whichever doesn't drive the RGB LED. A copper
+# strip bridges it to 38 (the clone's LED is on 48); for a DevKitC with the LED
+# on 38, cut the strip and solder the « 48 » side.
+part("JP1", "Jumper:SolderJumper_3_Bridged12", "FLOW 38|48", "Jumper:SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm",
      {"1": "IO38", "2": "FLOW", "3": "IO48"})
 
 # --- Display and touch (the lid), with their power-up reset -----------------
