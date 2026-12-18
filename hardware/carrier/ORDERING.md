@@ -143,6 +143,9 @@ Every ribbon is straight: pin 1 at one end goes to pin 1 at the other.
 1. Solder the lowest parts first: the 3.81 mm and 5.08 mm headers, the XH headers, then the two DevKitC sockets, then C1 (its stripe, the minus side, away from the « + » on the board).
    - Hold each socket straight with the DevKitC plugged in while you solder its first and last pins, so the module fits afterwards.
 2. Before plugging anything in, with a multimeter on its continuity range: no short between +5V and GND, nor between +3V3 and GND.
-3. Bridge JP1 on the « 38 » side (left pad to the centre pad).
+3. JP1 (« FLOW 38|48 », just below the lower DevKitC socket) puts the flow switch on GPIO 38.
+   - Rev 0.1: bridge the « 38 » side with solder (left pad to the centre pad).
+   - Rev 0.2 comes bridged: nothing to solder.
+   - Either way, check for a beep between the socket's pin « 38 » and JP1's centre pad, and none from pin « 48 ».
 4. Power J1 from a 5 V supply with nothing plugged in: the green LED lights and +5V reads 5 V. Then plug in the DevKitC and check that +3V3 reads 3.3 V.
 5. Then the display, then the relay boards, one at a time.

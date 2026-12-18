@@ -69,7 +69,7 @@ PLACE.update({
     "C3": (55.0, 47.0, 0),
 })
 # Display and touch power-up reset, between the display header and the DevKitC.
-# Flow-switch pin choice, by GPIO 38/48 on the DevKitC's lower row.
+# Flow-switch pin choice (bridged to 38), by GPIO 38/48 on the DevKitC's lower row.
 PLACE["JP1"] = (42.0, 46.5, 0)
 # I²C pull-ups (not fitted).
 
@@ -103,7 +103,7 @@ PLACE["U2"] = (72.0, 81.0, 0)                      # ESD: level ×3, flow
 
 # --- Silkscreen: every connector's name and pins -----------------------------
 SILK = [
-    ("POOL CARRIER  rev 0.1", 75.0, 60.0, 1.5),
+    ("POOL CARRIER  rev 0.2", 75.0, 60.0, 1.5),
     ("pool-controller · ESP32-S3", 75.0, 63.0, 0.9),
     ("ESP32-S3 DevKitC   USB <", 33.0, 29.4, 1.2),
     ("DISPLAY  1 VCC ... 14 SD_CS", 26.75, 5.85, 0.8),
