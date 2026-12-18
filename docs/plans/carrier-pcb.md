@@ -49,6 +49,11 @@ A small carrier board holds the DevKitC and gives every peripheral its own prote
 - **The reset capacitors are 4.7 µF (were 1 µF), so the display's own pull-ups don't matter.** Measuring them needs a 5 V supply the owner doesn't have; 4.7 µF keeps the reset in the milliseconds with any pull-up the module could carry (a 1 kΩ one leaves about 4 ms; the ST7796 needs 10 µs), and the firmware resets the display in software anyway. Without a pull-up, the reset lasts about 47 ms, still well within the board's boot.
 - **A replacement DevKitC must have the same 25.4 mm rows:** Espressif's own board and many listings under its name are 22.86 mm and won't plug in. Check the listing's width (about 28 mm) or the breadboard test.
 
+**2026-12-18: rev 0.2 opened (asked by the owner, while assembling rev 0.1)**
+- **JP1 comes bridged to GPIO 38**: a copper strip between its left and centre pads (KiCad's `SolderJumper_3_Bridged12`), so a new board needs no solder there. P0 had settled on 38 before the order, and rev 0.1 still shipped with the jumper open. A DevKitC with its LED on 38 still works: cut the strip and solder the « 48 » side.
+- **Only JP1's footprint and the revision text changed on the board.** The footprint was swapped in place, pads where they were, so every track, via and pour is rev 0.1's.
+- **Rev 0.2 is not ordered.** It collects what assembly and bring-up (P4) find; the boards in hand are rev 0.1 (files at commit `cbe9dcb`), with JP1 bridged by hand.
+
 ## Open questions
 
 - **The loads' voltages**: fill valve, light, dosing pumps, electrolyser (230 V AC, 24 V AC, 12/24 V DC). They choose the relay boards' rating and the wall connectors (P5), not the PCB.
@@ -218,6 +223,10 @@ Three floats on one rod, in a stilling tube next to the skimmer so waves don't m
 - Docs: the wiring guide in `hardware/carrier/README.md` (what plugs where, from the wall to the board), linked from the README.
 - Done when: S10's criteria hold on the carrier, and the wiring guide lets someone wire it without this plan.
 
+**P6: rev 0.2** (opened during P4)
+- What assembly and bring-up show should change on the board, each change in the KiCad files with `make carrier-fab` re-run.
+- Done when: P4's findings are in, C1 holds on rev 0.2, and the README lists what differs from rev 0.1. Ordering it is the owner's call.
+
 ## Status
 
 | WP | What | Depends on | Branch | Status | PR |
@@ -226,8 +235,9 @@ Three floats on one rod, in a stilling tube next to the skimmer so waves don't m
 | P1 | Schematic in KiCad | P0 | feat/s3-panel-carrier-p1-schematic | in progress: on the clone's measured row spacing and header order; every part has an LCSC number (2026-12-09) | — |
 | P2 | Layout and fab outputs | P1 | feat/s3-panel-carrier-p1-schematic | in progress: routed, ERC/DRC clean, `make carrier-fab` | — |
 | P3 | Firmware without the display's reset pins | — | — | todo | — |
-| P4 | Order, assemble, bring up | P2, P3 | — | in progress: rev 0.1 ordered from JLCPCB 2026-12-09 (5 boards, 2 with the surface-mount parts soldered); the through-hole parts come from LCSC and are soldered by hand ([ORDERING.md](../../hardware/carrier/ORDERING.md)) | — |
+| P4 | Order, assemble, bring up | P2, P3 | — | in progress: rev 0.1 ordered from JLCPCB 2026-12-09 (5 boards, 2 with the surface-mount parts soldered); the through-hole parts come from LCSC and are soldered by hand ([ORDERING.md](../../hardware/carrier/ORDERING.md)); boards and parts received, JP1 bridged to 38 by hand (2026-12-18) | — |
 | P5 | In the box, wiring guide (within S10) | P4 | — | todo | — |
+| P6 | Rev 0.2: what assembly and bring-up change on the board | P4 | feat/s3-panel-carrier-jp1-prebridged | in progress: JP1 bridged to 38 in copper (2026-12-18); open until P4 ends; not ordered | — |
 
 Branches: `feat/s3-panel-carrier-p<n>-<topic>` from `feat/s3-panel`, PRs into `feat/s3-panel`, under its rules.
 
