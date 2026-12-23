@@ -274,6 +274,8 @@ N = {
     "next_boost_start": "Next Boost Start",
     "next_boost_end": "Next Boost End",
     "last_recompute": "Last Recomputed At",
+    "plan_temp": "Plan Water Temperature",
+    "plan_temp_source": "Plan Temperature Source",
     "not_computed": "Schedule Not Computed",
     "recompute": "Recompute Schedule Now",
     "min": "Min Filtration Hours",
@@ -1049,6 +1051,8 @@ class PoolSim:
         self.computed_day = None
         self.seeded = False  # Filtration Hours Today started where the first plan would have it
         self.last_recompute = 0.0
+        self.plan_temp: float | None = None  # Plan Water Temperature, and its Plan Temperature Source code
+        self.plan_temp_source = "--"
         self.override_since: float | None = None
         self.commanded = "Off"
         self.filtration_s = 0.0
@@ -1156,10 +1160,22 @@ class PoolSim:
 
     # -- schedule
 
+    def plan_temperature(self, now: float) -> tuple[float | None, str]:
+        """plan_temperature.h's choose(): the live reading once the pump has run 10 min, else the newest
+        measured day's min/max midpoint (at most 7 days old), else the live reading anyway."""
+        live = self.reading("pool_temp")
+        if live is not None and self.run_started is not None and now - self.run_started >= 600:
+            return live, "flowing"
+        today = datetime.fromtimestamp(now).date()
+        for day, _, lo, hi, *_ in self.history:
+            if lo is not None and hi is not None and 1 <= (today - day).days <= 7:
+                return (lo + hi) / 2, f"history:{day.isoformat()}"
+        return (live, "current") if live is not None else (None, "--")
+
     def recompute(self, now: float):
-        temp = self.reading("pool_temp")
+        temp, source = self.plan_temperature(now)
         if temp is None or not self.settings.position_ok:
-            return  # as evaluate_speed: no plan without a pool reading, a position and a timezone
+            return  # as evaluate_speed: no plan without a water temperature, a position and a timezone
         hours = min(max(temp / 2.0, self.active["min"]), self.active["max"]) + self.active["offset"]
         hours = min(max(hours, 0.0), 24.0)  # the offset may be negative, as evaluate_speed
         midnight = int(datetime.fromtimestamp(now).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
@@ -1178,6 +1194,7 @@ class PoolSim:
         self.sunset = sunset
         self.computed_day = datetime.fromtimestamp(now).date()
         self.last_recompute = now
+        self.plan_temp, self.plan_temp_source = round(temp, 1), source
 
     def plan_at(self, t: int) -> str:
         b1s, b1e, b2s, b2e = self.blocks
@@ -1241,19 +1258,6 @@ class PoolSim:
             self.last_tick = now
             self.evaluate()
             return
-        if self.computed_day != today:
-            first = not self.seeded
-            self.recompute(now)  # a no-op until there's a pool reading, a position and a timezone
-            if first and self.computed_day == today:
-                self.seeded = True
-                # Start "Filtration Hours Today" where today's plan would have it.
-                midnight = int(datetime.fromtimestamp(now).replace(hour=0, minute=0, second=0).timestamp())
-                self.filtration_s = sum(60 for t in range(midnight, int(now), 60) if self.plan_at(t) != "Off")
-                self.counted_day = today
-                if self.filtration_s > 600:
-                    # As if the pump's earlier runs today had measured the water.
-                    self.water_lo = round(self.temps["pool_temp"] - 0.3, 1)
-                    self.water_hi = round(self.temps["pool_temp"] + 0.1, 1)
         # Override expiry (the 30s interval on the device).
         timeout = self.num("timeout")
         if self.override_since is not None and timeout > 0 and now - self.override_since >= timeout * 60:
@@ -1284,6 +1288,20 @@ class PoolSim:
             self.pad_lo = self.pad_hi = None
         elif self.commanded != "Off":
             self.filtration_s += now - self.last_tick
+        # After the rollover, as evaluate_speed: yesterday's water range is closed before it sizes today's plan.
+        if self.computed_day != today:
+            first = not self.seeded
+            self.recompute(now)  # a no-op until there's a pool reading, a position and a timezone
+            if first and self.computed_day == today:
+                self.seeded = True
+                # Start "Filtration Hours Today" where today's plan would have it.
+                midnight = int(datetime.fromtimestamp(now).replace(hour=0, minute=0, second=0).timestamp())
+                self.filtration_s = sum(60 for t in range(midnight, int(now), 60) if self.plan_at(t) != "Off")
+                self.counted_day = today
+                if self.filtration_s > 600:
+                    # As if the pump's earlier runs today had measured the water.
+                    self.water_lo = round(self.temps["pool_temp"] - 0.3, 1)
+                    self.water_hi = round(self.temps["pool_temp"] + 0.1, 1)
         # The fill valve: 3 min at 14 L/min every quarter hour, or the mock's own tap (FillSim.tap_open). With the meter
         # off, the water still flows but nothing counts it.
         valve = 14.0 if int(now) % 900 < 180 or self.fill.tap_open(now) else 0.0
@@ -1482,6 +1500,8 @@ class PoolSim:
             N["next_boost_start"]: _hhmm(nbs),
             N["next_boost_end"]: _hhmm(nbe),
             N["last_recompute"]: _stamp(self.last_recompute) if self.last_recompute else "--",
+            N["plan_temp"]: self.plan_temp,
+            N["plan_temp_source"]: self.plan_temp_source,
             N["not_computed"]: b1s == 0 and b2s == 0 and (now - self.started > 300
                                                            or self.waiting_for() in ("position", "timezone")),
             N["pending"]: any(abs(self.num(k) - self.active[k]) > 0.01 for k in self.active),

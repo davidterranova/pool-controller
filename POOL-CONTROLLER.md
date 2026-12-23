@@ -392,7 +392,7 @@ Re-evaluated every 30 seconds, highest priority wins:
    and alert* below.
 3. **Autonomous schedule** — computed on-device, once per calendar day, from
    water temperature and today's sunrise/sunset:
-   - **Filtration hours** = `Pool Return Temperature / 2`, clamped between
+   - **Filtration hours** = `Plan Water Temperature / 2`, clamped between
      `Min Filtration Hours` and `Max Filtration Hours` (both HA-editable,
      default 2h/16h), then `Filtration Hour Offset` (HA-editable, default 0,
      from -6h to +6h) is added. The offset is applied *after* the clamp, so
@@ -400,6 +400,24 @@ Re-evaluated every 30 seconds, highest priority wins:
      algae) beyond what `Max Filtration Hours` would otherwise allow, a
      negative one filters less than `Min Filtration Hours` — rather than
      being absorbed by those bounds. The day's total stays within 0–24h.
+   - **Which water temperature**: the Pool Return probe sits on the return
+     pipe, so it reads the pool only while water flows; with the pump
+     stopped it drifts toward the equipment pad's temperature. The plan is
+     computed at midnight, usually hours after the last block, so it is not
+     sized from that reading but from, in order (`plan_temperature.h`):
+     1. `flowing` — Pool Return Temperature, when the pump has been running
+        for 10 minutes or more (the overnight keep-alive, or a recompute
+        pressed during a block);
+     2. `history:YYYY-MM-DD` — the midpoint of that day's `Pool Water
+        Min`/`Max` (only readings taken after 10 min of pumping): yesterday,
+        or the newest measured day of the last 7 if the pump didn't run long
+        enough yesterday;
+     3. `current` — Pool Return Temperature anyway, pump stopped: a fresh
+        install, or no day measured in the last 7.
+     **Plan Water Temperature** shows the temperature used and **Plan
+     Temperature Source** which of the three it was (`--` before a first
+     plan). The midnight recompute first closes yesterday into the history,
+     so its range is the one used.
    - **Staged, not live**: `Min`/`Max Filtration Hours`, `Warmest Part of Day
      Offset`, and `Filtration Hour Offset` don't take effect the moment you
      change them — the schedule engine reads its own internal copy of each,
@@ -445,8 +463,9 @@ Re-evaluated every 30 seconds, highest priority wins:
      day change, immediately when you press **Apply Filtration Config**
      (see above) to confirm an edit to one of the four schedule-shaping
      numbers, or on demand via the **Recompute Schedule Now** button, which
-     re-derives the plan from the currently-*applied* tunables and the
-     latest temperature reading without touching any pending, unapplied
+     re-derives the plan from the currently-*applied* tunables and the same
+     water temperature choice as above (the live reading only if the pump
+     has run 10 minutes) without touching any pending, unapplied
      edits. A same-day reboot (Wi-Fi watchdog, OTA, power blip) resumes the
      already-computed plan rather than recomputing it from whatever the
      temperature happens to be at that moment.
